@@ -5,6 +5,7 @@ import lore.strategic.model.OpinionMod;
 import lore.strategic.model.Policy;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
+import lore.strategic.model.Trait;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 
@@ -40,12 +41,15 @@ public final class Opinions {
 		if (Relations.opposedInWar(w, a, b)) {
 			v += WorldTuning.OPINION_WAR;
 		}
+		// Design stage 9, 5.2: the negative modifiers a wrathful ruler holds count x 1.5, a patient one's x 0.7.
+		double grudge = WorldTuning.GRUDGE_TEMPER[Persons.side(w, ra, Trait.WRATHFUL)];
 		double aggression = 0;
 		for (OpinionMod m : ra.modifiers) {
+			double value = m.value < 0 ? grudge * m.value : m.value;
 			if (m.other == b && m.kind == ModKind.AGGRESSION) {
-				aggression += m.value;
+				aggression += value;
 			} else if (m.other == b) {
-				v += m.value;
+				v += value;
 			}
 		}
 		return v + Math.max(WorldTuning.AGGRESSION_FLOOR, aggression) + fear(w, a, b);

@@ -1,7 +1,5 @@
 package lore.strategic.people;
 
-import lore.strategic.model.Law;
-
 /**
  * The numbers of the people module, grouped by section of SPEC-STRATEGIC.md as revised by its
  * sections 16 and 17 and by stage 1 step (b); the parts of one rule share a line.
@@ -19,8 +17,7 @@ public final class PeopleTuning {
 	public static final int BIRTH_MIN_AGE = 18, BIRTH_MAX_AGE = 50, MAX_CHILDREN = 5;
 	public static final double BIRTH_CHANCE = 0.25, NEW_GENERAL_CHANCE = 0.5;
 
-	// b.3 Laws of succession, b.9 item 5 throne claims
-	public static final Law[] LAW = {Law.SINGLE_HEIR, Law.ELECTIVE, Law.SINGLE_HEIR, Law.ELECTIVE, Law.NONE}; // by people
+	// b.3 Laws of succession (the law by people is in WorldTuning), b.9 item 5 throne claims
 	public static final int ELECTION_DIE = 6, MAX_CADETS = 2;
 	public static final int THRONE_CLAIM_MONTHS = 60;
 
@@ -33,6 +30,7 @@ public final class PeopleTuning {
 	public static final double REGENCY_PENALTY = 15, WEARY_PENALTY = 10, WEARY_EXHAUSTION = 8;
 	public static final double LEGITIMACY_MAX = 100, LEGITIMACY_STEPS = 8;
 	public static final double UNEASE_ARM = 40, UNEASE_DISARM = 60;
+	public static final double[] LEGITIMACY_TEMPER = {-5, 5, 0}; // by side: GRASPING (design stage 9, 5.2)
 
 	// b.5 to b.8 Pretenders, civil war and coup
 	public static final int RESTLESS_MARSHAL = 2, CRISIS_MONTHS = 120;

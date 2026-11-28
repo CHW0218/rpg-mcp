@@ -8,10 +8,12 @@ import lore.strategic.model.Cause;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
+import lore.strategic.model.Trait;
 import lore.strategic.model.World;
 import lore.strategic.shared.Ambitions;
 import lore.strategic.shared.Borders;
 import lore.strategic.shared.Opinions;
+import lore.strategic.shared.Persons;
 import lore.strategic.shared.Realms;
 import lore.strategic.shared.Strength;
 
@@ -22,18 +24,20 @@ final class CasusBelli {
 
 	/**
 	 * Every valid (target, cause) pair, by target id and then in the spec's order of causes. A
-	 * target is valid when this side's strength is at least the target side's.
+	 * target is valid when this side's strength is at least the target side's, x 0.85 under a bold
+	 * ruler and x 1.2 under a cautious one (design stage 9, 5.2).
 	 */
 	static List<WarTarget> options(World w, Realm r) {
 		List<WarTarget> out = new ArrayList<>();
 		double mine = Strength.withAllies(w, r.id);
+		double needed = WarTuning.WAR_STRENGTH_RATIO * WarTuning.WAR_RATIO_TEMPER[Persons.side(w, r, Trait.BOLD)];
 		for (Realm t : w.landed()) {
 			if (!eligible(w, r, t)) {
 				continue;
 			}
 			double theirs = Strength.withAllies(w, t.id);
 			double ratio = theirs > 0 ? mine / theirs : Double.POSITIVE_INFINITY;
-			if (ratio >= WarTuning.WAR_STRENGTH_RATIO) {
+			if (ratio >= needed) {
 				addCauses(w, r, t, ratio, out);
 			}
 		}

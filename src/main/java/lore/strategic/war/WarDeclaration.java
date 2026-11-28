@@ -6,11 +6,13 @@ import lore.strategic.model.Event;
 import lore.strategic.model.ModKind;
 import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
+import lore.strategic.model.Trait;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
 import lore.strategic.shared.Borders;
 import lore.strategic.shared.Incomes;
 import lore.strategic.shared.Opinions;
+import lore.strategic.shared.Persons;
 import lore.strategic.shared.Relations;
 import lore.strategic.shared.Wars;
 
@@ -48,11 +50,12 @@ public final class WarDeclaration {
 				&& !Relations.facesHorde(w, r);
 	}
 
-	/** 0.005 x (1 + mil/3) per month. */
+	/** 0.005 x (1 + mil/3) per month, x 1.5 under a bold ruler and x 0.6 under a cautious one. */
 	static double chance(World w, Realm r) {
 		Person ruler = w.person(r.ruler);
 		int mil = ruler == null ? 0 : ruler.mil;
-		return WarTuning.WAR_CHANCE * (1 + mil / WarTuning.WAR_CHANCE_MIL_DIVISOR);
+		return WarTuning.WAR_CHANCE * (1 + mil / WarTuning.WAR_CHANCE_MIL_DIVISOR)
+				* WarTuning.WAR_CHANCE_TEMPER[Persons.side(w, r, Trait.BOLD)];
 	}
 
 	/** A choice among the options with probability in proportion to weight, by one uniform draw. */
@@ -90,6 +93,7 @@ public final class WarDeclaration {
 		List<Integer> defenderAllies = new ArrayList<>(defender.alliances);
 		War war = w.newWar(attacker.id, defender.id, target.cause(), target.provinces());
 		w.stats.warsStarted++;
+		Persons.temper(w, attacker).forEach(t -> w.stats.warsUnder[t.ordinal()]++);
 		int province = target.provinces().isEmpty() ? World.NONE : target.provinces().get(0);
 		w.log(new Event.WarDeclared(w.now(), attacker.id, defender.id, target.cause(), province, attacker.people));
 		for (int ally : defenderAllies) {

@@ -4,6 +4,7 @@ import lore.strategic.model.CompanyState;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
+import lore.strategic.model.Trait;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 
@@ -30,7 +31,8 @@ public final class Incomes {
 
 	/**
 	 * Sets the realm's income and max manpower from its paying provinces, each weighted by its
-	 * reach; max manpower is multiplied by 0.8 + 0.1 x (step - 1) (stage 1 spec c.3).
+	 * reach; max manpower is multiplied by 0.8 + 0.1 x (step - 1) (stage 1 spec c.3). Income is x
+	 * 1.1 under a grasping ruler and x 0.92 under an open-handed one (design stage 9, 5.2).
 	 */
 	public static void assess(World w, Realm r) {
 		if (!r.kind.landed()) {
@@ -48,7 +50,7 @@ public final class Incomes {
 			}
 		}
 		double factor = r.kind == RealmKind.CITY ? WorldTuning.CITY_INCOME_FACTOR : 1.0;
-		r.income = (int) Math.floor(income * factor);
+		r.income = (int) Math.floor(income * factor * WorldTuning.INCOME_TEMPER[Persons.side(w, r, Trait.GRASPING)]);
 		double cohesion = WorldTuning.MANPOWER_STEP_BASE
 				+ WorldTuning.MANPOWER_PER_STEP * (r.step - WorldTuning.STEP_MIN);
 		r.maxManpower = (int) Math.floor(WorldTuning.MANPOWER_PER_PROSPERITY * prosperity * cohesion);

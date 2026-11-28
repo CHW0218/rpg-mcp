@@ -5,8 +5,10 @@ import lore.strategic.kernel.Relaxation;
 import lore.strategic.model.Army;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
+import lore.strategic.model.Trait;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Persons;
 import lore.strategic.shared.Reach;
 import lore.strategic.shared.Relations;
 
@@ -55,7 +57,8 @@ public final class Unrest {
 
 	/**
 	 * devastation/20 + oppressed/20 + 0.5 x dist + exhaustion/4 - 2 x (step - 3) - 2 - aftermath -
-	 * 3 if a friendly army of at least 1000 is present.
+	 * 3 if a friendly army of at least 1000 is present; + 1 under a grasping ruler, - 1 under an
+	 * open-handed one (design stage 9, 5.2).
 	 */
 	public static double pressure(World w, Province p, Realm owner, int dist) {
 		double pressure = p.devastation / ProvincesTuning.UNREST_DEVASTATION_DIVISOR
@@ -63,7 +66,8 @@ public final class Unrest {
 				+ ProvincesTuning.UNREST_DISTANCE_FACTOR * dist
 				+ owner.exhaustion / ProvincesTuning.UNREST_EXHAUSTION_DIVISOR
 				- ProvincesTuning.UNREST_STEP_FACTOR * (owner.step - ProvincesTuning.UNREST_NEUTRAL_STEP)
-				+ ProvincesTuning.UNREST_BASE - p.aftermath;
+				+ ProvincesTuning.UNREST_BASE - p.aftermath
+				+ ProvincesTuning.UNREST_TEMPER[Persons.side(w, owner, Trait.GRASPING)];
 		return garrisoned(w, p, owner) ? pressure - ProvincesTuning.UNREST_GARRISON : pressure;
 	}
 

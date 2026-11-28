@@ -3,9 +3,11 @@ package lore.strategic.diplomacy;
 import lore.strategic.model.Event;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
+import lore.strategic.model.Trait;
 import lore.strategic.model.World;
 import lore.strategic.shared.Borders;
 import lore.strategic.shared.Opinions;
+import lore.strategic.shared.Persons;
 import lore.strategic.shared.Relations;
 import lore.strategic.shared.Strength;
 import lore.strategic.shared.Wars;
@@ -17,7 +19,8 @@ final class Diplomacy {
 
 	/**
 	 * For the lowest-id threat that has a willing partner, allies with that partner with
-	 * probability 0.3.
+	 * probability 0.3, x 2 under a trusting ruler; a suspicious one never does (design stage 9,
+	 * 5.2).
 	 */
 	static boolean ally(World w, Realm r) {
 		if (!Wars.canAlly(r)) {
@@ -31,10 +34,12 @@ final class Diplomacy {
 			if (partner == null) {
 				continue;
 			}
-			if (!w.dice.chance(DiplomacyTuning.ALLY_CHANCE)) {
+			if (!w.dice.chance(
+					DiplomacyTuning.ALLY_CHANCE * DiplomacyTuning.ALLY_TEMPER[Persons.side(w, r, Trait.TRUSTING)])) {
 				return false;
 			}
 			Wars.ally(w, r.id, partner.id);
+			Persons.temper(w, r).forEach(t -> w.stats.alliancesUnder[t.ordinal()]++);
 			w.log(new Event.Alliance(w.now(), r.id, partner.id));
 			return true;
 		}

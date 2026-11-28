@@ -7,10 +7,12 @@ import lore.strategic.model.Person;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
+import lore.strategic.model.Trait;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 import lore.strategic.shared.Ambitions;
 import lore.strategic.shared.Borders;
+import lore.strategic.shared.Persons;
 import lore.strategic.shared.Relations;
 
 /** Yearly claims and ambitions (spec 11.6). */
@@ -18,6 +20,7 @@ public final class Claims {
 	private Claims() {
 	}
 
+	/** A restless ruler presses claims at x 2, a content one none (design stage 9, 5.2). */
 	public static void yearly(World w) {
 		for (Realm r : w.living(RealmKind.KINGDOM)) {
 			Person ruler = w.person(r.ruler);
@@ -25,7 +28,9 @@ public final class Claims {
 				continue;
 			}
 			Province target = target(w, r);
-			if (target != null && w.dice.chance(DiplomacyTuning.CLAIM_CHANCE)) {
+			double chance = DiplomacyTuning.CLAIM_CHANCE
+					* DiplomacyTuning.CLAIM_TEMPER[Persons.side(w, r, Trait.RESTLESS)];
+			if (target != null && w.dice.chance(chance)) {
 				int expires = w.now() + DiplomacyTuning.CLAIM_YEARS * WorldTuning.MONTHS_PER_YEAR;
 				r.claims.put(target.id, new Claim(Cause.CLAIM, expires));
 				w.log(new Event.ClaimPressed(w.now(), r.id, target.id));

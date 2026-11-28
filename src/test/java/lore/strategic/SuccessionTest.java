@@ -62,7 +62,8 @@ class SuccessionTest {
 				Person general = f.person(0, 40);
 				general.ambition = 2;
 				r.generals.add(general.id);
-				f.dice.rolls(row == 4 ? 6 : 1, row == 4 ? 1 : 6).draws(0.5, draw);
+				f.dice.rolls(row == 4 ? 6 : 1, row == 4 ? 1 : 6)
+						.draws(row == 3 ? new double[] {0.5, 0.5, 0.5, 0.5, draw} : new double[] {0.5, draw}); // row 3: the temper
 				Succession.rulerDied(f.w, r);
 				assertEquals(draw < chances[row] ? 1 : 0, f.w.stats.fired[0], "row " + row + " draw " + draw);
 			}

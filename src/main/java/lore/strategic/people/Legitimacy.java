@@ -3,8 +3,10 @@ package lore.strategic.people;
 import lore.strategic.kernel.Latch;
 import lore.strategic.kernel.Relaxation;
 import lore.strategic.model.Realm;
+import lore.strategic.model.Trait;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Persons;
 import lore.strategic.shared.Realms;
 
 /** A ruler's legitimacy (stage 1 spec b.4). */
@@ -36,7 +38,10 @@ public final class Legitimacy {
 		r.legitimacy = carried + how.base - (young ? PeopleTuning.YOUNG_RULER_PENALTY : 0);
 	}
 
-	/** One yearly step toward the target of b.4, which gains 5 x (step - 3) (stage 1 spec c.3). */
+	/**
+	 * One yearly step toward the target of b.4, which gains 5 x (step - 3) (stage 1 spec c.3), - 5
+	 * under a grasping ruler and + 5 under an open-handed one (design stage 9, 5.2).
+	 */
 	public static void yearly(World w, Realm r) {
 		int years = (w.now() - r.reignStart) / WorldTuning.MONTHS_PER_YEAR;
 		long adults = r.kin.stream().filter(id -> w.person(id).age(w.now()) >= WorldTuning.ADULT_AGE).count();
@@ -48,7 +53,8 @@ public final class Legitimacy {
 						* (Math.min(r.warsWon, PeopleTuning.MAX_WARS) - Math.min(r.warsLost, PeopleTuning.MAX_WARS))
 				- (r.regency ? PeopleTuning.REGENCY_PENALTY : 0)
 				- (r.exhaustion >= PeopleTuning.WEARY_EXHAUSTION ? PeopleTuning.WEARY_PENALTY : 0)
-				+ PeopleTuning.LEGITIMACY_PER_STEP * (r.step - WorldTuning.MIDDLE_STEP);
+				+ PeopleTuning.LEGITIMACY_PER_STEP * (r.step - WorldTuning.MIDDLE_STEP)
+				+ PeopleTuning.LEGITIMACY_TEMPER[Persons.side(w, r, Trait.GRASPING)];
 		r.legitimacy = Relaxation.step(r.legitimacy, Math.clamp(target, 0, PeopleTuning.LEGITIMACY_MAX),
 				PeopleTuning.LEGITIMACY_STEPS);
 	}

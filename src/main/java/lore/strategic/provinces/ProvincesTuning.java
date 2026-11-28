@@ -21,6 +21,7 @@ public final class ProvincesTuning {
 	public static final double UNREST_STEP_FACTOR = 2.0, UNREST_NEUTRAL_STEP = 2, UNREST_BASE = -2.0;
 	public static final double UNREST_GARRISON = 3.0, UNREST_TARGET_FACTOR = 20.0, UNREST_MONTHS = 12.0;
 	public static final int GARRISON_SIZE = 1000;
+	public static final double[] UNREST_TEMPER = {1, -1, 0}; // by side: GRASPING (design stage 9, 5.2)
 	public static final double RISING_CHANCE = 0.02;
 	public static final double AFTERMATH_MONTHS = 120.0;
 	public static final int REBEL_SIZE_PER_PROSPERITY = 300, REBEL_MIL_DIE = 4;

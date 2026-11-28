@@ -23,6 +23,8 @@ public final class World {
 	public final List<Realm> realms = new ArrayList<>();
 	public final List<Person> persons = new ArrayList<>();
 	public final List<House> houses = new ArrayList<>();
+	/** Each people's ways, drawn at world generation. */
+	public final Ways[] ways = new Ways[WorldTuning.PEOPLES];
 	/** Armies in the field, ascending id. */
 	public final List<Army> armies = new ArrayList<>();
 	/** Wars in progress, ascending id. */

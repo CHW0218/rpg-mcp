@@ -1,5 +1,7 @@
 package lore.strategic.model;
 
+import java.util.EnumSet;
+
 /** A ruler, house member, general or leader (spec 2.4, stage 1 spec b.1). */
 public final class Person {
 	public final int id;
@@ -17,6 +19,8 @@ public final class Person {
 	/** 0 content to 3 restless. */
 	public int ambition;
 	public int exiledFrom = World.NONE;
+	/** Three traits, never both of a pair, drawn when the person is made (design stage 9, 5.1). */
+	public final EnumSet<Trait> temper = EnumSet.noneOf(Trait.class);
 
 	public Person(int id, int people, int birthMonth) {
 		this.id = id;

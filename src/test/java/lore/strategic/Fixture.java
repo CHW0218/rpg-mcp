@@ -1,5 +1,6 @@
 package lore.strategic;
 
+import java.util.Arrays;
 import java.util.List;
 import lore.strategic.model.Army;
 import lore.strategic.model.Cause;
@@ -9,12 +10,13 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.War;
+import lore.strategic.model.Ways;
 import lore.strategic.model.World;
 import lore.strategic.shared.Changes;
 
 /**
  * A hand-built world for rule tests: 48 unowned plains provinces of prosperity 5 peopled by people
- * 0, scripted dice, and the clock at month 0.
+ * 0, scripted dice, peoples whose ways tilt no temper, and the clock at month 0.
  */
 final class Fixture {
 	static final int PROSPERITY = 5;
@@ -25,6 +27,7 @@ final class Fixture {
 
 	Fixture() {
 		w.month = 0;
+		Arrays.fill(w.ways, new Ways(List.of(), List.of()));
 		for (Province p : w.provinces) {
 			p.name = "P" + p.id;
 			p.prosperity = PROSPERITY;

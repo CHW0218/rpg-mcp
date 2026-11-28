@@ -37,6 +37,8 @@ public final class Changes {
 		r.ruler = ruler.id;
 		r.regency = ruler.age(w.now()) < WorldTuning.ADULT_AGE;
 		w.stats.rulers++;
+		w.stats.rulersOf[ruler.people]++;
+		ruler.temper.forEach(t -> w.stats.rulerTraits[ruler.people][t.ordinal()]++);
 	}
 
 	/**
