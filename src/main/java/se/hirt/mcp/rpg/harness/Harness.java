@@ -193,8 +193,20 @@ public final class Harness {
 		meta.put("harness_state", state.name());
 		meta.put("campaign_revision", campaign.lng("revision"));
 		meta.put("warnings", warnings == null ? List.of() : warnings);
-		meta.put("allowed_operations", allowedOperations(state));
 		return meta;
+	}
+
+	/**
+	 * Adds {@code allowed_operations} to a mutation's meta when the call moved the harness state,
+	 * and on every bootstrap; otherwise the list is the one the caller already has (MCP_PROTOCOL.md
+	 * §6).
+	 */
+	@SuppressWarnings("unchecked")
+	public static void offerAllowedOperations(Map<String, Object> result, String stateBefore, String operation) {
+		if (result.get("meta") instanceof Map<?, ?> meta && meta.get("harness_state") instanceof String after
+				&& (!after.equals(stateBefore) || "bootstrap_session".equals(operation))) {
+			((Map<String, Object>) meta).put("allowed_operations", allowedOperations(HarnessState.valueOf(after)));
+		}
 	}
 
 	public static boolean isRead(String tool) {

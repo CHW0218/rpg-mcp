@@ -212,7 +212,6 @@ class CompanionTacticalControlTest {
 		}
 		engine.campaigns().commitSetup(op(), campaign, null);
 		engine.sessions().bootstrap(op(), campaign, null);
-		engine.party().updateMembership(op(), campaign, "character:2", "JOIN", "An established companion.");
 		return campaign;
 	}
 

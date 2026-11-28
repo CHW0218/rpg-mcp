@@ -323,7 +323,7 @@ class OptionalSetupDecisionTest {
 			assertNull(effective.get("fantasy_style"), "an authored tone does not become a different campaign style");
 			assertEquals("COMRADESHIP", effective.get("relationship_focus"));
 			assertEquals(List.of("spiders", "romance"), effective.get("excluded_themes"));
-			assertNull(context.get("experience_guidance"));
+			assertEquals("The player's own words, which win: " + tone, context.get("experience_guidance"));
 			assertEquals(committedRules(chosenRules), context.get("rules"));
 			String explicitCampaign = guidedCampaign(engine);
 			engine.campaigns().updateSetup(op(), explicitCampaign, null,
@@ -331,7 +331,8 @@ class OptionalSetupDecisionTest {
 			engine.campaigns().updateSetup(op(), explicitCampaign, null, map("experience", Map.of()));
 			Map<String, Object> explicit = commitAndBootstrap(engine, explicitCampaign);
 			assertEquals("Folktales on a winter coast", m(explicit.get("experience_preferences")).get("fantasy_style"));
-			assertNull(explicit.get("experience_guidance"));
+			assertEquals("The player's own words, which win: Folktales on a winter coast",
+					explicit.get("experience_guidance"));
 		}
 	}
 

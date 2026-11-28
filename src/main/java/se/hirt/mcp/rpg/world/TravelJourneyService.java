@@ -831,8 +831,9 @@ public final class TravelJourneyService {
 							"The journey travelers arrived at " + destination.str("name") + ".",
 							journey.list("movers_json").stream().map(r -> Ref.id(String.valueOf(r), Ref.CHARACTER))
 									.toList(),
-							"MINOR", "PARTY_KNOWN", "GM", null, destination.id(), null,
-							Map.of("journey", "journey:" + journey.id())));
+							// A journey of a day or more belongs in the chapter that covers it.
+							journey.lng("total_seconds") >= 24 * 3600 ? "NOTABLE" : "MINOR", "PARTY_KNOWN", "GM", null,
+							destination.id(), null, Map.of("journey", "journey:" + journey.id())));
 		}
 		PatrolService.reconcileRegionalTimers(tx, cid);
 		var result = new LinkedHashMap<>(view(tx, tx.get("travel_journey", journey.id())));

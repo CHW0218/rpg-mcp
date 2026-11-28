@@ -98,7 +98,9 @@ public record DiceExpression(List<Term> terms) {
 	private static Term parseTerm(String term, int sign, String whole) {
 		Matcher m = TERM.matcher(term);
 		if (!m.matches()) {
-			throw RpgException.invalidArgument("Malformed dice expression '" + whole + "' near '" + term + "'.");
+			throw RpgException.invalidArgument("Malformed dice expression '" + whole + "' near '" + term
+					+ "'. Supported: terms NdS, dS, NdSkhK, NdSklK, NdSdlK, NdSdhK or a whole number, joined by + or -"
+					+ " (e.g. 2d6+1d4-1, 2d20kh1); there is no * or /: roll the dice and scale the total yourself.");
 		}
 		if (m.group(5) != null) {
 			return new Term(sign, 0, 0, Keep.ALL, 0, number(m.group(5), term));

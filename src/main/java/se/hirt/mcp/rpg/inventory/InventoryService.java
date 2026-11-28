@@ -319,7 +319,36 @@ public final class InventoryService {
 		}
 		result.put("money_cp", gold);
 		result.put("items", granted);
+		result.put("equipped", equipStartingGear(tx, rules, character));
 		return result;
+	}
+
+	/**
+	 * A new character starts wearing its armour and shield and holding the first weapon that still
+	 * fits in its hands, by the rules of equip_item; the rest stays in the pack.
+	 */
+	private static List<String> equipStartingGear(Tx tx, RulesData rules, Row character) {
+		var equipped = new ArrayList<String>();
+		List<Row> carried = tx.query("SELECT * FROM inventory_entry WHERE character_id = ? ORDER BY id",
+				character.id());
+		boolean armed = false;
+		for (boolean wornPass : List.of(true, false)) {
+			for (Row entry : carried) {
+				Item item = ContentService.itemForEntry(tx, rules, entry);
+				boolean worn = "ARMOR".equals(item.type()) || "SHIELD".equals(item.type());
+				if (worn != wornPass || !worn && (armed || !"WEAPON".equals(item.type()))) {
+					continue;
+				}
+				try {
+					equipEntry(tx, rules, character, tx.get("inventory_entry", entry.id()), item, new ArrayList<>());
+					equipped.add(item.name());
+					armed |= !worn;
+				} catch (RpgException doesNotFit) {
+					// A second body armour, or a two-handed weapon beside a shield: it stays in the pack.
+				}
+			}
+		}
+		return equipped;
 	}
 
 	public static String goldOnlyOption(Map<String, Object> options) {
@@ -596,87 +625,7 @@ public final class InventoryService {
 			Map<String, Object> acBefore = armorClass(tx, rules, character);
 			var warnings = new ArrayList<String>();
 			if (equipped && !entry.bool("equipped")) {
-				String slot = item.payload().get("slot") == null ? null : String.valueOf(item.payload().get("slot"));
-				if (slot == null && HELD.contains(item.type())) {
-					slot = "ONE_HAND";
-				}
-				// Worn things (a ring, a cloak, boots) carry a slot; a Bag of Holding has none and works from the pack.
-				if (!EQUIPPABLE.contains(item.type()) && slot == null || slot == null) {
-					throw RpgException.validation(List.of(new Violation("entry", "NOT_EQUIPPABLE", item.name() + " ("
-							+ item.type() + ") cannot be equipped"
-							+ (MagicItems.isMagic(item.payload()) ? "; it is carried and used, not worn." : "."))));
-				}
-				List<Row> current = tx.query("SELECT * FROM inventory_entry WHERE character_id = ? AND equipped = 1",
-						character.id());
-				int hands = 0;
-				int rings = 0;
-				int attuned = 0;
-				for (Row c : current) {
-					String s = c.str("slot");
-					if ("RING".equals(s)) {
-						rings++;
-					} else if (s != null && s.equals(slot) && ("SHIELD".equals(s) || handsFor(s) == 0)) {
-						throw RpgException.validation(List.of(new Violation("entry", "SLOT_OCCUPIED",
-								("BODY".equals(s) ? "Body armor"
-										: "SHIELD".equals(s) ? "A shield" : "Something worn on the " + s.toLowerCase())
-										+ " is already equipped (" + Ref.of(Ref.INVENTORY, c.id())
-										+ "); unequip it first.")));
-					}
-					hands += handsFor(s);
-					if (MagicItems.requiresAttunement(ContentService.itemForEntry(tx, rules, c).payload())) {
-						attuned++;
-					}
-				}
-				if ("RING".equals(slot) && rings >= 2) {
-					throw RpgException.validation(List.of(new Violation("entry", "SLOT_OCCUPIED",
-							"A ring is worn on each hand already; remove one first.")));
-				}
-				if (hands + handsFor(slot) > 2) {
-					throw RpgException.validation(List
-							.of(new Violation("entry", "HANDS", "Not enough free hands to hold " + item.name() + ".")));
-				}
-				// Attunement (SRD 5.2.1): at most three attuned items; wearing or wielding one attunes to it.
-				if (MagicItems.requiresAttunement(item.payload()) && attuned >= MagicItems.ATTUNEMENT_LIMIT) {
-					throw RpgException.validation(List.of(new Violation("entry", "ATTUNEMENT_LIMIT",
-							character.str("name") + " is attuned to " + MagicItems.ATTUNEMENT_LIMIT
-									+ " items already (SRD 5.2.1 \"Attunement\"); unequip one before attuning to "
-									+ item.name() + ".")));
-				}
-				if (item.payload().get("armor") instanceof Map<?, ?> armor
-						&& armor.get("strength_requirement") instanceof Number req
-						&& character.intOr("str_score", 10) < req.intValue()) {
-					warnings.add(item.name() + " requires Strength " + req
-							+ "; speed is reduced by 10 feet while wearing it (the sheet shows the reduced speed).");
-				}
-				// Armor training (SRD 5.2.1): an untrained shield gives no AC; untrained body armor gives Disadvantage
-				// on Strength and Dexterity D20 Tests and blocks spellcasting.
-				if (item.payload().get("armor") instanceof Map<?, ?> armor) {
-					String category = String.valueOf(armor.get("category")).toUpperCase();
-					var training = se.hirt.mcp.rpg.rules.Training.armorTraining(tx, rules, character);
-					if (training.isPresent() && "SHIELD".equals(category)
-							&& !training.get().contains(se.hirt.mcp.rpg.rules.Training.SHIELDS)) {
-						warnings.add(character.str("name") + " has no training with Shields: " + item.name()
-								+ " gives no Armor Class benefit (SRD 5.2.1 \"Armor Training\").");
-					} else if (training.isPresent() && !"SHIELD".equals(category)
-							&& !training.get().contains(category)) {
-						warnings.add(character.str("name") + " has no training with " + category.toLowerCase()
-								+ " armor: " + se.hirt.mcp.rpg.rules.Training.UNTRAINED_ARMOR_EFFECT + " while wearing "
-								+ item.name() + " (SRD 5.2.1 \"Armor Training\").");
-					}
-				}
-				if (entry.lng("quantity") > 1) {
-					// Split one unit off the stack so the equipped state is unambiguous.
-					tx.update("inventory_entry", entry.id(), Map.of("quantity", entry.lng("quantity") - 1));
-					var cols = new LinkedHashMap<>(entry.asMap());
-					cols.remove("id");
-					cols.put("quantity", 1);
-					cols.put("equipped", 1);
-					cols.put("slot", slot);
-					long id = tx.insert("inventory_entry", cols);
-					entry = tx.get("inventory_entry", id);
-				} else {
-					tx.update("inventory_entry", entry.id(), Map.of("equipped", 1, "slot", slot));
-				}
+				entry = equipEntry(tx, rules, character, entry, item, warnings);
 			} else if (!equipped && entry.bool("equipped")) {
 				var cols = new LinkedHashMap<String, Object>();
 				cols.put("equipped", 0);
@@ -700,7 +649,94 @@ public final class InventoryService {
 		});
 	}
 
-	private static int handsFor(String slot) {
+	/**
+	 * Equips one carried entry by the slot, hand, ring and attunement rules of equip_item,
+	 * splitting one unit off a stack; returns the equipped entry. Refusals are validation errors.
+	 */
+	static Row equipEntry(Tx tx, RulesData rules, Row character, Row entry, Item item, List<String> warnings) {
+		String slot = item.payload().get("slot") == null ? null : String.valueOf(item.payload().get("slot"));
+		if (slot == null && HELD.contains(item.type())) {
+			slot = "ONE_HAND";
+		}
+		// Worn things (a ring, a cloak, boots) carry a slot; a Bag of Holding has none and works from the pack.
+		if (!EQUIPPABLE.contains(item.type()) && slot == null || slot == null) {
+			throw RpgException.validation(List.of(
+					new Violation("entry", "NOT_EQUIPPABLE", item.name() + " (" + item.type() + ") cannot be equipped"
+							+ (MagicItems.isMagic(item.payload()) ? "; it is carried and used, not worn." : "."))));
+		}
+		List<Row> current = tx.query("SELECT * FROM inventory_entry WHERE character_id = ? AND equipped = 1",
+				character.id());
+		int hands = 0;
+		int rings = 0;
+		int attuned = 0;
+		for (Row c : current) {
+			String s = c.str("slot");
+			if ("RING".equals(s)) {
+				rings++;
+			} else if (s != null && s.equals(slot) && ("SHIELD".equals(s) || handsFor(s) == 0)) {
+				throw RpgException.validation(List.of(new Violation("entry", "SLOT_OCCUPIED",
+						("BODY".equals(s) ? "Body armor"
+								: "SHIELD".equals(s) ? "A shield" : "Something worn on the " + s.toLowerCase())
+								+ " is already equipped (" + Ref.of(Ref.INVENTORY, c.id()) + "); unequip it first.")));
+			}
+			hands += handsFor(s);
+			if (MagicItems.requiresAttunement(ContentService.itemForEntry(tx, rules, c).payload())) {
+				attuned++;
+			}
+		}
+		if ("RING".equals(slot) && rings >= 2) {
+			throw RpgException.validation(List.of(
+					new Violation("entry", "SLOT_OCCUPIED", "A ring is worn on each hand already; remove one first.")));
+		}
+		if (hands + handsFor(slot) > 2) {
+			throw RpgException.validation(
+					List.of(new Violation("entry", "HANDS", "Not enough free hands to hold " + item.name() + ".")));
+		}
+		// Attunement (SRD 5.2.1): at most three attuned items; wearing or wielding one attunes to it.
+		if (MagicItems.requiresAttunement(item.payload()) && attuned >= MagicItems.ATTUNEMENT_LIMIT) {
+			throw RpgException.validation(List.of(new Violation("entry", "ATTUNEMENT_LIMIT",
+					character.str("name") + " is attuned to " + MagicItems.ATTUNEMENT_LIMIT
+							+ " items already (SRD 5.2.1 \"Attunement\"); unequip one before attuning to " + item.name()
+							+ ".")));
+		}
+		if (item.payload().get("armor") instanceof Map<?, ?> armor
+				&& armor.get("strength_requirement") instanceof Number req
+				&& character.intOr("str_score", 10) < req.intValue()) {
+			warnings.add(item.name() + " requires Strength " + req
+					+ "; speed is reduced by 10 feet while wearing it (the sheet shows the reduced speed).");
+		}
+		// Armor training (SRD 5.2.1): an untrained shield gives no AC; untrained body armor gives Disadvantage
+		// on Strength and Dexterity D20 Tests and blocks spellcasting.
+		if (item.payload().get("armor") instanceof Map<?, ?> armor) {
+			String category = String.valueOf(armor.get("category")).toUpperCase();
+			var training = se.hirt.mcp.rpg.rules.Training.armorTraining(tx, rules, character);
+			if (training.isPresent() && "SHIELD".equals(category)
+					&& !training.get().contains(se.hirt.mcp.rpg.rules.Training.SHIELDS)) {
+				warnings.add(character.str("name") + " has no training with Shields: " + item.name()
+						+ " gives no Armor Class benefit (SRD 5.2.1 \"Armor Training\").");
+			} else if (training.isPresent() && !"SHIELD".equals(category) && !training.get().contains(category)) {
+				warnings.add(character.str("name") + " has no training with " + category.toLowerCase() + " armor: "
+						+ se.hirt.mcp.rpg.rules.Training.UNTRAINED_ARMOR_EFFECT + " while wearing " + item.name()
+						+ " (SRD 5.2.1 \"Armor Training\").");
+			}
+		}
+		if (entry.lng("quantity") > 1) {
+			// Split one unit off the stack so the equipped state is unambiguous.
+			tx.update("inventory_entry", entry.id(), Map.of("quantity", entry.lng("quantity") - 1));
+			var cols = new LinkedHashMap<>(entry.asMap());
+			cols.remove("id");
+			cols.put("quantity", 1);
+			cols.put("equipped", 1);
+			cols.put("slot", slot);
+			long id = tx.insert("inventory_entry", cols);
+			entry = tx.get("inventory_entry", id);
+		} else {
+			tx.update("inventory_entry", entry.id(), Map.of("equipped", 1, "slot", slot));
+		}
+		return entry;
+	}
+
+	public static int handsFor(String slot) {
 		return "TWO_HANDS".equals(slot) ? 2 : "ONE_HAND".equals(slot) || "SHIELD".equals(slot) ? 1 : 0;
 	}
 

@@ -21,7 +21,8 @@ in `meta.allowed_operations` as `tool:ACTION`.
    core guide and lists any on-demand topic manuals such as `SETUP`, `COMBAT`, `MAPS`, `CHARACTERS`, `DIRECTOR`,
    and `ECONOMY` if supported by the installed server). Follow the exact tool names advertised by that guide: in
    protocol 0.2.0 call `session` with `action: "STATE"` (earlier binaries expose `get_server_state`). Every
-   response carries `harness_state` and `allowed_operations`, and the server guides you turn by turn. If the
+   response carries `harness_state` (with `allowed_operations` whenever that state changes), and the server
+   guides you turn by turn. If the
    tools are missing, run the plugin's **setup** skill (it prefetches the native executable) and ask the player
    to start a new chat.
 2. **Decide what the player wants:**

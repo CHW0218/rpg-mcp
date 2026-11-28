@@ -337,7 +337,8 @@ conversation to call `get_instructions` if the guide has not yet been loaded.
 
 ### 8.3 Legal operations
 
-Workflow-sensitive responses SHOULD include `harness_state` and `allowed_operations` when either may have changed. The
+Every campaign response includes `harness_state`. `allowed_operations` is included only when the call changed the
+harness state, on `session:BOOTSTRAP`, on `session:STATE` and in `OPERATION_NOT_ALLOWED` error details. The
 list is advisory; the server MUST still validate every request. Harness states are defined in `EXECUTION_MODEL.md` §25;
 internal substates are allowed, but protocol-visible states MUST stay stable within a major version.
 

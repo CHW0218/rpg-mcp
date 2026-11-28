@@ -42,8 +42,9 @@ jumps, broken plans, or when a `director_trigger` fires) — never every turn.
 
 Pass `ref` (`quest:N`, `story_beat:N`, `seed:N`, `faction:N`, `world_event:N`, `location:N`, `character:N`) to update
 an existing record; omit to create (except `LOCATION_DETAIL` and `NPC_AGENDA`, which require an existing ref):
-- `QUEST`: `{title, objective, status?: OFFERED|ACCEPTED|COMPLETED|FAILED|ABANDONED, issuer?, rewards?, deadline?,
-  hidden_objectives?, visibility?}` (completing returns `treasure` suggestions for `inventory:GRANT_LOOT`)
+- `QUEST`: `{title, objective, summary?, status?: OFFERED|ACCEPTED|COMPLETED|FAILED|ABANDONED, issuer?, rewards?,
+  deadline?, location?, notes?, hidden_objectives?, visibility?}`; other keys are refused (completing returns
+  `treasure` suggestions for `inventory:GRANT_LOOT`)
 - `STORY_BEAT`: `{title, description, gm_brief?, state?: PLANNED|AVAILABLE|BLOCKED|SUPERSEDED|COMPLETED|ABANDONED,
   superseded_by?, visibility?, location?, actors?, conditions?, clues?, approaches?, consequences?, if_ignored?}`
 - `STORY_SEED`: `{seed_kind?: STORY_SEED|COMPANION_INTRO|PRESSURE|PACING_INTENT, intention, hooks?, conditions?,

@@ -111,9 +111,10 @@ public class RpgException extends RuntimeException {
 		return new RpgException(ErrorCode.CAPABILITY_UNAVAILABLE, message);
 	}
 
-	public static RpgException idempotencyConflict(String operationId) {
+	public static RpgException idempotencyConflict(String operationId, String earlierOperation) {
 		return new RpgException(ErrorCode.IDEMPOTENCY_CONFLICT,
-				"operation_id '" + operationId + "' was already used with different arguments.");
+				"operation_id '" + operationId + "' was already used by an earlier " + earlierOperation
+						+ " call with different arguments; give this new call a fresh operation_id.");
 	}
 
 	public static RpgException insufficientResource(String message) {

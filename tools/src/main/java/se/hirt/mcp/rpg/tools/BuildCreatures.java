@@ -204,7 +204,7 @@ final class BuildCreatures {
 				"[{name, kind: MELEE_ATTACK|RANGED_ATTACK|OTHER, attack_bonus, reach|range, damage: [{dice, type}], save: {ability, dc, targets, failure, success}, recharge, uses, text}]");
 		schema.put("multiattack", "{count, text} when the creature attacks more than once per Attack action");
 		schema.put("traits, bonus_actions, reactions, legendary_actions",
-				"[{name, text}]; legendary_action_uses when present");
+				"[{name, text}]; legendary_action_uses when present; a trait the engine applies carries mechanic: {kind} (PACK_TACTICS), an attack whose rider it applies carries on_hit: {save, dc, condition, max_size}");
 		doc.set("schema", schema);
 		ArrayNode entries = doc.putArray("entries");
 		int kept = 0;

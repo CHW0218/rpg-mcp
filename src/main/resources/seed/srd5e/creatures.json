@@ -9,7 +9,7 @@
   "cr": "string, cr_times_8 integer, xp_value integer (xp_in_lair when the SRD gives one)",
   "actions": "[{name, kind: MELEE_ATTACK|RANGED_ATTACK|OTHER, attack_bonus, reach|range, damage: [{dice, type}], save: {ability, dc, targets, failure, success}, recharge, uses, text}]",
   "multiattack": "{count, text} when the creature attacks more than once per Attack action",
-  "traits, bonus_actions, reactions, legendary_actions": "[{name, text}]; legendary_action_uses when present"
+  "traits, bonus_actions, reactions, legendary_actions": "[{name, text}]; legendary_action_uses when present; a trait the engine applies carries mechanic: {kind} (PACK_TACTICS), an attack whose rider it applies carries on_hit: {save, dc, condition, max_size}"
  },
  "entries": [
   {
@@ -26675,7 +26675,8 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "mechanic": {"kind": "PACK_TACTICS"}
      }
     ],
     "actions": [
@@ -26690,7 +26691,8 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Medium or smaller creature, it has the Prone condition unless it succeeds on a DC 11 Strength saving throw."
+      "text": "If the target is a Medium or smaller creature, it has the Prone condition unless it succeeds on a DC 11 Strength saving throw.",
+      "on_hit": {"save": "STR", "dc": 11, "condition": "PRONE", "max_size": "Medium"}
      }
     ]
    }
