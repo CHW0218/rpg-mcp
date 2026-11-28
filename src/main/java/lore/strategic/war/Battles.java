@@ -3,11 +3,11 @@ package lore.strategic.war;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
-import lore.strategic.kernel.Relations;
 import lore.strategic.model.Army;
 import lore.strategic.model.Province;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.shared.Relations;
 
 /**
  * Tick step 7 (spec 8.2): in each province where hostile armies stand, one battle for each War in

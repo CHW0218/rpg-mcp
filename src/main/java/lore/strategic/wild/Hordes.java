@@ -2,14 +2,6 @@ package lore.strategic.wild;
 
 import java.util.ArrayList;
 import java.util.List;
-import lore.strategic.kernel.Armies;
-import lore.strategic.kernel.ChangeOwner;
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.Names;
-import lore.strategic.kernel.Persons;
-import lore.strategic.kernel.RaiseArmy;
-import lore.strategic.kernel.Realms;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Army;
 import lore.strategic.model.Event;
 import lore.strategic.model.Person;
@@ -18,6 +10,12 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.Rounding;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Armies;
+import lore.strategic.shared.Changes;
+import lore.strategic.shared.Names;
+import lore.strategic.shared.Persons;
+import lore.strategic.shared.Realms;
 
 /**
  * Hordes: how they appear and grow (spec 7.3, 11.7, 11.9), and the year's incursion (spec 17.12).
@@ -53,9 +51,9 @@ public final class Hordes {
 		Person leader = Persons.leader(w, horde.people, mil);
 		horde.ruler = leader.id;
 		horde.name = Names.horde(leader.name);
-		Effects.apply(w, new RaiseArmy(horde.id, size, p.id, leader.id));
+		Changes.raiseArmy(w, horde.id, size, p.id, leader.id);
 		if (p.owner == World.NONE) {
-			Effects.apply(w, new ChangeOwner(p.id, horde.id));
+			Changes.owner(w, p, horde.id);
 		}
 		return horde;
 	}

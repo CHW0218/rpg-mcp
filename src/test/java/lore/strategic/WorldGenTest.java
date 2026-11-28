@@ -4,11 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import lore.strategic.gen.WorldGen;
-import lore.strategic.kernel.Realms;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.Terrain;
 import lore.strategic.model.World;
+import lore.strategic.shared.Realms;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 

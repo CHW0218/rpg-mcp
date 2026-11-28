@@ -1,10 +1,10 @@
 package lore.strategic.provinces;
 
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Province;
 import lore.strategic.model.Site;
 import lore.strategic.model.SiteKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** The expiry of old sites (spec 16 item 16). */
 public final class Sites {

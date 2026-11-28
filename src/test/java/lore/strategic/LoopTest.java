@@ -1,22 +1,22 @@
 package lore.strategic;
 
-import static lore.strategic.kernel.Economy.provinceIncome;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import lore.strategic.economy.Economy;
-import lore.strategic.kernel.Armies;
-import lore.strategic.kernel.Reach;
-import lore.strategic.kernel.Realms;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Army;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
+import lore.strategic.model.WorldTuning;
 import lore.strategic.people.Stability;
 import lore.strategic.provinces.Devastation;
 import lore.strategic.provinces.Unrest;
+import lore.strategic.shared.Armies;
+import lore.strategic.shared.Incomes;
+import lore.strategic.shared.Reach;
+import lore.strategic.shared.Realms;
 import lore.strategic.war.Sieges;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -136,7 +136,8 @@ class LoopTest {
 		f.kingdom(0, 8, 9, 10, 11, 12, 13);
 
 		assertEquals(5, Reach.dist(f.w, f.province(13)));
-		assertEquals(0.4 * provinceIncome(f.w, f.province(8)), provinceIncome(f.w, f.province(13)), 1e-9);
+		assertEquals(0.4 * Incomes.provinceIncome(f.w, f.province(8)), Incomes.provinceIncome(f.w, f.province(13)),
+				1e-9);
 	}
 
 	@Test

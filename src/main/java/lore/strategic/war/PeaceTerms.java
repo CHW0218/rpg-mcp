@@ -2,14 +2,6 @@ package lore.strategic.war;
 
 import java.util.ArrayList;
 import java.util.List;
-import lore.strategic.kernel.AddCore;
-import lore.strategic.kernel.Borders;
-import lore.strategic.kernel.ChangeOwner;
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.Pay;
-import lore.strategic.kernel.Realms;
-import lore.strategic.kernel.Wars;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Cause;
 import lore.strategic.model.Event;
 import lore.strategic.model.ModKind;
@@ -17,6 +9,11 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Borders;
+import lore.strategic.shared.Changes;
+import lore.strategic.shared.Realms;
+import lore.strategic.shared.Wars;
 
 /** The terms of a peace and what every peace does (spec 8.4). */
 public final class PeaceTerms {
@@ -130,7 +127,8 @@ public final class PeaceTerms {
 			return;
 		}
 		conclude(w, war, loser);
-		Effects.apply(w, new Pay(loser.id, winner.id, paid));
+		loser.treasury -= paid;
+		winner.treasury += paid;
 		List<Integer> ids = new ArrayList<>();
 		for (Province p : ceded) {
 			gain(w, p, winner);
@@ -158,8 +156,8 @@ public final class PeaceTerms {
 	 * of the province resents the conquest (spec 17.8).
 	 */
 	private static void gain(World w, Province p, Realm winner) {
-		Effects.apply(w, new ChangeOwner(p.id, winner.id));
-		Effects.apply(w, new AddCore(p.id, winner.id));
+		Changes.owner(w, p, winner.id);
+		p.cores.add(winner.id);
 		for (Realm r : w.landed()) {
 			if (r.id != winner.id && Borders.distanceToLand(w, r.id, p.id) <= WarTuning.AGGRESSION_RANGE) {
 				r.addModifier(winner.id, ModKind.AGGRESSION);

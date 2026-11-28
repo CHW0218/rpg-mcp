@@ -1,13 +1,13 @@
 package lore.strategic.war;
 
 import java.util.List;
-import lore.strategic.kernel.Armies;
-import lore.strategic.kernel.Relations;
 import lore.strategic.model.Army;
 import lore.strategic.model.Person;
 import lore.strategic.model.Province;
 import lore.strategic.model.Rounding;
 import lore.strategic.model.World;
+import lore.strategic.shared.Armies;
+import lore.strategic.shared.Relations;
 
 /** One side of a battle: its armies as they stood when the battle began (spec 8.2). */
 final class BattleSide {

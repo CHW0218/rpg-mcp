@@ -1,10 +1,9 @@
-package lore.strategic.kernel;
+package lore.strategic.model;
 
 /**
- * The numbers that world generation, the model, the kernel, the reports and more than one module
- * use, grouped by section of SPEC-STRATEGIC.md as revised by its sections 16 and 17; the parts of
- * one rule share a line. Arrays marked "by Terrain", "by Good" or "by ModKind" are indexed by that
- * enum's ordinal.
+ * The numbers that world generation, the model, the reports and more than one module use, grouped
+ * by section of SPEC-STRATEGIC.md as revised by its sections 16 and 17; the parts of one rule share
+ * a line. Arrays marked "by Terrain", "by Good" or "by ModKind" are indexed by that enum's ordinal.
  */
 public final class WorldTuning {
 	private WorldTuning() {

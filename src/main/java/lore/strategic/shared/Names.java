@@ -1,9 +1,10 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import java.util.ArrayList;
 import java.util.List;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** Name tables and name generation (spec 2.1, 3 step 11). */
 public final class Names {

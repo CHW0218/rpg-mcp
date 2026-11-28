@@ -1,4 +1,4 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import lore.strategic.model.Army;
 import lore.strategic.model.CompanyState;
@@ -7,6 +7,7 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** Treaties and the membership and ending of wars (spec 7.2 act 3, 8.4, 8.5). */
 public final class Wars {

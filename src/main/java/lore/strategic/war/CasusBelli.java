@@ -3,17 +3,17 @@ package lore.strategic.war;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import lore.strategic.kernel.Ambitions;
-import lore.strategic.kernel.Borders;
-import lore.strategic.kernel.Opinion;
-import lore.strategic.kernel.Realms;
-import lore.strategic.kernel.Strength;
 import lore.strategic.model.Ambition;
 import lore.strategic.model.Cause;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.shared.Ambitions;
+import lore.strategic.shared.Borders;
+import lore.strategic.shared.Opinions;
+import lore.strategic.shared.Realms;
+import lore.strategic.shared.Strength;
 
 /** Who a realm may declare war on, and why (spec 7.2 act 3 as revised by 16 item 12 and 17.7). */
 final class CasusBelli {
@@ -65,7 +65,7 @@ final class CasusBelli {
 		if (r.ambition == Ambition.EXPAND
 				&& Borders.adjacent(w, r.id, t.id) && WarTuning.SUBJUGATE_PROSPERITY_RATIO
 						* Realms.totalProsperity(w, t.id) <= Realms.totalProsperity(w, r.id)
-				&& Opinion.of(w, r.id, t.id) < WarTuning.SUBJUGATE_MAX_OPINION) {
+				&& Opinions.of(w, r.id, t.id) < WarTuning.SUBJUGATE_MAX_OPINION) {
 			out.add(new WarTarget(t.id, Cause.SUBJUGATE, List.of(), ratio));
 		}
 		if (r.throneClaims.containsKey(t.id)) {

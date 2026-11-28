@@ -1,15 +1,15 @@
 package lore.strategic;
 
-import static lore.strategic.kernel.Battle.edge;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
-import lore.strategic.kernel.BattleResult;
 import lore.strategic.model.Army;
 import lore.strategic.model.Realm;
 import lore.strategic.model.War;
+import lore.strategic.shared.BattleMath;
+import lore.strategic.shared.BattleResult;
 import lore.strategic.war.Battle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,10 +49,10 @@ class BattleTest {
 
 	@Test
 	void theEdgeTermForSizesTwoToOneIsPlusThree() {
-		assertEquals(3, edge(2000, 1000));
-		assertEquals(-3, edge(1000, 2000));
-		assertEquals(0, edge(1000, 1000));
-		assertEquals(9, edge(100000, 100));
+		assertEquals(3, BattleMath.edge(2000, 1000));
+		assertEquals(-3, BattleMath.edge(1000, 2000));
+		assertEquals(0, BattleMath.edge(1000, 1000));
+		assertEquals(9, BattleMath.edge(100000, 100));
 	}
 
 	/**

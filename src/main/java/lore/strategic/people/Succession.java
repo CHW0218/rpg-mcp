@@ -1,18 +1,16 @@
 package lore.strategic.people;
 
 import java.util.ArrayList;
-import lore.strategic.kernel.Borders;
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.KillPerson;
-import lore.strategic.kernel.Opinion;
-import lore.strategic.kernel.Persons;
-import lore.strategic.kernel.SetRuler;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Event;
 import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Borders;
+import lore.strategic.shared.Changes;
+import lore.strategic.shared.Opinions;
+import lore.strategic.shared.Persons;
 
 /** People in power (spec 11.1): ageing, death, births, new generals and succession. */
 public final class Succession {
@@ -29,7 +27,7 @@ public final class Succession {
 			case HORDE, COMPANY -> {
 				Person leader = w.person(r.ruler);
 				if (leader != null && dies(w, leader)) {
-					Effects.apply(w, new KillPerson(r.id, leader.id));
+					Changes.kill(w, r, leader);
 				}
 			}
 			case REBELS -> {
@@ -67,7 +65,7 @@ public final class Succession {
 		for (int id : new ArrayList<>(r.generals)) {
 			Person general = w.person(id);
 			if (dies(w, general)) {
-				Effects.apply(w, new KillPerson(r.id, general.id));
+				Changes.kill(w, r, general);
 			}
 		}
 		int age = ruler.age(w.month);
@@ -118,12 +116,12 @@ public final class Succession {
 	private static void disputed(World w, Realm r, Person old, int age) {
 		int newAge = WorldTuning.NEW_RULER_BASE_AGE + w.dice.d(WorldTuning.NEW_RULER_AGE_DIE);
 		Person next = Persons.ruler(w, r.people, newAge);
-		Effects.apply(w, new SetRuler(r.id, next.id));
+		Changes.ruler(w, r, next);
 		r.addStability(-PeopleTuning.DISPUTED_STABILITY_LOSS);
 		w.log(new Event.Disputed(w.now(), old.id, r.id, age, next.id));
 		for (Realm k : w.landed()) {
 			if (k.kind == RealmKind.KINGDOM && k.id != r.id && k.people == r.people && Borders.adjacent(w, k.id, r.id)
-					&& !k.underTruce(r.id, w.month) && Opinion.of(w, k.id, r.id) >= PeopleTuning.THRONE_MIN_OPINION) {
+					&& !k.underTruce(r.id, w.month) && Opinions.of(w, k.id, r.id) >= PeopleTuning.THRONE_MIN_OPINION) {
 				k.throneClaims.put(r.id, w.now() + PeopleTuning.THRONE_CLAIM_MONTHS);
 			}
 		}

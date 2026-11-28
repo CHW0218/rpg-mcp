@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import lore.strategic.kernel.WorldTuning;
+import lore.strategic.model.WorldTuning;
 
 /**
  * The batch table of spec 13: each measure's median, minimum, maximum and share of seeds inside its

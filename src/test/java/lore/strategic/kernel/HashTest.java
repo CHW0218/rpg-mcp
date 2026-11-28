@@ -3,8 +3,8 @@ package lore.strategic.kernel;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import lore.strategic.Simulation;
@@ -18,7 +18,6 @@ class HashTest {
 	private static final int YEARS = 200;
 	private static final int CRISIS_YEAR = 120;
 	private static final int LAST_SEED = 20;
-	private static final Path RUNS = Path.of("..", "runs");
 
 	@Test
 	void plainRunsKeepTheirHashes() throws IOException {
@@ -33,9 +32,11 @@ class HashTest {
 	/** The "seed N hash" lines of a stored batch output. */
 	private static List<String> stored(String file) throws IOException {
 		List<String> out = new ArrayList<>();
-		for (String line : Files.readAllLines(RUNS.resolve(file))) {
-			if (line.startsWith("seed ")) {
-				out.add(line);
+		try (InputStream in = HashTest.class.getResourceAsStream("/lore/" + file)) {
+			for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
+				if (line.startsWith("seed ")) {
+					out.add(line);
+				}
 			}
 		}
 		return out;

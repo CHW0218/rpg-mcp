@@ -1,8 +1,10 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
+
+import lore.strategic.model.WorldTuning;
 
 /** The size edge in a battle (spec 8.2). */
-public final class Battle {
-	private Battle() {
+public final class BattleMath {
+	private BattleMath() {
 	}
 
 	/** clamp(round(3 x log2(attacker size / defender size)), -9, 9). */

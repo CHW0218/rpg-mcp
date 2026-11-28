@@ -1,0 +1,38 @@
+measure (20 seeds)                                   target            median      min      max  in range  result
+wars started per decade                              2.00 - 6.00         1.85     0.80     2.70       25%  FAIL
+owner changed, year 0 to 50 (%)                      15.00 - 40.00      36.46    27.08    43.75       85%  FAIL
+owner changed, year 50 to 100 (%)                    15.00 - 40.00       4.17     0.00    14.58        0%  FAIL
+owner changed, year 100 to 150 (%)                   15.00 - 40.00       4.17     0.00    25.00       10%  FAIL
+owner changed, year 150 to 200 (%)                   15.00 - 40.00       2.08     0.00    18.75        5%  FAIL
+realms destroyed per century                         2.00 - 6.00         0.75     0.00     2.50       20%  FAIL
+realms founded per century                           2.00 - 6.00         3.00     0.50     5.50       80%  FAIL
+living realms, lowest yearly sample                  6.00 - 16.00        7.00     6.00     9.00      100%  PASS
+living realms, highest yearly sample                 6.00 - 16.00       12.00     8.00    15.00      100%  PASS
+largest realm's share of owned provinces (%)         0.00 - 40.00       19.79    16.67    25.00      100%  PASS
+provinces with devastation >= 50, yearly mean (%)    5.00 - 20.00        2.34     0.49     3.11        0%  FAIL
+rulers per realm per century                         3.00 - 7.00         3.48     3.16     3.83      100%  PASS
+sites per province                                   0.50 - 1.50         1.71     1.17     2.13       35%  FAIL
+unowned provinces (%)                                0.00 - 25.00        0.00     0.00     0.00      100%  PASS
+risings per century                                  5.00 - 25.00       22.75     8.50    58.50       55%  FAIL
+bankruptcies per century                             0.00 - 10.00        0.75     0.00     2.50      100%  PASS
+
+seed 1  d3d06f7bd6d46ab54800a0162ba481a09326f681ae7fff4368bd24b9b9724264
+seed 2  d0a76a5e23a08f03f5314746269c8f4181389ae873d754c5460f0540c9e13290
+seed 3  cc2f62a9fae5f854485840d094c7db1ac1952ce0abb457184219e6d0b1c318f9
+seed 4  9149393486b0c19c0c051d4fb70696ad3813e82e7f81ed023926694fe5a1da76
+seed 5  44380e941961fe7e58e73c2101abd152e6fae51fa9499251ec5cc0bb019c43ee
+seed 6  dd6c3ad2db7fd583f40037e1580b7c01cb5a07a8e00f47190fb7c6c90c44152e
+seed 7  bb99a86f957a24d90370896b09728e295a2a60a20e315fc24d0cef76c4c814ad
+seed 8  1e634b7cfc21b84cdb3f0fc705389087cf123444956ca4da9a9a73b7040033f1
+seed 9  e4506ab8d32932b03d35b32764ed0db88878d2650c9e395773012fafdef2d828
+seed 10  18d23616c686b065128651950389f0fd6d3323c50b08234e0d432a5a67071612
+seed 11  66ddbce7d35fdf5a4bc694e9f5ade2bbee8069653fe100407509f6787cb44050
+seed 12  8af8d8fa9f0e7f53bf44d078c9b0358e007b144b8c6865e6eaf47c39345bd6f8
+seed 13  4158bb71e9cb26dabb56d6e0524c2f9a50c7a49e93b9706219e5c49cbe34da16
+seed 14  17442d1d4ac4cfae5328fb2032334fa993683c8745849a36f4efaabd2c070b7b
+seed 15  1f1c784757ec52471f9524349dac0f5e82e29e78b0a20d7315f29b874046b6ed
+seed 16  22df4eae12755ba09a76b6e1d41380c556b1853d0f764383f86d2ea50b78732f
+seed 17  90217892d2d414edad3d5a01a680eccc1dbf724c5471f55a226546a49787bc1f
+seed 18  18945e0f3f1acc0196bd54bc45b5389b99f446bebbae21cb1c1c5762fe63e266
+seed 19  ae964ad2af86244a94384bbd4ea3dd27fc3e8a90829f885756f36e1fa41f183c
+seed 20  a2d05192d75908ee8638e4b0ff816a576483dbf753bab9434324f54198e79291

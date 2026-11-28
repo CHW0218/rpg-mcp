@@ -1,17 +1,15 @@
 package lore.strategic.wild;
 
-import lore.strategic.kernel.CreateSite;
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.Reach;
-import lore.strategic.kernel.Relations;
-import lore.strategic.kernel.Unrest;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Army;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Site;
 import lore.strategic.model.SiteKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Changes;
+import lore.strategic.shared.Reach;
+import lore.strategic.shared.Relations;
 
 /** Lairs and their raids (spec 10 as revised by 17.12). */
 public final class Lairs {
@@ -42,7 +40,7 @@ public final class Lairs {
 				int tier = Math.clamp(WildTuning.LAIR_TIER_BASE + (int) p.devastation / WildTuning.LAIR_TIER_DIVISOR,
 						WildTuning.LAIR_TIER_MIN, WildTuning.LAIR_TIER_MAX);
 				int event = w.log(new Event.LairFormed(w.now(), p.id));
-				Effects.apply(w, new CreateSite(p.id, new Site(SiteKind.LAIR, tier, w.now(), event)));
+				p.addSite(new Site(SiteKind.LAIR, tier, w.now(), event));
 			}
 		}
 	}
@@ -74,7 +72,7 @@ public final class Lairs {
 				if (target.fort == 0 && w.armiesAt(n).isEmpty()
 						&& w.dice.chance(WildTuning.RAID_CHANCE_PER_TIER * lair.tier())) {
 					target.addDevastation(WildTuning.RAID_DEVASTATION);
-					Unrest.add(w, target, WildTuning.RAID_UNREST);
+					Changes.unrest(w, target, WildTuning.RAID_UNREST);
 					w.log(new Event.Raid(w.now(), p.id, target.id));
 				}
 			}

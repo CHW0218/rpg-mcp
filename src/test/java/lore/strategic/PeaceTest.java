@@ -5,10 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import lore.strategic.kernel.Realms;
 import lore.strategic.model.Event;
 import lore.strategic.model.Realm;
 import lore.strategic.model.War;
+import lore.strategic.people.PeopleModule;
 import lore.strategic.war.Peace;
 import lore.strategic.war.PeaceTerms;
 import org.junit.jupiter.api.Test;
@@ -58,7 +58,7 @@ class PeaceTest {
 		f.occupy(MIDDLE, attacker);
 
 		PeaceTerms.attackerWins(f.w, war, 50);
-		Realms.deaths(f.w);
+		PeopleModule.deaths(f.w);
 
 		assertEquals(attacker.id, f.province(MIDDLE).owner);
 		assertFalse(defender.alive);

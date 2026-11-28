@@ -1,6 +1,6 @@
 package lore.strategic.war;
 
-import lore.strategic.kernel.WorldTuning;
+import lore.strategic.model.WorldTuning;
 
 /** The siege formulas (spec 8.3, 16 items 4 and 8). */
 public final class Siege {

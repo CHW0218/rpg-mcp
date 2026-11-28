@@ -1,11 +1,11 @@
 package lore.strategic.war;
 
 import java.util.ArrayList;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** Tick step 9 (spec 8.4): the war score and when a war ends. */
 public final class Peace {

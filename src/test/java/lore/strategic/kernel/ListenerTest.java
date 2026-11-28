@@ -45,9 +45,9 @@ class ListenerTest {
 			m.install(r);
 		}
 		World w = new World(1, new SeededDice(1), World.NONE);
-		w.schedule = new Schedule(r);
+		Schedule schedule = new Schedule(r);
 		for (int month = 0; month < MONTHS; month++) {
-			w.schedule.month(w);
+			schedule.month(w);
 		}
 		List<String> expected = new ArrayList<>();
 		for (int month = 0; month < MONTHS; month++) {

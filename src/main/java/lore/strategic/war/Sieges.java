@@ -2,8 +2,6 @@ package lore.strategic.war;
 
 import java.util.ArrayList;
 import java.util.List;
-import lore.strategic.kernel.Armies;
-import lore.strategic.kernel.Relations;
 import lore.strategic.model.Army;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
@@ -11,6 +9,8 @@ import lore.strategic.model.RealmKind;
 import lore.strategic.model.Rounding;
 import lore.strategic.model.SiegeProgress;
 import lore.strategic.model.World;
+import lore.strategic.shared.Armies;
+import lore.strategic.shared.Relations;
 
 /** Tick step 8 (spec 8.3): sieges begin, progress, reset and complete. */
 public final class Sieges {

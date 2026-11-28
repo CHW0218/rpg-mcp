@@ -1,11 +1,11 @@
 package lore.strategic.provinces;
 
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Event;
 import lore.strategic.model.Grid;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** Yearly migration of oppressed peoples (spec 11.4). */
 public final class Migration {

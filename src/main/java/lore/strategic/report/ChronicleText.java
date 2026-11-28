@@ -1,9 +1,9 @@
 package lore.strategic.report;
 
 import java.util.List;
-import lore.strategic.kernel.Names;
 import lore.strategic.model.Event;
 import lore.strategic.model.World;
+import lore.strategic.shared.Names;
 
 /** The chronicle's templates, verbatim from spec 12 and 16. */
 final class ChronicleText {

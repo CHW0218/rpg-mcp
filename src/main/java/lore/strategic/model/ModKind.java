@@ -1,7 +1,5 @@
 package lore.strategic.model;
 
-import lore.strategic.kernel.WorldTuning;
-
 /** Kinds of decaying opinion modifier (spec 7.1, 17.8). */
 public enum ModKind {
 	TOOK_PROVINCE, HELPED_IN_WAR, REFUSED_CALL, AGGRESSION;

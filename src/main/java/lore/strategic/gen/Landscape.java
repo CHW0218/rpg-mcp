@@ -3,13 +3,13 @@ package lore.strategic.gen;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Dice;
 import lore.strategic.model.Good;
 import lore.strategic.model.Grid;
 import lore.strategic.model.Province;
 import lore.strategic.model.Terrain;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** World generation steps 1 to 4 (spec 3): fields, terrain, prosperity and goods. */
 final class Landscape {

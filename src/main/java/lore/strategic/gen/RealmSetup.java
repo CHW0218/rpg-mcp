@@ -3,10 +3,6 @@ package lore.strategic.gen;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import lore.strategic.kernel.Economy;
-import lore.strategic.kernel.Persons;
-import lore.strategic.kernel.Realms;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Army;
 import lore.strategic.model.Grid;
 import lore.strategic.model.Province;
@@ -14,6 +10,11 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.Rounding;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Changes;
+import lore.strategic.shared.Incomes;
+import lore.strategic.shared.Persons;
+import lore.strategic.shared.Realms;
 
 /** World generation steps 8 and 9 (spec 3): realms and their starting state. */
 final class RealmSetup {
@@ -101,7 +102,7 @@ final class RealmSetup {
 			}
 		}
 		int rulerAge = WorldTuning.RULER_BASE_AGE + w.dice.d(WorldTuning.RULER_AGE_DIE);
-		Persons.enthrone(w, r, Persons.ruler(w, r.people, rulerAge));
+		Changes.ruler(w, r, Persons.ruler(w, r.people, rulerAge));
 		if (w.dice.chance(WorldTuning.HEIR_CHANCE)) {
 			int heirAge = w.dice.d(WorldTuning.HEIR_AGE_DIE) - WorldTuning.HEIR_AGE_OFFSET;
 			r.heir = Persons.heir(w, r.people, heirAge).id;
@@ -110,7 +111,7 @@ final class RealmSetup {
 			r.generals.add(Persons.general(w, r.people).id);
 		}
 		r.stability = WorldTuning.START_STABILITY;
-		Economy.assess(w, r);
+		Incomes.assess(w, r);
 		r.treasury = WorldTuning.START_TREASURY_MONTHS * r.income;
 		r.manpower = (int) (WorldTuning.START_MANPOWER_SHARE * r.maxManpower);
 		double share = r.kind == RealmKind.CITY ? WorldTuning.CITY_STANDING_SHARE : WorldTuning.STANDING_SHARE;

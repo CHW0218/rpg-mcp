@@ -1,13 +1,6 @@
 package lore.strategic.war;
 
-import static lore.strategic.kernel.Battle.edge;
-
 import java.util.List;
-import lore.strategic.kernel.BattleResult;
-import lore.strategic.kernel.CreateSite;
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.KillPerson;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Army;
 import lore.strategic.model.CompanyState;
 import lore.strategic.model.Event;
@@ -17,6 +10,10 @@ import lore.strategic.model.Site;
 import lore.strategic.model.SiteKind;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.BattleMath;
+import lore.strategic.shared.BattleResult;
+import lore.strategic.shared.Changes;
 
 /** One battle between two sides standing in a province (spec 8.2). */
 public final class Battle {
@@ -38,7 +35,7 @@ public final class Battle {
 		int attack = w.dice.d(WorldTuning.BATTLE_DIE) + attacker.mil();
 		int defence = w.dice.d(WorldTuning.BATTLE_DIE) + defender.mil() + p.terrain.defence()
 				+ (defender.controls(w, p) ? p.fort : 0);
-		BattleResult result = BattleResult.of(attack + edge(attacker.size, defender.size) - defence);
+		BattleResult result = BattleResult.of(attack + BattleMath.edge(attacker.size, defender.size) - defence);
 		for (Army a : attacker.armies) {
 			a.lastBattle = w.month;
 		}
@@ -55,7 +52,7 @@ public final class Battle {
 		if (losses >= WarTuning.BATTLEFIELD_LOSSES) {
 			boolean great = losses >= WarTuning.GREAT_BATTLEFIELD_LOSSES;
 			int tier = great ? WarTuning.GREAT_BATTLEFIELD_TIER : WarTuning.BATTLEFIELD_TIER;
-			Effects.apply(w, new CreateSite(p.id, new Site(SiteKind.BATTLEFIELD, tier, w.now(), event)));
+			p.addSite(new Site(SiteKind.BATTLEFIELD, tier, w.now(), event));
 		}
 		if (attackerLeaderFalls) {
 			leaderDeath(w, p, attacker);
@@ -108,7 +105,7 @@ public final class Battle {
 	private static void leaderDeath(World w, Province p, BattleSide side) {
 		w.log(new Event.LeaderKilled(w.now(), side.leader.id, side.leaderRealm, p.id));
 		if (w.alive(side.leaderRealm)) {
-			Effects.apply(w, new KillPerson(side.leaderRealm, side.leader.id));
+			Changes.kill(w, w.realm(side.leaderRealm), side.leader);
 		} else {
 			side.leader.alive = false;
 		}

@@ -1,9 +1,5 @@
 package lore.strategic.provinces;
 
-import lore.strategic.kernel.CreateSite;
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.Unrest;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Event;
 import lore.strategic.model.Good;
 import lore.strategic.model.Province;
@@ -11,6 +7,8 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.Site;
 import lore.strategic.model.SiteKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Changes;
 
 /** Yearly province events (spec 11.7): for each province in id order, the first that fires. */
 final class ProvinceEvents {
@@ -47,10 +45,9 @@ final class ProvinceEvents {
 		p.yearLastPlagued = year;
 		p.addProsperity(-ProvincesTuning.PLAGUE_PROSPERITY_LOSS);
 		p.addDevastation(ProvincesTuning.PLAGUE_DEVASTATION);
-		Unrest.add(w, p, ProvincesTuning.PLAGUE_UNREST);
+		Changes.unrest(w, p, ProvincesTuning.PLAGUE_UNREST);
 		int event = w.log(new Event.Plague(w.now(), p.id));
-		Effects.apply(w, new CreateSite(p.id,
-				new Site(SiteKind.PLAGUE_VILLAGE, ProvincesTuning.PLAGUE_VILLAGE_TIER, w.now(), event)));
+		p.addSite(new Site(SiteKind.PLAGUE_VILLAGE, ProvincesTuning.PLAGUE_VILLAGE_TIER, w.now(), event));
 		return true;
 	}
 
@@ -58,7 +55,7 @@ final class ProvinceEvents {
 		if (p.good != Good.GRAIN || !w.dice.chance(ProvincesTuning.HARVEST_CHANCE)) {
 			return false;
 		}
-		Unrest.add(w, p, ProvincesTuning.HARVEST_UNREST);
+		Changes.unrest(w, p, ProvincesTuning.HARVEST_UNREST);
 		p.harvestFailedUntil = w.now() + ProvincesTuning.HARVEST_MONTHS;
 		w.log(new Event.FailedHarvest(w.now(), p.id));
 		return true;
@@ -72,7 +69,7 @@ final class ProvinceEvents {
 		int tier = ProvincesTuning.VAULT_TIER_BASE + w.dice.d(ProvincesTuning.VAULT_TIER_DIE);
 		if (p.sites.size() < WorldTuning.MAX_SITES) {
 			int event = w.log(new Event.Uncovered(w.now(), p.id));
-			Effects.apply(w, new CreateSite(p.id, new Site(SiteKind.VAULT, tier, w.now(), event)));
+			p.addSite(new Site(SiteKind.VAULT, tier, w.now(), event));
 		}
 		return true;
 	}

@@ -1,10 +1,10 @@
 package lore.strategic.strategy;
 
 import java.util.List;
-import lore.strategic.kernel.Armies;
 import lore.strategic.kernel.RealmAct;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.shared.Armies;
 
 /** Tick step 5: each living realm takes at most one strategic act (spec 7). */
 final class Strategy {

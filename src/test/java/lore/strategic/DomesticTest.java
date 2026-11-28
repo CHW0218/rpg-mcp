@@ -5,12 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import lore.strategic.kernel.Realms;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
+import lore.strategic.people.PeopleModule;
 import lore.strategic.provinces.Domestic;
+import lore.strategic.shared.Changes;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -91,11 +92,11 @@ class DomesticTest {
 		f.province(10).name = "Rend";
 		city.name = "Free City of Rend";
 
-		Realms.crownCities(f.w);
+		PeopleModule.crownCities(f.w);
 		assertEquals(RealmKind.CITY, city.kind, "three provinces are not enough");
 
-		Realms.transfer(f.w, f.province(13), city.id);
-		Realms.crownCities(f.w);
+		Changes.owner(f.w, f.province(13), city.id);
+		PeopleModule.crownCities(f.w);
 
 		assertEquals(RealmKind.KINGDOM, city.kind);
 		assertEquals("Kingdom of Rend", city.name);

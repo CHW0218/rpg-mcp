@@ -8,34 +8,49 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import lore.strategic.Modules;
 import org.junit.jupiter.api.Test;
 
-/** Spec a.1: no file in one module's package imports another module's package. */
+/** The four layers model, kernel, shared and modules: each imports only the layers to its left. */
 class ModuleBoundaryTest {
 	private static final Path SOURCES = Path.of("src", "main", "java", "lore", "strategic");
 
 	@Test
-	void noModuleImportsAnother() throws IOException {
+	void eachLayerImportsOnlyTheLayersToItsLeft() throws IOException {
 		List<String> modules = new ArrayList<>();
 		for (Module m : Modules.standard()) {
 			modules.add(m.name());
 		}
 		List<String> crossings = new ArrayList<>();
 		for (String module : modules) {
-			try (Stream<Path> files = Files.list(SOURCES.resolve(module))) {
-				for (Path file : files.sorted().toList()) {
-					for (String line : Files.readAllLines(file)) {
-						for (String other : modules) {
-							boolean imports = line.startsWith("import ")
-									&& line.contains("lore.strategic." + other + ".");
-							if (!other.equals(module) && imports) {
-								crossings.add(file.getFileName() + ": " + line);
-							}
+			List<String> others = new ArrayList<>(modules);
+			others.remove(module);
+			crossings.addAll(imports(module, others));
+		}
+		crossings.addAll(imports("shared", modules));
+		List<String> kernelMayNot = new ArrayList<>(modules);
+		kernelMayNot.add("shared");
+		crossings.addAll(imports("kernel", kernelMayNot));
+		List<String> modelMayNot = new ArrayList<>(kernelMayNot);
+		modelMayNot.add("kernel");
+		crossings.addAll(imports("model", modelMayNot));
+		assertEquals(List.of(), crossings);
+	}
+
+	/** The import lines of the files in a package that name one of the forbidden packages. */
+	private static List<String> imports(String pkg, List<String> forbidden) throws IOException {
+		List<String> out = new ArrayList<>();
+		try (Stream<Path> files = Files.list(SOURCES.resolve(pkg))) {
+			for (Path file : files.sorted().toList()) {
+				for (String line : Files.readAllLines(file)) {
+					for (String other : forbidden) {
+						if (line.startsWith("import ") && line.contains("lore.strategic." + other + ".")) {
+							out.add(file.getFileName() + ": " + line);
 						}
 					}
 				}
 			}
 		}
-		assertEquals(List.of(), crossings);
+		return out;
 	}
 }

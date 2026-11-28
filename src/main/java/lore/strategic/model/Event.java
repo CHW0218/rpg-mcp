@@ -1,7 +1,6 @@
 package lore.strategic.model;
 
 import java.util.List;
-import lore.strategic.kernel.WorldTuning;
 
 /**
  * Every state change that matters (spec 12). Ids refer to the world's provinces, realms, persons

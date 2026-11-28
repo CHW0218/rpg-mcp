@@ -1,9 +1,10 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import lore.strategic.model.Dice;
 import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /**
  * Creating people (spec 2.4). Dice order for every person: age (if rolled), mil, dip, adm, zealot,
@@ -63,13 +64,6 @@ public final class Persons {
 	 */
 	public static void crown(World w, Realm r, Person p) {
 		p.zealot = w.dice.chance(WorldTuning.ZEALOT_CHANCE);
-		enthrone(w, r, p);
-	}
-
-	/** Seats a ruler and sets the regency flag from the ruler's age. */
-	public static void enthrone(World w, Realm r, Person p) {
-		r.ruler = p.id;
-		r.regency = p.age(w.now()) < WorldTuning.ADULT_AGE;
-		w.stats.rulers++;
+		Changes.ruler(w, r, p);
 	}
 }

@@ -3,13 +3,13 @@ package lore.strategic.report;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Army;
 import lore.strategic.model.Grid;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.Stats;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 import lore.strategic.model.YearSample;
 
 /** The per-decade series that shows how the loops settle (spec 17.14). */

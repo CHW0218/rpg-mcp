@@ -1,12 +1,12 @@
 package lore.strategic.provinces;
 
-import lore.strategic.kernel.Relations;
 import lore.strategic.kernel.Relaxation;
 import lore.strategic.model.Army;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.shared.Relations;
 
 /**
  * Devastation (spec 17.2): looting by hostile armies, and the monthly drift toward a resting level.

@@ -1,10 +1,11 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import lore.strategic.model.Ambition;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** Choosing a realm's ambition (spec 3 step 10, 11.6). */
 public final class Ambitions {

@@ -1,4 +1,4 @@
-package lore.strategic.kernel;
+package lore.strategic.model;
 
 import java.util.TreeMap;
 

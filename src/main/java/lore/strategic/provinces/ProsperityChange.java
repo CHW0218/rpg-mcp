@@ -1,9 +1,9 @@
 package lore.strategic.provinces;
 
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** Yearly growth and decline of prosperity (spec 17.11). */
 final class ProsperityChange {

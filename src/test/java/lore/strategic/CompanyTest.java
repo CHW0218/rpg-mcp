@@ -1,6 +1,5 @@
 package lore.strategic;
 
-import static lore.strategic.kernel.Companies.army;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -18,6 +17,7 @@ import lore.strategic.model.RealmKind;
 import lore.strategic.model.Site;
 import lore.strategic.model.SiteKind;
 import lore.strategic.model.World;
+import lore.strategic.shared.CompanyRoster;
 import org.junit.jupiter.api.Test;
 
 /** Spec 9.2: a company clears a lair, holds unowned land for 24 months and founds a realm. */
@@ -33,7 +33,7 @@ class CompanyTest {
 		// Company dice: size d4 = 4 (1400 men), leader mil d4 = 4 (+2 = 6).
 		f.dice.rolls(4, 4);
 		Realm company = Companies.raise(f.w, waste, 0);
-		Army army = army(f.w, company);
+		Army army = CompanyRoster.army(f.w, company);
 		int leader = company.ruler;
 		company.company.reclaim(WASTE, World.NONE);
 
@@ -87,7 +87,7 @@ class CompanyTest {
 
 		assertEquals(1, waste.lair().tier());
 		assertEquals(60, waste.devastation);
-		assertEquals(1260, army(f.w, company).size, "the attacker in a win loses 10%");
+		assertEquals(1260, CompanyRoster.army(f.w, company).size, "the attacker in a win loses 10%");
 	}
 
 	@Test

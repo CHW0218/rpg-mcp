@@ -1,4 +1,6 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
+
+import lore.strategic.model.WorldTuning;
 
 /**
  * The five rows of the battle table (spec 8.2), with each side's loss as a fraction of its size.

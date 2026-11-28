@@ -1,4 +1,4 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -7,10 +7,11 @@ import lore.strategic.model.Event;
 import lore.strategic.model.Realm;
 import lore.strategic.model.Rounding;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** Recruiting at the capital (spec 7.2 act 9, 17.5). */
-public final class Levies {
-	private Levies() {
+public final class Recruiting {
+	private Recruiting() {
 	}
 
 	/**
@@ -37,7 +38,7 @@ public final class Levies {
 		}
 		Army army = Armies.largest(atCapital);
 		if (army == null) {
-			Effects.apply(w, new RaiseArmy(r.id, men, r.capital, World.NONE));
+			Changes.raiseArmy(w, r.id, men, r.capital, World.NONE);
 		} else {
 			army.size += men;
 		}

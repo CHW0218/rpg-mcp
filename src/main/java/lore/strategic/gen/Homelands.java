@@ -2,11 +2,11 @@ package lore.strategic.gen;
 
 import java.util.ArrayList;
 import java.util.List;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Grid;
 import lore.strategic.model.Province;
 import lore.strategic.model.Terrain;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** World generation steps 5 to 7 (spec 3): homeland seeds, wild land and who lives where. */
 final class Homelands {

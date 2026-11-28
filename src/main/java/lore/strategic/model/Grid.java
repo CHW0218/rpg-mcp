@@ -1,7 +1,5 @@
 package lore.strategic.model;
 
-import lore.strategic.kernel.WorldTuning;
-
 /** The 8 by 6 grid: ids, neighbours and step distances (spec 3). */
 public final class Grid {
 	public static final int WIDTH = WorldTuning.GRID_WIDTH;

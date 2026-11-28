@@ -1,7 +1,5 @@
 package lore.strategic.model;
 
-import lore.strategic.kernel.WorldTuning;
-
 /** Province terrain with its fixed values (spec 2.2, 3). */
 public enum Terrain {
 	PLAINS, HILLS, FOREST, MARSH, MOUNTAINS;

@@ -1,17 +1,15 @@
 package lore.strategic.provinces;
 
-import lore.strategic.kernel.AddCore;
-import lore.strategic.kernel.Borders;
-import lore.strategic.kernel.ChangeOwner;
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.Opinion;
-import lore.strategic.kernel.Realms;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Borders;
+import lore.strategic.shared.Changes;
+import lore.strategic.shared.Opinions;
+import lore.strategic.shared.Realms;
 
 /** Acts 5, 7 and 8 (spec 7.2): settling, fortifying and developing. */
 public final class Domestic {
@@ -38,8 +36,8 @@ public final class Domestic {
 				return false;
 			}
 			r.treasury -= ProvincesTuning.SETTLE_COST;
-			Effects.apply(w, new ChangeOwner(p.id, r.id));
-			Effects.apply(w, new AddCore(p.id, r.id));
+			Changes.owner(w, p, r.id);
+			p.cores.add(r.id);
 			resettle(p, r.people);
 			w.log(new Event.Settled(w.now(), r.id, p.id));
 			return true;
@@ -111,7 +109,7 @@ public final class Domestic {
 		for (int n : p.neighbors) {
 			Realm owner = w.realm(w.provinces[n].owner);
 			if (owner == null || owner.kind == RealmKind.HORDE
-					|| (owner.id != r.id && Opinion.of(w, owner.id, r.id) < ProvincesTuning.FORTIFY_HOSTILE_OPINION)) {
+					|| (owner.id != r.id && Opinions.of(w, owner.id, r.id) < ProvincesTuning.FORTIFY_HOSTILE_OPINION)) {
 				return true;
 			}
 		}

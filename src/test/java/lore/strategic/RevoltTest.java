@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
-import lore.strategic.kernel.Armies;
 import lore.strategic.model.Army;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
@@ -14,6 +13,7 @@ import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
 import lore.strategic.provinces.Revolts;
 import lore.strategic.provinces.Unrest;
+import lore.strategic.shared.Changes;
 import lore.strategic.war.Siege;
 import lore.strategic.war.Sieges;
 import org.junit.jupiter.api.Test;
@@ -209,7 +209,7 @@ class RevoltTest {
 		Realm rebels = Revolts.rise(f.w, town, owner);
 		town.unrest = 70;
 
-		Armies.destroy(f.w, f.w.armiesOf(rebels.id).get(0));
+		Changes.removeArmy(f.w, f.w.armiesOf(rebels.id).get(0));
 
 		assertFalse(rebels.alive);
 		assertEquals(0.0, town.unrest);

@@ -1,4 +1,4 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -2,9 +2,9 @@ package lore.strategic.report;
 
 import java.util.ArrayList;
 import java.util.List;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Event;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** The chronicle: one line per event, minor events only when verbose (spec 12). */
 public final class Chronicle {

@@ -4,9 +4,9 @@ import lore.strategic.kernel.Module;
 import lore.strategic.kernel.Phase;
 import lore.strategic.kernel.RealmAct;
 import lore.strategic.kernel.Registry;
-import lore.strategic.kernel.Relations;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.shared.Relations;
 
 /** Orders and movement, battles, sieges, exhaustion and peace; going to war. */
 public final class WarModule implements Module {

@@ -1,11 +1,5 @@
 package lore.strategic.companies;
 
-import static lore.strategic.kernel.Companies.army;
-
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.FoundRealm;
-import lore.strategic.kernel.Relations;
-import lore.strategic.kernel.Wars;
 import lore.strategic.model.Army;
 import lore.strategic.model.Company;
 import lore.strategic.model.CompanyState;
@@ -15,6 +9,10 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.shared.Changes;
+import lore.strategic.shared.CompanyRoster;
+import lore.strategic.shared.Relations;
+import lore.strategic.shared.Wars;
 
 /** A company's month by contract state (spec 9.2, 9.3). Lair fights are in {@link LairFights}. */
 public final class Contracts {
@@ -22,7 +20,7 @@ public final class Contracts {
 	}
 
 	public static void monthly(World w, Realm c) {
-		Army army = army(w, c);
+		Army army = CompanyRoster.army(w, c);
 		if (army == null) {
 			return;
 		}
@@ -112,9 +110,8 @@ public final class Contracts {
 			return;
 		}
 		Realm sponsor = w.realm(k.sponsor);
-		Effects.apply(w, new FoundRealm(RealmKind.KINGDOM, p.id, c.id, CompaniesTuning.COMPANY_REALM_STABILITY,
-				CompaniesTuning.COMPANY_REALM_TREASURY));
-		Realm r = w.realms.getLast();
+		Realm r = Changes.foundRealm(w, RealmKind.KINGDOM, p, c, CompaniesTuning.COMPANY_REALM_STABILITY,
+				CompaniesTuning.COMPANY_REALM_TREASURY);
 		if (sponsor != null && sponsor.alive && Wars.canAlly(sponsor)) {
 			Wars.ally(w, r.id, sponsor.id);
 		}

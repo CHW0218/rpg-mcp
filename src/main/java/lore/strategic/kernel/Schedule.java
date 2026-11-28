@@ -19,9 +19,13 @@ public final class Schedule {
 
 	/**
 	 * CALENDAR advances the month and, at each Month 1 except month 0, runs the yearly phases in
-	 * order; then every monthly phase runs its steps in the order registered.
+	 * order; then every monthly phase runs its steps in the order registered. The first month of a
+	 * run sets the log's listener to this schedule's listeners.
 	 */
 	public void month(World w) {
+		if (w.month == World.NONE) {
+			w.log.listener = e -> logged(w, e);
+		}
 		w.month++;
 		if (w.month > 0 && w.monthOfYear() == 1) {
 			for (YearPhase phase : YearPhase.values()) {
@@ -41,7 +45,7 @@ public final class Schedule {
 
 	/** Calls the listeners for the event's type in the order they were registered. */
 	@SuppressWarnings("unchecked")
-	public <E extends Event> void logged(World w, E event) {
+	private <E extends Event> void logged(World w, E event) {
 		for (Listener<?> listener : listeners.getOrDefault(event.getClass(), List.of())) {
 			((Listener<E>) listener).on(w, event);
 		}

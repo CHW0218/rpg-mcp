@@ -1,7 +1,5 @@
 package lore.strategic.model;
 
-import lore.strategic.kernel.WorldTuning;
-
 /** The two rounding rules (spec 0). */
 public final class Rounding {
 	private Rounding() {

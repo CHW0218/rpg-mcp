@@ -1,7 +1,5 @@
 package lore.strategic.model;
 
-import lore.strategic.kernel.Components;
-
 /**
  * An army (spec 2.5). Orders are a destination and the months left before the next step is taken.
  */

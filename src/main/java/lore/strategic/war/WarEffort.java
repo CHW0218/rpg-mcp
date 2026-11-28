@@ -1,16 +1,16 @@
 package lore.strategic.war;
 
 import java.util.List;
-import lore.strategic.kernel.Companies;
-import lore.strategic.kernel.Economy;
-import lore.strategic.kernel.Levies;
-import lore.strategic.kernel.Relations;
-import lore.strategic.kernel.Strength;
-import lore.strategic.kernel.Wars;
 import lore.strategic.model.Event;
 import lore.strategic.model.Realm;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.shared.CompanyRoster;
+import lore.strategic.shared.Incomes;
+import lore.strategic.shared.Recruiting;
+import lore.strategic.shared.Relations;
+import lore.strategic.shared.Strength;
+import lore.strategic.shared.Wars;
 
 /** Act 1 (spec 7.2): what a realm at war does with its month. */
 final class WarEffort {
@@ -22,7 +22,7 @@ final class WarEffort {
 	 * the act.
 	 */
 	static boolean act(World w, Realm r) {
-		if (r.treasury >= WarTuning.WAR_RECRUIT_UPKEEP_MONTHS * Economy.upkeep(w, r)) {
+		if (r.treasury >= WarTuning.WAR_RECRUIT_UPKEEP_MONTHS * Incomes.upkeep(w, r)) {
 			recruitForWar(w, r);
 		}
 		if (r.treasury >= WarTuning.HIRE_MIN_TREASURY && r.capital != World.NONE) {
@@ -33,7 +33,7 @@ final class WarEffort {
 
 	/** Recruits toward the target of war: all of max manpower. */
 	private static void recruitForWar(World w, Realm r) {
-		Levies.recruit(w, r, (int) (WarTuning.WAR_STANDING_SHARE * r.maxManpower));
+		Recruiting.recruit(w, r, (int) (WarTuning.WAR_STANDING_SHARE * r.maxManpower));
 	}
 
 	/**
@@ -61,7 +61,7 @@ final class WarEffort {
 			}
 			enemy = intruders.get(0).id;
 		}
-		Realm company = mine < theirs ? Companies.idleNear(w, r.capital, WarTuning.HIRE_RANGE) : null;
+		Realm company = mine < theirs ? CompanyRoster.idleNear(w, r.capital, WarTuning.HIRE_RANGE) : null;
 		if (company != null) {
 			r.treasury -= WarTuning.HIRE_COST;
 			Wars.release(w, company);

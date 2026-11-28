@@ -1,10 +1,10 @@
 package lore.strategic.gen;
 
-import lore.strategic.kernel.Ambitions;
-import lore.strategic.kernel.Names;
 import lore.strategic.model.Province;
 import lore.strategic.model.SeededDice;
 import lore.strategic.model.World;
+import lore.strategic.shared.Ambitions;
+import lore.strategic.shared.Names;
 
 /** World generation (spec 3): the steps in order, each in its own class. */
 public final class WorldGen {

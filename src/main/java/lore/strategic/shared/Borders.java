@@ -1,4 +1,4 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import lore.strategic.model.Grid;
 import lore.strategic.model.Province;

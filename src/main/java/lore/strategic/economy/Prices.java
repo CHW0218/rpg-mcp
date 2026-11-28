@@ -1,10 +1,10 @@
 package lore.strategic.economy;
 
-import lore.strategic.kernel.Relations;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Good;
 import lore.strategic.model.Province;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Relations;
 
 /** Prices of goods (spec 5.1). */
 public final class Prices {

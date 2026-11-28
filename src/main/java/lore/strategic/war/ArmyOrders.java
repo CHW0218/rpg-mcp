@@ -1,13 +1,13 @@
 package lore.strategic.war;
 
 import java.util.ArrayList;
-import lore.strategic.kernel.Relations;
 import lore.strategic.model.Army;
 import lore.strategic.model.Grid;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.shared.Relations;
 
 /** Tick step 6, first half (spec 8.1): armies with no orders choose a destination. */
 public final class ArmyOrders {

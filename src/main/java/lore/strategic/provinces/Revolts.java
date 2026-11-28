@@ -1,23 +1,18 @@
 package lore.strategic.provinces;
 
-import lore.strategic.kernel.AddCore;
-import lore.strategic.kernel.Borders;
-import lore.strategic.kernel.ChangeOwner;
-import lore.strategic.kernel.Economy;
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.EndRealm;
-import lore.strategic.kernel.FoundRealm;
-import lore.strategic.kernel.Names;
-import lore.strategic.kernel.Persons;
-import lore.strategic.kernel.RaiseArmy;
-import lore.strategic.kernel.Wars;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Event;
 import lore.strategic.model.Person;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Borders;
+import lore.strategic.shared.Changes;
+import lore.strategic.shared.Incomes;
+import lore.strategic.shared.Names;
+import lore.strategic.shared.Persons;
+import lore.strategic.shared.Wars;
 
 /**
  * Rebels: rising, defecting, founding a realm or losing the land to the wild (spec 6.2, 16 item 8).
@@ -37,8 +32,7 @@ public final class Revolts {
 		rebels.name = Names.rebels(p.name);
 		Person leader = Persons.leader(w, rebels.people, w.dice.d(ProvincesTuning.REBEL_MIL_DIE));
 		rebels.ruler = leader.id;
-		Effects.apply(w,
-				new RaiseArmy(rebels.id, ProvincesTuning.REBEL_SIZE_PER_PROSPERITY * p.prosperity, p.id, leader.id));
+		Changes.raiseArmy(w, rebels.id, ProvincesTuning.REBEL_SIZE_PER_PROSPERITY * p.prosperity, p.id, leader.id);
 		owner.lastRevoltYear = w.year();
 		w.stats.risings++;
 		w.log(new Event.Revolt(w.now(), p.id, owner.id, oppressed));
@@ -79,7 +73,7 @@ public final class Revolts {
 			Province p = w.provinces[rebels.rebellion.home];
 			Realm owner = w.realm(p.owner);
 			if (owner == null || !owner.kind.landed()) {
-				Effects.apply(w, new EndRealm(rebels.id));
+				Changes.endRealm(w, rebels);
 				continue;
 			}
 			boolean inControl = p.controller == rebels.id;
@@ -112,16 +106,16 @@ public final class Revolts {
 	}
 
 	private static void defect(World w, Province p, Realm rebels, Realm kin) {
-		Effects.apply(w, new EndRealm(rebels.id));
-		Effects.apply(w, new ChangeOwner(p.id, kin.id));
-		Effects.apply(w, new AddCore(p.id, kin.id));
+		Changes.endRealm(w, rebels);
+		Changes.owner(w, p, kin.id);
+		p.cores.add(kin.id);
 		w.log(new Event.Defected(w.now(), p.id, kin.id));
 	}
 
 	/** The province becomes unowned with devastation of at least 40, and the rebels disband. */
 	private static void loseToWild(World w, Province p, Realm rebels) {
-		Effects.apply(w, new EndRealm(rebels.id));
-		Effects.apply(w, new ChangeOwner(p.id, World.NONE));
+		Changes.endRealm(w, rebels);
+		Changes.owner(w, p, World.NONE);
 		p.devastation = Math.max(p.devastation, ProvincesTuning.WILD_LOSS_DEVASTATION);
 		w.log(new Event.LostToWild(w.now(), p.id));
 	}
@@ -133,11 +127,10 @@ public final class Revolts {
 	 */
 	private static void found(World w, Province p, Realm rebels, Realm oldOwner) {
 		RealmKind kind = p.prosperity >= ProvincesTuning.REBEL_CITY_PROSPERITY ? RealmKind.CITY : RealmKind.KINGDOM;
-		Effects.apply(w, new FoundRealm(kind, p.id, rebels.id, ProvincesTuning.REBEL_REALM_STABILITY,
-				ProvincesTuning.REBEL_REALM_TREASURY));
-		Realm r = w.realms.getLast();
+		Realm r = Changes.foundRealm(w, kind, p, rebels, ProvincesTuning.REBEL_REALM_STABILITY,
+				ProvincesTuning.REBEL_REALM_TREASURY);
 		p.devastation = Math.min(p.devastation, ProvincesTuning.REBEL_REALM_MAX_DEVASTATION);
-		Economy.assess(w, r);
+		Incomes.assess(w, r);
 		r.manpower = (int) (ProvincesTuning.REBEL_REALM_MANPOWER_SHARE * r.maxManpower);
 		Wars.truce(w, oldOwner.id, r.id, ProvincesTuning.REBEL_TRUCE_MONTHS);
 		w.log(new Event.RealmFounded(w.now(), p.id, r.id, r.ruler, World.NONE));

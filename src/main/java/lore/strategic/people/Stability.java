@@ -1,10 +1,10 @@
 package lore.strategic.people;
 
-import lore.strategic.kernel.Realms;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Realms;
 
 /** Yearly stability (spec 17.4): it moves toward a target that falls as the realm grows. */
 public final class Stability {

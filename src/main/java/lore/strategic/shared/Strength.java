@@ -1,9 +1,10 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import lore.strategic.model.Army;
 import lore.strategic.model.Realm;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** Realm and side strength (spec 7). */
 public final class Strength {

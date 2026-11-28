@@ -1,11 +1,5 @@
 package lore.strategic.diplomacy;
 
-import lore.strategic.kernel.Ambitions;
-import lore.strategic.kernel.Borders;
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.GrantClaim;
-import lore.strategic.kernel.Relations;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Cause;
 import lore.strategic.model.Claim;
 import lore.strategic.model.Event;
@@ -14,6 +8,10 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Ambitions;
+import lore.strategic.shared.Borders;
+import lore.strategic.shared.Relations;
 
 /** Yearly claims and ambitions (spec 11.6). */
 final class Claims {
@@ -29,7 +27,7 @@ final class Claims {
 			Province target = target(w, r);
 			if (target != null && w.dice.chance(DiplomacyTuning.CLAIM_CHANCE)) {
 				int expires = w.now() + DiplomacyTuning.CLAIM_YEARS * WorldTuning.MONTHS_PER_YEAR;
-				Effects.apply(w, new GrantClaim(r.id, target.id, new Claim(Cause.CLAIM, expires)));
+				r.claims.put(target.id, new Claim(Cause.CLAIM, expires));
 				w.log(new Event.ClaimPressed(w.now(), r.id, target.id));
 			}
 		}

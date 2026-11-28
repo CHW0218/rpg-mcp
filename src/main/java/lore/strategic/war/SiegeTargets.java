@@ -1,6 +1,5 @@
 package lore.strategic.war;
 
-import lore.strategic.kernel.Relations;
 import lore.strategic.model.Army;
 import lore.strategic.model.Grid;
 import lore.strategic.model.Province;
@@ -8,6 +7,7 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.shared.Relations;
 
 /** Rule 4 of spec 8.1: the province an army marches on to besiege. */
 final class SiegeTargets {

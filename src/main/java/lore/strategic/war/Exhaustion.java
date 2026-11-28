@@ -1,9 +1,9 @@
 package lore.strategic.war;
 
-import lore.strategic.kernel.Relations;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.shared.Relations;
 
 /** Monthly war exhaustion (spec 17.6). */
 public final class Exhaustion {

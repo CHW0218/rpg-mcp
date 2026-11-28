@@ -4,16 +4,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.StringJoiner;
-import lore.strategic.kernel.Armies;
-import lore.strategic.kernel.Economy;
-import lore.strategic.kernel.Names;
-import lore.strategic.kernel.Realms;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Person;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.Site;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Armies;
+import lore.strategic.shared.Incomes;
+import lore.strategic.shared.Names;
+import lore.strategic.shared.Realms;
 
 /** The final table of realms and provinces as plain text (spec 14). */
 public final class WorldReport {
@@ -44,7 +44,7 @@ public final class WorldReport {
 		Person ruler = w.person(r.ruler);
 		String rulerText = ruler == null ? "-" : ruler.name + " (" + ruler.age(w.month) + ")";
 		return String.format(Locale.ROOT, "%-3d %-30s %-8s %-10s %5d %8d %6d %6d %4d %5.1f  %s", r.id, r.name, r.kind,
-				Names.people(r.people), Realms.owned(w, r.id).size(), r.treasury, r.income - Economy.upkeep(w, r),
+				Names.people(r.people), Realms.owned(w, r.id).size(), r.treasury, r.income - Incomes.upkeep(w, r),
 				Armies.total(w, r.id), r.stability, r.exhaustion, rulerText);
 	}
 

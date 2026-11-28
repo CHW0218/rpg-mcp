@@ -2,17 +2,17 @@ package lore.strategic.war;
 
 import java.util.ArrayList;
 import java.util.List;
-import lore.strategic.kernel.Borders;
-import lore.strategic.kernel.Economy;
-import lore.strategic.kernel.Opinion;
-import lore.strategic.kernel.Relations;
-import lore.strategic.kernel.Wars;
 import lore.strategic.model.Event;
 import lore.strategic.model.ModKind;
 import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.shared.Borders;
+import lore.strategic.shared.Incomes;
+import lore.strategic.shared.Opinions;
+import lore.strategic.shared.Relations;
+import lore.strategic.shared.Wars;
 
 /**
  * Act 3 (spec 7.2 as revised by 16 and 17.7, 17.8): declaring war, calling allies, and coalitions.
@@ -41,7 +41,7 @@ public final class WarDeclaration {
 	static boolean fit(World w, Realm r) {
 		return w.month >= WarTuning.OPENING_PEACE_MONTHS && !r.regency && r.stability >= WarTuning.WAR_MIN_STABILITY
 				&& r.exhaustion < WarTuning.WAR_MAX_EXHAUSTION
-				&& r.treasury >= WarTuning.WAR_UPKEEP_MONTHS * Economy.upkeep(w, r) && !Relations.inWar(w, r.id)
+				&& r.treasury >= WarTuning.WAR_UPKEEP_MONTHS * Incomes.upkeep(w, r) && !Relations.inWar(w, r.id)
 				&& !Relations.facesHorde(w, r);
 	}
 
@@ -81,7 +81,7 @@ public final class WarDeclaration {
 		int province = target.provinces().isEmpty() ? World.NONE : target.provinces().get(0);
 		w.log(new Event.WarDeclared(w.now(), attacker.id, defender.id, target.cause(), province, attacker.people));
 		for (int ally : defenderAllies) {
-			if (Opinion.of(w, ally, defender.id) >= WarTuning.DEFENDER_ALLY_MIN_OPINION) {
+			if (Opinions.of(w, ally, defender.id) >= WarTuning.DEFENDER_ALLY_MIN_OPINION) {
 				Wars.join(w, war, ally, false);
 				w.log(new Event.AllyJoined(w.now(), ally, defender.id));
 			}
@@ -100,7 +100,7 @@ public final class WarDeclaration {
 	 */
 	private static void callAttackerAlly(World w, War war, Realm attacker, Realm defender, Realm ally) {
 		boolean joins = !war.involves(ally.id)
-				&& Opinion.of(w, ally.id, attacker.id) >= WarTuning.ATTACKER_ALLY_MIN_OPINION
+				&& Opinions.of(w, ally.id, attacker.id) >= WarTuning.ATTACKER_ALLY_MIN_OPINION
 				&& !ally.underTruce(defender.id, w.month) && !ally.alliances.contains(defender.id);
 		if (joins) {
 			Wars.join(w, war, ally.id, true);
@@ -120,7 +120,7 @@ public final class WarDeclaration {
 		for (Realm r : w.landed()) {
 			boolean free = !war.involves(r.id) && !r.alliances.contains(attacker.id)
 					&& !r.underTruce(attacker.id, w.month) && Borders.adjacent(w, r.id, attacker.id);
-			if (free && Opinion.of(w, r.id, attacker.id) <= WarTuning.COALITION_MAX_OPINION
+			if (free && Opinions.of(w, r.id, attacker.id) <= WarTuning.COALITION_MAX_OPINION
 					&& w.dice.chance(WarTuning.COALITION_CHANCE)) {
 				Wars.join(w, war, r.id, false);
 				w.log(new Event.Coalition(w.now(), r.id, attacker.id));

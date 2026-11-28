@@ -3,7 +3,6 @@ package lore.strategic.model;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
-import lore.strategic.kernel.Components;
 
 /** A war record (spec 2.6). The battle score is from the attacker's side. */
 public final class War {

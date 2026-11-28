@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import lore.strategic.gen.WorldGen;
-import lore.strategic.kernel.Relations;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Army;
 import lore.strategic.model.Person;
 import lore.strategic.model.Province;
@@ -14,7 +12,9 @@ import lore.strategic.model.Site;
 import lore.strategic.model.SiteKind;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 import lore.strategic.people.PeopleTuning;
+import lore.strategic.shared.Relations;
 import lore.strategic.war.WarTuning;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;

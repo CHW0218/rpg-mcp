@@ -1,9 +1,10 @@
-package lore.strategic.kernel;
+package lore.strategic;
 
 import java.util.List;
 import lore.strategic.companies.CompaniesModule;
 import lore.strategic.diplomacy.DiplomacyModule;
 import lore.strategic.economy.EconomyModule;
+import lore.strategic.kernel.Module;
 import lore.strategic.people.PeopleModule;
 import lore.strategic.provinces.ProvincesModule;
 import lore.strategic.strategy.StrategyModule;

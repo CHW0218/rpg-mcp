@@ -1,11 +1,11 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import java.util.List;
 import lore.strategic.model.Army;
-import lore.strategic.model.Event;
 import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** Army sizes, removal and leadership (spec 2.5, 7.2, 7.3, 9.2). */
 public final class Armies {
@@ -44,31 +44,8 @@ public final class Armies {
 		Realm r = w.realm(a.realm);
 		int minimum = r.company != null ? WorldTuning.COMPANY_MIN_SIZE : WorldTuning.MIN_ARMY;
 		if (a.size < minimum) {
-			destroy(w, a);
+			Changes.removeArmy(w, a);
 		}
-	}
-
-	/** Removes an army. A company, and a horde or rebel realm left with no army, goes with it. */
-	public static void destroy(World w, Army a) {
-		w.removeArmy(a);
-		Realm r = w.realm(a.realm);
-		if (!r.alive || !w.armiesOf(r.id).isEmpty()) {
-			return;
-		}
-		switch (r.kind) {
-		case COMPANY -> w.log(new Event.CompanyLost(w.now(), r.id, a.province));
-		case HORDE -> w.log(new Event.HordeBroken(w.now(), r.id));
-		case REBELS -> {
-			int home = r.rebellion.home;
-			if (w.alive(w.provinces[home].owner)) {
-				w.log(new Event.RevoltCrushed(w.now(), w.provinces[home].owner, home));
-			}
-		}
-		case KINGDOM, CITY -> {
-			return;
-		}
-		}
-		Realms.remove(w, r);
 	}
 
 	/** After any act: the best general (highest mil) leads the largest army (spec 7.2). */

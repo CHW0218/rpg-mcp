@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.TreeSet;
-import lore.strategic.kernel.Schedule;
-import lore.strategic.kernel.WorldTuning;
 
 /** The whole strategic state: one clock, one dice source, one log. */
 public final class World {
@@ -33,10 +31,6 @@ public final class World {
 	public final double[] priceRatio = new double[Good.COUNT];
 	public final EventLog log = new EventLog();
 	public final Stats stats = new Stats();
-	/**
-	 * The schedule whose listeners hear each event as it is logged; null while the world is built.
-	 */
-	public Schedule schedule;
 	private final List<Realm> living = new ArrayList<>();
 	private final List<List<Army>> armiesAt = new ArrayList<>();
 	private int nextArmyId;
@@ -88,7 +82,7 @@ public final class World {
 		return r;
 	}
 
-	/** Marks a realm dead. Callers clear what it held first (see kernel.Realms). */
+	/** Marks a realm dead. Callers clear what it held first (see shared.Changes.endRealm). */
 	public void retire(Realm r) {
 		r.alive = false;
 		living.remove(r);
@@ -180,12 +174,8 @@ public final class World {
 		list.add(i, a);
 	}
 
-	/** Appends an event, calls the schedule's listeners for it, and returns its id. */
+	/** Appends an event and returns its id. */
 	public int log(Event e) {
-		int id = log.add(e);
-		if (schedule != null) {
-			schedule.logged(this, e);
-		}
-		return id;
+		return log.add(e);
 	}
 }

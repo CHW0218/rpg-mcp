@@ -1,13 +1,12 @@
 package lore.strategic.war;
 
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.Relations;
-import lore.strategic.kernel.RemoveArmy;
 import lore.strategic.model.Army;
 import lore.strategic.model.Grid;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.shared.Changes;
+import lore.strategic.shared.Relations;
 
 /** The retreat of a beaten army (spec 8.2). */
 public final class Retreat {
@@ -25,7 +24,7 @@ public final class Retreat {
 			to = openGround(w, a);
 		}
 		if (to == World.NONE) {
-			Effects.apply(w, new RemoveArmy(a));
+			Changes.removeArmy(w, a);
 			return;
 		}
 		w.moveArmy(a, to);

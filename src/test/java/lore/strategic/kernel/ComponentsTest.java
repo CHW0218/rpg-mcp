@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import lore.strategic.Simulation;
 import lore.strategic.gen.WorldGen;
+import lore.strategic.model.ComponentKey;
 import lore.strategic.model.Province;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -27,8 +29,8 @@ class ComponentsTest {
 
 		@Override
 		public void install(Registry r) {
-			mark = new ComponentKey<>("mark", String.class);
-			unused = new ComponentKey<>("unused", String.class);
+			mark = new ComponentKey<>(String.class);
+			unused = new ComponentKey<>(String.class);
 		}
 	}
 
@@ -39,9 +41,9 @@ class ComponentsTest {
 		World w = WorldGen.generate(1, World.NONE);
 		Province p = w.provinces[0];
 		p.components.set(marks.mark, "marked");
-		w.schedule = Simulation.schedule();
+		Schedule schedule = Simulation.schedule();
 		for (int month = 0; month < YEARS * WorldTuning.MONTHS_PER_YEAR; month++) {
-			w.schedule.month(w);
+			schedule.month(w);
 		}
 		assertEquals(YEARS * WorldTuning.MONTHS_PER_YEAR - 1, w.month);
 		assertEquals("marked", p.components.get(marks.mark));

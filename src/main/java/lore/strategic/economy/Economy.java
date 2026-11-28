@@ -1,11 +1,5 @@
 package lore.strategic.economy;
 
-import static lore.strategic.kernel.Economy.assess;
-import static lore.strategic.kernel.Economy.upkeep;
-
-import lore.strategic.kernel.Armies;
-import lore.strategic.kernel.Relations;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Army;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
@@ -13,6 +7,10 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.Rounding;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Armies;
+import lore.strategic.shared.Incomes;
+import lore.strategic.shared.Relations;
 
 /**
  * Realm economy (spec 5.2 as revised by 16 items 5 and 6 and by 17.1, 17.5): the monthly accounts.
@@ -33,8 +31,8 @@ public final class Economy {
 	 * manpower.
 	 */
 	public static void realm(World w, Realm r) {
-		assess(w, r);
-		r.treasury += r.income - payTribute(w, r) - upkeep(w, r);
+		Incomes.assess(w, r);
+		r.treasury += r.income - payTribute(w, r) - Incomes.upkeep(w, r);
 		if (r.treasury > 0) {
 			r.treasury -= (int) Math.ceil(EconomyTuning.TREASURY_DECAY * r.treasury);
 		}

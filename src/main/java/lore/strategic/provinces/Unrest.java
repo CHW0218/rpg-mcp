@@ -1,14 +1,14 @@
 package lore.strategic.provinces;
 
 import java.util.TreeMap;
-import lore.strategic.kernel.Reach;
-import lore.strategic.kernel.Relations;
 import lore.strategic.kernel.Relaxation;
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Army;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Reach;
+import lore.strategic.shared.Relations;
 
 /**
  * Unrest and the chance of a rising (spec 17.3). Unrest moves a twelfth of the way to a target each

@@ -1,4 +1,4 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import lore.strategic.model.ModKind;
 import lore.strategic.model.OpinionMod;
@@ -6,13 +6,14 @@ import lore.strategic.model.Policy;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /**
- * Opinion between realms (spec 7.1). An opinion is computed from the current state whenever it is
+ * Opinions between realms (spec 7.1). An opinion is computed from the current state whenever it is
  * asked for, so it is never stale.
  */
-public final class Opinion {
-	private Opinion() {
+public final class Opinions {
+	private Opinions() {
 	}
 
 	/** Realm a's opinion of realm b. */

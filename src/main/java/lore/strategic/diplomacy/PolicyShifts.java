@@ -1,12 +1,12 @@
 package lore.strategic.diplomacy;
 
-import lore.strategic.kernel.WorldTuning;
 import lore.strategic.model.Event;
 import lore.strategic.model.Person;
 import lore.strategic.model.Policy;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** Yearly changes of policy toward peoples (spec 11.3). */
 public final class PolicyShifts {

@@ -1,12 +1,5 @@
 package lore.strategic.war;
 
-import lore.strategic.kernel.AddCore;
-import lore.strategic.kernel.ChangeController;
-import lore.strategic.kernel.ChangeOwner;
-import lore.strategic.kernel.CreateSite;
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.Relations;
-import lore.strategic.kernel.Unrest;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
@@ -14,6 +7,8 @@ import lore.strategic.model.RealmKind;
 import lore.strategic.model.Site;
 import lore.strategic.model.SiteKind;
 import lore.strategic.model.World;
+import lore.strategic.shared.Changes;
+import lore.strategic.shared.Relations;
 
 /** What happens when a siege completes (spec 8.3, 16 item 14, 17.2). */
 final class SiegeEnd {
@@ -31,17 +26,17 @@ final class SiegeEnd {
 		}
 		if (owner != null && owner.kind == RealmKind.HORDE) {
 			Realm heir = heirToHordeLand(w, p, besieger);
-			Effects.apply(w, new ChangeOwner(p.id, heir.id));
-			Effects.apply(w, new AddCore(p.id, heir.id));
+			Changes.owner(w, p, heir.id);
+			p.cores.add(heir.id);
 		} else if (owner != null && !Relations.hostile(w, besieger.id, owner.id)) {
 			// The owner itself, or a realm that is not its enemy, has driven out the occupier.
-			Effects.apply(w, new ChangeController(p.id, owner.id));
+			p.controller = owner.id;
 		} else {
-			Effects.apply(w, new ChangeController(p.id, besieger.id));
+			p.controller = besieger.id;
 		}
 		if (!retakenCore) {
 			p.damage(WarTuning.SACK);
-			Unrest.add(w, p, WarTuning.SACK_UNREST);
+			Changes.unrest(w, p, WarTuning.SACK_UNREST);
 		}
 		int event = w.log(new Event.SiegeWon(w.now(), p.id, besieger.id, months, false, capital));
 		if (!retakenCore) {
@@ -59,7 +54,7 @@ final class SiegeEnd {
 		if (prosperous) {
 			p.addProsperity(-WarTuning.SACK_PROSPERITY_LOSS);
 		}
-		Effects.apply(w, new ChangeOwner(p.id, horde.id));
+		Changes.owner(w, p, horde.id);
 		leaveRuin(w, p, w.log(new Event.SiegeWon(w.now(), p.id, horde.id, months, true, capital)));
 	}
 
@@ -71,7 +66,7 @@ final class SiegeEnd {
 		if (p.devastation >= WarTuning.RUIN_DEVASTATION && p.prosperity >= WarTuning.RUIN_MIN_PROSPERITY) {
 			int tier = Math.clamp(WarTuning.RUIN_TIER_BASE + p.prosperity / WarTuning.RUIN_TIER_DIVISOR,
 					WarTuning.SITE_TIER_MIN, WarTuning.SITE_TIER_MAX);
-			Effects.apply(w, new CreateSite(p.id, new Site(SiteKind.RUIN, tier, w.now(), event)));
+			p.addSite(new Site(SiteKind.RUIN, tier, w.now(), event));
 		}
 	}
 

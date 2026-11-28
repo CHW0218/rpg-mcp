@@ -3,8 +3,6 @@ package lore.strategic.model;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
-import lore.strategic.kernel.Components;
-import lore.strategic.kernel.WorldTuning;
 
 /** A province (spec 2.2). */
 public final class Province {

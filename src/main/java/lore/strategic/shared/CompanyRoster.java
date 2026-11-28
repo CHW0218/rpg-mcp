@@ -1,4 +1,4 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import lore.strategic.model.Army;
 import lore.strategic.model.CompanyState;
@@ -8,8 +8,8 @@ import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
 
 /** Finding companies and their armies (spec 9.1). */
-public final class Companies {
-	private Companies() {
+public final class CompanyRoster {
+	private CompanyRoster() {
 	}
 
 	/** The lowest-id IDLE company within the given steps of a province, or null. */

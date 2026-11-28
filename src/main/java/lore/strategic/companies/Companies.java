@@ -1,17 +1,15 @@
 package lore.strategic.companies;
 
-import static lore.strategic.kernel.Companies.idleNear;
-
-import lore.strategic.kernel.Effects;
-import lore.strategic.kernel.Names;
-import lore.strategic.kernel.Persons;
-import lore.strategic.kernel.RaiseArmy;
 import lore.strategic.model.Event;
 import lore.strategic.model.Person;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.shared.Changes;
+import lore.strategic.shared.CompanyRoster;
+import lore.strategic.shared.Names;
+import lore.strategic.shared.Persons;
 
 /** Raising and finding companies (spec 9.1). */
 public final class Companies {
@@ -51,14 +49,14 @@ public final class Companies {
 		Person leader = Persons.leader(w, company.people, mil);
 		company.ruler = leader.id;
 		company.name = Names.company(leader.name);
-		Effects.apply(w, new RaiseArmy(company.id, size, p.id, leader.id));
+		Changes.raiseArmy(w, company.id, size, p.id, leader.id);
 		w.log(new Event.CompanyRaised(w.now(), company.id, p.id));
 		return company;
 	}
 
 	/** The lowest-id IDLE company, or null. */
 	public static Realm idle(World w) {
-		return idleNear(w, World.NONE, Integer.MAX_VALUE);
+		return CompanyRoster.idleNear(w, World.NONE, Integer.MAX_VALUE);
 	}
 
 	/** True if some company is contracted to clear or hold the province. */

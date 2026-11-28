@@ -1,13 +1,13 @@
 package lore.strategic.companies;
 
-import lore.strategic.kernel.Borders;
-import lore.strategic.kernel.Wars;
 import lore.strategic.model.Army;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.shared.Borders;
+import lore.strategic.shared.Wars;
 
 /** Act 6 (spec 7.2): sponsoring a reclamation. */
 final class Sponsorship {

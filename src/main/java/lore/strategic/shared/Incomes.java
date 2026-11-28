@@ -1,16 +1,17 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import lore.strategic.model.CompanyState;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /**
  * A realm's income, max manpower and upkeep (spec 5.2 as revised by 16 items 5 and 6 and by 17.1).
  */
-public final class Economy {
-	private Economy() {
+public final class Incomes {
+	private Incomes() {
 	}
 
 	/**

@@ -1,8 +1,5 @@
 package lore.strategic.model;
 
-import lore.strategic.kernel.Components;
-import lore.strategic.kernel.WorldTuning;
-
 /** A ruler, heir, general or leader (spec 2.4). */
 public final class Person {
 	public final int id;

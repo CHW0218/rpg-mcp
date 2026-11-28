@@ -1,4 +1,4 @@
-package lore.strategic.kernel;
+package lore.strategic.shared;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -7,6 +7,7 @@ import lore.strategic.model.Grid;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** Distance from the capital and what it does to a province's yield (spec 17.1). */
 public final class Reach {

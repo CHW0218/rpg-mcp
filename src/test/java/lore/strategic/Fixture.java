@@ -1,7 +1,6 @@
 package lore.strategic;
 
 import java.util.List;
-import lore.strategic.kernel.Persons;
 import lore.strategic.model.Army;
 import lore.strategic.model.Cause;
 import lore.strategic.model.Person;
@@ -10,6 +9,7 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.shared.Changes;
 
 /**
  * A hand-built world for rule tests: 48 unowned plains provinces of prosperity 5 peopled by people
@@ -55,7 +55,7 @@ final class Fixture {
 			p.controller = r.id;
 			p.cores.add(r.id);
 		}
-		Persons.enthrone(w, r, person(people, 30));
+		Changes.ruler(w, r, person(people, 30));
 		return r;
 	}
 

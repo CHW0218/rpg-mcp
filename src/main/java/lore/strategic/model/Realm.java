@@ -5,8 +5,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import lore.strategic.kernel.Components;
-import lore.strategic.kernel.WorldTuning;
 
 /** A realm (spec 2.3). Its armies are held by the world and found by realm id. */
 public final class Realm {
