@@ -19,6 +19,7 @@ public final class WildModule implements Module {
 	@Override
 	public void install(Registry r) {
 		r.monthly(Phase.CLEANUP, Lairs::monthly);
+		r.yearly(YearPhase.PROVINCE_EVENTS, Hordes::settle);
 		r.yearly(YearPhase.PROVINCE_EVENTS, Hordes::incursion);
 		r.yearly(YearPhase.LAIRS, Lairs::form);
 		r.yearly(YearPhase.LAIRS, Lairs::raids);

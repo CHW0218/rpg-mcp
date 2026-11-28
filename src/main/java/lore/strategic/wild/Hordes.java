@@ -59,6 +59,30 @@ public final class Hordes {
 	}
 
 	/**
+	 * A horde that has owned a province outside the deep wild for 120 months becomes a KINGDOM
+	 * there (the lowest id if several); its other provinces pass to the new realm with a core.
+	 */
+	public static void settle(World w) {
+		for (Realm horde : w.living(RealmKind.HORDE)) {
+			List<Province> held = Realms.owned(w, horde.id);
+			Province seat = held.stream()
+					.filter(p -> !p.wild() && w.now() - p.ownerSince >= WildTuning.HORDE_SETTLE_MONTHS).findFirst()
+					.orElse(null);
+			if (seat == null) {
+				continue;
+			}
+			Realm realm = Changes.foundRealm(w, RealmKind.KINGDOM, seat, horde, horde.treasury);
+			for (Province p : held) {
+				if (p != seat) {
+					Changes.owner(w, p, realm.id);
+					p.cores.add(realm.id);
+				}
+			}
+			w.log(new Event.HordeSettled(w.now(), horde.id, seat.id, realm.id));
+		}
+	}
+
+	/**
 	 * With fewer than 2 hordes, one incursion a year with chance min(0.1, 0.01 x n / 4), where n is
 	 * the number of lairs plus the number of unowned provinces with devastation of at least 35, at
 	 * one such province.

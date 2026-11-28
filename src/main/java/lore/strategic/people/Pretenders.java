@@ -29,8 +29,16 @@ public final class Pretenders {
 	private Pretenders() {
 	}
 
-	/** b.5: the adult cadet with the highest ambition (ties: eldest); else a restless marshal. */
-	static Person candidate(World w, Realm r) {
+	/**
+	 * A living exile of the realm (lowest id); else b.5: the adult cadet with the highest ambition
+	 * (ties: eldest); else a restless marshal.
+	 */
+	public static Person candidate(World w, Realm r) {
+		for (Person p : w.persons) {
+			if (p.alive && p.exiledFrom == r.id) {
+				return p;
+			}
+		}
 		Person marshal = Succession.marshal(w, r);
 		return Succession.cadets(w, r).stream()
 				.max(Comparator.comparingInt((Person p) -> p.ambition).thenComparing(Succession.ELDEST.reversed()))
@@ -95,6 +103,7 @@ public final class Pretenders {
 	/** The split of b.7 and the war; the pretender's side is a KINGDOM (design B section 1). */
 	public static void rise(World w, Realm r, Person pretender) {
 		Person ruler = w.person(r.ruler);
+		boolean exile = returns(w, pretender);
 		int edge = pretender.mil + pretender.dip - ruler.mil - ruler.dip;
 		double share = Math.clamp(
 				PeopleTuning.SHARE_BASE + PeopleTuning.SHARE_PER_WEIGHT * edge
@@ -150,7 +159,7 @@ public final class Pretenders {
 		Legitimacy.atAccession(w, party, How.FIRST);
 		w.newWar(party.id, r.id, Cause.THRONE, List.of());
 		w.stats.pretenders++;
-		w.log(new Event.PretenderRose(w.now(), pretender.id, ruler.id, r.id, taken.size(), kin));
+		w.log(new Event.PretenderRose(w.now(), pretender.id, ruler.id, r.id, taken.size(), kin, exile));
 	}
 
 	/** The endings of b.7, first that applies. */
@@ -207,6 +216,7 @@ public final class Pretenders {
 
 	/** b.8. */
 	private static void coup(World w, Realm r, Person candidate) {
+		returns(w, candidate);
 		boolean seized = w.dice.chance(PeopleTuning.COUP_SUCCESS);
 		if (seized) {
 			boolean kin = r.kin.contains(candidate.id);
@@ -239,6 +249,14 @@ public final class Pretenders {
 	private static void release(World w, Realm party) {
 		party.pretenderOf = World.NONE;
 		party.crown(Names.landed(RealmKind.KINGDOM, w.provinces[party.capital].name), w.now());
+	}
+
+	/** An exile who rises or tries a coup is home again (design D rule 6). */
+	private static boolean returns(World w, Person p) {
+		boolean exile = p.exiledFrom != World.NONE;
+		p.exiledFrom = World.NONE;
+		w.stats.exilesReturned += exile ? 1 : 0;
+		return exile;
 	}
 
 	/** Dies with the chance, otherwise goes into exile. */

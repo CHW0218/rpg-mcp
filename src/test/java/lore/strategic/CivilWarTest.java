@@ -13,6 +13,7 @@ import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
+import lore.strategic.people.Court;
 import lore.strategic.people.Pretenders;
 import lore.strategic.shared.Persons;
 import lore.strategic.shared.Realms;
@@ -164,5 +165,24 @@ class CivilWarTest {
 		assertEquals(120, r.crisisUntil);
 		Event.Coup coup = assertInstanceOf(Event.Coup.class, f.w.log.events().get(f.w.log.size() - 1));
 		assertTrue(coup.seized());
+	}
+
+	/** Design D rule 6: an exile comes before a restless cadet, and dies by age like anyone. */
+	@Test
+	void anExileIsTheCandidateAheadOfAnAmbitiousCadetAndCanDie() {
+		Fixture f = new Fixture();
+		Realm r = f.kingdom(0, 10);
+		Person cadet = Persons.kin(f.w, r, 30, World.NONE);
+		cadet.ambition = 3;
+		Person exile = f.person(0, 70);
+		exile.exiledFrom = r.id;
+		assertEquals(exile, Pretenders.candidate(f.w, r));
+
+		Fixture g = new Fixture();
+		Person old = g.person(0, 70);
+		old.exiledFrom = 0;
+		g.dice.draws(0.17);
+		Court.yearly(g.w);
+		assertFalse(old.alive, "a draw of 0.17 is under the 0.18 chance at 70");
 	}
 }

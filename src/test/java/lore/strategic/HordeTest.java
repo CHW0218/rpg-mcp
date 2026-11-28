@@ -1,13 +1,17 @@
 package lore.strategic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import lore.strategic.model.Army;
+import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.SiteKind;
+import lore.strategic.model.World;
+import lore.strategic.shared.Changes;
 import lore.strategic.war.Sieges;
 import lore.strategic.wild.Hordes;
 import org.junit.jupiter.api.Test;
@@ -104,5 +108,52 @@ class HordeTest {
 		assertEquals(horde.id, town.owner);
 		assertEquals(75.0, town.devastation, "50 + 50 x 0.5");
 		assertEquals(Fixture.PROSPERITY, town.prosperity);
+	}
+
+	/** Design D rule 5. */
+	@Test
+	void retakenWildLandIsLeftUnowned() {
+		Fixture f = new Fixture();
+		Realm kingdom = f.kingdom(0, 40);
+		Province wilds = wild(f);
+		Realm horde = Hordes.appear(f.w, wilds, 3000, 5);
+		f.w.moveArmy(f.w.armiesOf(horde.id).get(0), TOWN);
+		f.army(kingdom, 1000, WILDS);
+
+		Sieges.step(f.w, wilds);
+		Sieges.step(f.w, wilds);
+
+		assertEquals(World.NONE, wilds.owner);
+		assertEquals(World.NONE, wilds.controller);
+	}
+
+	/** Design D rule 7: the horde holds the wild from month 0 and the town from month 1. */
+	@Test
+	void aHordeSettlesAfterHoldingLandOutsideTheWildFor36Months() {
+		Fixture f = new Fixture();
+		Province wilds = wild(f);
+		Realm horde = Hordes.appear(f.w, wilds, 3000, 5);
+		f.w.month = 1;
+		Changes.owner(f.w, f.province(TOWN), horde.id);
+
+		f.w.month = 36;
+		Hordes.settle(f.w);
+		assertTrue(horde.alive, "35 months in the town, and wild land alone is no home");
+
+		f.w.month = 37;
+		Hordes.settle(f.w);
+		Realm realm = f.w.realm(f.province(TOWN).owner);
+		assertFalse(horde.alive);
+		assertEquals(RealmKind.KINGDOM, realm.kind);
+		assertEquals(realm.id, wilds.owner);
+		assertTrue(wilds.cores.contains(realm.id));
+		assertEquals(new Event.HordeSettled(37, horde.id, TOWN, realm.id), f.w.log.events().get(f.w.log.size() - 1));
+	}
+
+	private static Province wild(Fixture f) {
+		Province p = f.province(WILDS);
+		p.peoples[0] = 0;
+		p.peoples[4] = 100;
+		return p;
 	}
 }

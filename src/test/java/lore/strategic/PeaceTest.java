@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Set;
+import lore.strategic.diplomacy.Claims;
+import lore.strategic.model.Cause;
 import lore.strategic.model.Event;
 import lore.strategic.model.Realm;
 import lore.strategic.model.War;
@@ -98,5 +102,43 @@ class PeaceTest {
 
 		assertEquals(25.0, Peace.occupationScore(f.w, war), "one of four equal provinces");
 		assertEquals(29.0, Peace.warScore(f.w, war));
+	}
+
+	/** Design D rule 2: a lost core expires after 600 months, or 1800 among its own people. */
+	@Test
+	void aLostCoreLastsSixHundredMonthsAmongAnotherPeopleAndEighteenHundredAmongItsOwn() {
+		Fixture f = new Fixture();
+		Realm holder = f.kingdom(0, MIDDLE);
+		Realm stranger = f.kingdom(1, CAPITAL);
+		Realm kin = f.kingdom(0, TARGET);
+		f.province(MIDDLE).ownerSince = 0;
+		f.province(MIDDLE).cores.addAll(List.of(stranger.id, kin.id));
+
+		int[] months = {599, 600, 1799, 1800};
+		List<Set<Integer>> left = List.of(Set.of(holder.id, stranger.id, kin.id), Set.of(holder.id, kin.id),
+				Set.of(holder.id, kin.id), Set.of(holder.id));
+		for (int i = 0; i < months.length; i++) {
+			f.w.month = months[i];
+			Claims.yearly(f.w);
+			assertEquals(left.get(i), f.province(MIDDLE).cores, "at month " + months[i]);
+		}
+	}
+
+	/** Design D rule 3: subjugation at 60 annexes a realm of 2 provinces; one of 3 pays tribute. */
+	@Test
+	void aSubjugatedRealmOfTwoProvincesIsAnnexedAndOneOfThreeBecomesATributary() {
+		Fixture f = new Fixture();
+		Realm attacker = f.kingdom(0, ATTACKER_HOME);
+		Realm small = f.kingdom(0, LOW_ID, MIDDLE);
+		Realm large = f.kingdom(0, CAPITAL, TARGET, 30);
+
+		PeaceTerms.attackerWins(f.w, f.w.newWar(attacker.id, small.id, Cause.SUBJUGATE, List.of()), 60);
+		PeaceTerms.attackerWins(f.w, f.w.newWar(attacker.id, large.id, Cause.SUBJUGATE, List.of()), 60);
+
+		assertEquals(attacker.id, f.province(MIDDLE).owner);
+		assertEquals(new Event.Annexed(0, attacker.id, small.id), f.w.log.events().get(0));
+		assertEquals(attacker.id, large.overlord);
+		Event.Peace peace = assertInstanceOf(Event.Peace.class, f.w.log.events().get(1));
+		assertEquals(Event.Terms.TRIBUTE, peace.terms());
 	}
 }

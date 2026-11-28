@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
+import lore.strategic.model.Event;
 import lore.strategic.model.Grid;
 import lore.strategic.model.Law;
 import lore.strategic.model.Province;
@@ -136,6 +138,18 @@ public final class Measures {
 		}
 		out.add(untargeted("edge losses per century", s.edgeLosses * century));
 		out.add(untargeted("fallings-apart per century", s.fallingsApart * century));
+		out.add(untargeted("lairs formed per century", count(w, e -> e instanceof Event.LairFormed) * century));
+		out.add(untargeted("lairs cleared per century", count(w, e -> e instanceof Event.LairCleared) * century));
+		out.add(untargeted("hordes arrived per century", count(w, e -> e instanceof Event.Incursion) * century));
+		out.add(untargeted("hordes broken per century", count(w, e -> e instanceof Event.HordeBroken) * century));
+		out.add(untargeted("hordes settled per century", count(w, e -> e instanceof Event.HordeSettled) * century));
+		out.add(untargeted("realms founded by companies per century",
+				count(w, e -> e instanceof Event.RealmFounded x && x.company() != World.NONE) * century));
+		out.add(untargeted("exiles who returned per century", s.exilesReturned * century));
+	}
+
+	private static long count(World w, Predicate<Event> which) {
+		return w.log.events().stream().filter(which).count();
 	}
 
 	private static Measurement untargeted(String name, double value) {

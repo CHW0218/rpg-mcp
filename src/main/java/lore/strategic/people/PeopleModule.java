@@ -33,6 +33,7 @@ public final class PeopleModule implements Module {
 		r.monthly(Phase.REALMS, Pretenders::monthly);
 		r.monthly(Phase.REALMS, PeopleModule::deaths);
 		r.on(Event.RealmFounded.class, (w, e) -> Succession.founded(w, w.realm(e.realm())));
+		r.on(Event.HordeSettled.class, (w, e) -> Succession.founded(w, w.realm(e.realm())));
 		r.monthly(Phase.REALMS, PeopleModule::crownCities);
 	}
 

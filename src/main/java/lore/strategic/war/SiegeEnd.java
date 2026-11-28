@@ -24,7 +24,9 @@ final class SiegeEnd {
 			hordeSacks(w, p, besieger, months, capital);
 			return;
 		}
-		if (owner != null && owner.kind == RealmKind.HORDE) {
+		if (owner != null && owner.kind == RealmKind.HORDE && p.wild()) {
+			Changes.owner(w, p, World.NONE); // design D rule 5: retaken wild land stays wild
+		} else if (owner != null && owner.kind == RealmKind.HORDE) {
 			Realm heir = heirToHordeLand(w, p, besieger);
 			Changes.owner(w, p, heir.id);
 			p.cores.add(heir.id);

@@ -47,7 +47,7 @@ public final class WorldTuning {
 	public static final int[] GOODS_FOREST = {60, 20, 20}; // timber, reagents, livestock
 	public static final int[] GOODS_MARSH = {50, 50}; // salt, reagents
 	public static final int[] GOODS_MOUNTAINS = {60, 20, 20}; // iron, salt, reagents
-	public static final int WILD_FOREST_DISTANCE = 3, WILD_DEVASTATION = 30;
+	public static final int WILD_FOREST_DISTANCE = 5, WILD_DEVASTATION = 30;
 	public static final int MIXED_DISTANCE = 1, MAJOR_SHARE = 75, MINOR_SHARE = 25;
 	public static final int PROVINCES_PER_REALM = 5, MIN_REALMS_PER_PEOPLE = 1, MAX_REALMS_PER_PEOPLE = 3;
 	public static final int MAX_REALM_PROVINCES = 6, LEFTOVER_DEVASTATION = 10;

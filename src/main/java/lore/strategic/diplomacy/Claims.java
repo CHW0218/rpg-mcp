@@ -14,11 +14,11 @@ import lore.strategic.shared.Borders;
 import lore.strategic.shared.Relations;
 
 /** Yearly claims and ambitions (spec 11.6). */
-final class Claims {
+public final class Claims {
 	private Claims() {
 	}
 
-	static void yearly(World w) {
+	public static void yearly(World w) {
 		for (Realm r : w.living(RealmKind.KINGDOM)) {
 			Person ruler = w.person(r.ruler);
 			if (ruler.dip < DiplomacyTuning.CLAIM_MIN_DIP || Relations.atWar(w, r)) {
@@ -30,6 +30,11 @@ final class Claims {
 				r.claims.put(target.id, new Claim(Cause.CLAIM, expires));
 				w.log(new Event.ClaimPressed(w.now(), r.id, target.id));
 			}
+		}
+		for (Province p : w.provinces) {
+			int lost = w.now() - p.ownerSince;
+			p.cores.removeIf(c -> c != p.owner
+					&& lost >= DiplomacyTuning.CORE_MONTHS[w.realm(c).people == p.majority() ? 1 : 0]);
 		}
 		Ambitions.chooseAll(w);
 	}

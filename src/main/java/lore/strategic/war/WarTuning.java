@@ -31,7 +31,7 @@ public final class WarTuning {
 	public static final int SUBJUGATE_PROSPERITY_RATIO = 3;
 	public static final double SUBJUGATE_MAX_OPINION = 0;
 	public static final double WAR_STRENGTH_RATIO = 1.0, WAR_WEIGHT_MAX_RATIO = 2.0;
-	public static final double WAR_CHANCE = 0.005, WAR_CHANCE_MIL_DIVISOR = 3.0;
+	public static final double WAR_CHANCE = 0.01, WAR_CHANCE_MIL_DIVISOR = 3.0;
 	// Stage 1 spec b.6: opportunism after a succession
 	public static final int OPPORTUNITY_MONTHS = 12;
 	public static final double OPPORTUNITY_FACTOR = 1.7;
@@ -63,8 +63,8 @@ public final class WarTuning {
 	public static final double OCCUPATION_SCALE = 100.0, OCCUPATION_MAX = 70.0, WAR_SCORE_MAX = 100.0;
 	public static final double WIN_SCORE_MIN = 20.0, DECISIVE_SCORE = 50.0, WEARY_EXHAUSTION = 8.0;
 	public static final int LONG_WAR_MONTHS = 18;
-	public static final double TRIBUTE_SCORE = 60.0, ANNEX_SCORE = 80.0;
-	public static final int ANNEX_MAX_PROVINCES = 3;
+	public static final double TRIBUTE_SCORE = 60.0;
+	public static final int ANNEX_MAX_PROVINCES = 2;
 	public static final int PROVINCE_COST = 4, CAPITAL_COST = 10;
 	public static final int LOSER_PAYMENT_MONTHS = 6, ATTACKER_PAYMENT_MONTHS = 12;
 	public static final int WHITE_PEACE_MONTHS = 48;

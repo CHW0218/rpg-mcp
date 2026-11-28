@@ -86,8 +86,11 @@ public sealed interface Event {
 	record NewHouse(int month, int ruler, int realm, int age, int newRuler, int house) implements Event {
 	}
 
-	/** {@code kin}: the pretender is of the ruling house, not the marshal. */
-	record PretenderRose(int month, int pretender, int ruler, int realm, int provinces, boolean kin) implements Event {
+	/**
+	 * {@code kin}: the pretender is of the ruling house, not the marshal; {@code exile}: came home.
+	 */
+	record PretenderRose(int month, int pretender, int ruler, int realm, int provinces, boolean kin,
+			boolean exile) implements Event {
 	}
 
 	record Usurped(int month, int pretender, int realm, int old, boolean killed) implements Event {
@@ -163,6 +166,9 @@ public sealed interface Event {
 	}
 
 	record HordeBroken(int month, int horde) implements Event {
+	}
+
+	record HordeSettled(int month, int horde, int province, int realm) implements Event {
 	}
 
 	record CompanyRaised(int month, int company, int province) implements Event {

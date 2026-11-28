@@ -32,6 +32,11 @@ public final class Court {
 			}
 			}
 		}
+		for (Person p : w.persons) {
+			if (p.alive && p.exiledFrom != World.NONE && dies(w, p)) {
+				p.alive = false;
+			}
+		}
 	}
 
 	/** The yearly chance of death at an age: under 16, 16-39, 40-59, 60-69, 70 and over. */

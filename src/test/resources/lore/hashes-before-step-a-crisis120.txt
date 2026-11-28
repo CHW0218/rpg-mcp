@@ -1,67 +1,74 @@
 measure (20 seeds)                                   target            median      min      max  in range  result
-wars started per decade                              2.00 - 6.00         2.58     1.55     3.75       90%  FAIL
-owner changed, year 0 to 50 (%)                      15.00 - 40.00      39.58    31.25    45.83       55%  FAIL
-owner changed, year 50 to 100 (%)                    15.00 - 40.00      17.71     4.17    37.50       60%  FAIL
-owner changed, year 100 to 150 (%)                   15.00 - 40.00      18.75     2.08    33.33       65%  FAIL
-owner changed, year 150 to 200 (%)                   15.00 - 40.00      13.54     4.17    27.08       40%  FAIL
-realms destroyed per century                         2.00 - 6.00         1.00     0.00     3.50       20%  FAIL
-realms founded per century                           2.00 - 6.00         4.50     1.50     7.00       80%  FAIL
-living realms, lowest yearly sample                  6.00 - 16.00        7.00     6.00     9.00      100%  PASS
-living realms, highest yearly sample                 6.00 - 16.00       15.00    10.00    22.00       65%  FAIL
-largest realm's share of owned provinces (%)         0.00 - 40.00       16.67    10.42    33.33      100%  PASS
-provinces with devastation >= 50, yearly mean (%)    5.00 - 20.00        1.25     0.70     1.89        0%  FAIL
-rulers per realm per century                         3.00 - 7.00         4.34     3.84     5.30      100%  PASS
-sites per province                                   0.50 - 1.50         1.64     1.02     2.06       30%  FAIL
-unowned provinces (%)                                0.00 - 25.00        0.00     0.00     0.00      100%  PASS
-risings per century                                  5.00 - 25.00       17.50     6.50    26.50       95%  FAIL
-bankruptcies per century                             0.00 - 10.00        0.50     0.00     1.50      100%  PASS
-rulers' deaths per century                           0.00 - Infinity    42.50    27.50    60.50      100%  PASS
-pretenders per century                               0.00 - Infinity     2.75     1.00     6.50      100%  PASS
-coups per century                                    0.00 - Infinity     1.50     0.00     4.50      100%  PASS
-civil wars won by the pretender per century          0.00 - Infinity     0.50     0.00     2.50      100%  PASS
-civil wars won by the crown per century              0.00 - Infinity     1.50     0.00     4.00      100%  PASS
-civil wars ended in partition per century            0.00 - Infinity     0.50     0.00     2.00      100%  PASS
-SINGLE_HEIR: realm-years in civil war (%)            0.00 - Infinity     0.29     0.00     1.08      100%  PASS
-SINGLE_HEIR: mean reign (years)                      0.00 - Infinity    27.12    21.62    30.98      100%  PASS
-SINGLE_HEIR: reigns ended by deposition (%)          0.00 - Infinity     2.30     0.00     8.00      100%  PASS
-ELECTIVE: realm-years in civil war (%)               0.00 - Infinity     0.76     0.00     1.67      100%  PASS
-ELECTIVE: mean reign (years)                         0.00 - Infinity    23.05    20.72    25.82      100%  PASS
-ELECTIVE: reigns ended by deposition (%)             0.00 - Infinity     4.08     0.00     8.82      100%  PASS
+wars started per decade                              2.00 - 6.00         2.58     1.10     3.80       80%  FAIL
+owner changed, year 0 to 50 (%)                      15.00 - 40.00      14.58     6.25    20.83       35%  FAIL
+owner changed, year 50 to 100 (%)                    15.00 - 40.00      14.58     0.00    31.25       35%  FAIL
+owner changed, year 100 to 150 (%)                   15.00 - 40.00      10.42     0.00    25.00       30%  FAIL
+owner changed, year 150 to 200 (%)                   15.00 - 40.00       8.33     0.00    18.75       10%  FAIL
+realms destroyed per century                         2.00 - 6.00         0.25     0.00     2.00       15%  FAIL
+realms founded per century                           2.00 - 6.00         1.50     0.50     4.00       40%  FAIL
+living realms, lowest yearly sample                  6.00 - 16.00        7.50     6.00     9.00      100%  PASS
+living realms, highest yearly sample                 6.00 - 16.00       13.00    10.00    16.00      100%  PASS
+largest realm's share of owned provinces (%)         0.00 - 40.00       17.95    11.11    25.64      100%  PASS
+provinces with devastation >= 50, yearly mean (%)    5.00 - 20.00        2.30     0.95     3.29        0%  FAIL
+rulers per realm per century                         3.00 - 7.00         4.48     3.93     5.52      100%  PASS
+sites per province                                   0.50 - 1.50         1.22     0.83     1.58       80%  FAIL
+unowned provinces (%)                                0.00 - 25.00       22.92    18.75    25.00      100%  PASS
+risings per century                                  5.00 - 25.00       10.25     4.00    35.50       90%  FAIL
+bankruptcies per century                             0.00 - 10.00        0.00     0.00     1.00      100%  PASS
+rulers' deaths per century                           0.00 - Infinity    37.75    26.00    51.00      100%  PASS
+pretenders per century                               0.00 - Infinity     3.25     1.00     6.00      100%  PASS
+coups per century                                    0.00 - Infinity     1.50     0.00     3.50      100%  PASS
+civil wars won by the pretender per century          0.00 - Infinity     0.50     0.00     1.50      100%  PASS
+civil wars won by the crown per century              0.00 - Infinity     1.50     0.00     3.00      100%  PASS
+civil wars ended in partition per century            0.00 - Infinity     1.00     0.00     2.50      100%  PASS
+SINGLE_HEIR: realm-years in civil war (%)            0.00 - Infinity     0.57     0.00     1.54      100%  PASS
+SINGLE_HEIR: mean reign (years)                      0.00 - Infinity    24.56    20.66    28.91      100%  PASS
+SINGLE_HEIR: reigns ended by deposition (%)          0.00 - Infinity     2.11     0.00     8.89      100%  PASS
+ELECTIVE: realm-years in civil war (%)               0.00 - Infinity     1.19     0.17     1.90      100%  PASS
+ELECTIVE: mean reign (years)                         0.00 - Infinity    23.12    16.97    27.17      100%  PASS
+ELECTIVE: reigns ended by deposition (%)             0.00 - Infinity     3.64     0.00     8.16      100%  PASS
 NONE: realm-years in civil war (%)                   0.00 - Infinity     0.00     0.00     0.00      100%  PASS
 NONE: mean reign (years)                             0.00 - Infinity     0.00     0.00     0.00      100%  PASS
 NONE: reigns ended by deposition (%)                 0.00 - Infinity     0.00     0.00     0.00      100%  PASS
-realm size, yearly mean (provinces)                  0.00 - Infinity     4.07     3.08     5.76      100%  PASS
-largest realm size (provinces)                       0.00 - Infinity    11.00    10.00    18.00      100%  PASS
-largest realm's share at its peak (%)                0.00 - Infinity    24.44    20.83    38.30      100%  PASS
-rolls at a ruler's death, made                       0.00 - Infinity    59.00    38.00    87.00      100%  PASS
-rolls at a ruler's death, fired                      0.00 - Infinity     7.00     2.00    15.00      100%  PASS
-rolls while uneasy, made                             0.00 - Infinity   115.00     0.00   355.00      100%  PASS
-rolls while uneasy, fired                            0.00 - Infinity     1.00     0.00     4.00      100%  PASS
-realm-years at step 1 (%)                            0.00 - Infinity    11.55     6.19    20.95      100%  PASS
-realm-years at step 2 (%)                            0.00 - Infinity    12.07     6.84    16.12      100%  PASS
-realm-years at step 3 (%)                            0.00 - Infinity    23.17    16.96    31.06      100%  PASS
-realm-years at step 4 (%)                            0.00 - Infinity    23.36    14.06    26.88      100%  PASS
-realm-years at step 5 (%)                            0.00 - Infinity    30.05    20.66    38.63      100%  PASS
-edge losses per century                              0.00 - Infinity     6.50     2.50     9.00      100%  PASS
-fallings-apart per century                           0.00 - Infinity     2.00     1.00     4.00      100%  PASS
+realm size, yearly mean (provinces)                  0.00 - Infinity     3.88     3.02     4.98      100%  PASS
+largest realm size (provinces)                       0.00 - Infinity     9.00     7.00    13.00      100%  PASS
+largest realm's share at its peak (%)                0.00 - Infinity    23.68    18.42    35.14      100%  PASS
+rolls at a ruler's death, made                       0.00 - Infinity    54.50    35.00    69.00      100%  PASS
+rolls at a ruler's death, fired                      0.00 - Infinity     7.50     2.00    14.00      100%  PASS
+rolls while uneasy, made                             0.00 - Infinity   176.00    79.00   386.00      100%  PASS
+rolls while uneasy, fired                            0.00 - Infinity     2.00     0.00     4.00      100%  PASS
+realm-years at step 1 (%)                            0.00 - Infinity    14.40     6.68    19.62      100%  PASS
+realm-years at step 2 (%)                            0.00 - Infinity    10.02     5.87    17.22      100%  PASS
+realm-years at step 3 (%)                            0.00 - Infinity    23.09    16.53    31.96      100%  PASS
+realm-years at step 4 (%)                            0.00 - Infinity    23.15    18.15    26.97      100%  PASS
+realm-years at step 5 (%)                            0.00 - Infinity    28.38    19.51    34.82      100%  PASS
+edge losses per century                              0.00 - Infinity     4.75     2.00     8.50      100%  PASS
+fallings-apart per century                           0.00 - Infinity     1.50     0.50     3.50      100%  PASS
+lairs formed per century                             0.00 - Infinity    12.25     4.50    19.50      100%  PASS
+lairs cleared per century                            0.00 - Infinity    11.50     4.00    17.50      100%  PASS
+hordes arrived per century                           0.00 - Infinity     0.75     0.00     2.50      100%  PASS
+hordes broken per century                            0.00 - Infinity     2.25     1.50     4.00      100%  PASS
+hordes settled per century                           0.00 - Infinity     0.00     0.00     0.00      100%  PASS
+realms founded by companies per century              0.00 - Infinity     0.00     0.00     0.50      100%  PASS
+exiles who returned per century                      0.00 - Infinity     0.00     0.00     0.50      100%  PASS
 
-seed 1  26a839d7bea7797e86d6857561fb0dafa0106f8e75905ff13f3a268b51a0827c
-seed 2  baee541db30f64addc0a1d7ce3fa98373070383ad31eb61a9e23dcc96b4fbf49
-seed 3  270666eb096ab8fcda20494e3a9b19c756a4f6b82ce1648a17c6c42ddfc4428c
-seed 4  9a8f97db3371da127f838867f333cd6d6d48c2a05b499fba3b1c49a604e23d64
-seed 5  d15b63a7a3376e257ef79f5608f0406c310a6c285a3f9486019f205c0013ddaa
-seed 6  c97e24b7013904451fe479acdb77f4d1617125566648acddc1ae64438e10e7e7
-seed 7  f4ac4560eb56c9e596895c63a68eb65b80e8f0b68b9e6811f037893e172156e7
-seed 8  5a4cab5404b256a7efd250c8a79b9ff0ee92845056ec9ec4c53132d6bb6c8109
-seed 9  c7a22aefb4eb345328f23e77103bcb181ffedd80a485053f984124f8076ad43d
-seed 10  0eed8bb62d73e0b2f8f04065488dac95fd1bccdd357c7bf6f26a5d46f8af1db7
-seed 11  d8284f26e6573b46c8e33e8f504a33608a8704131627d2dd5d3d747d63221b09
-seed 12  61b22dbd6892f8f03a974392da4fbb88ba60c8f1d2dda071f7c2ee2ac882d9dc
-seed 13  28c4f029ddf66aeb3d536b51ef6d368f0d39195d165a77b161ad3aa5f5fe0a85
-seed 14  f32b8c7a332b235f09075e5ae1f0e7534526365dc77eccf751fa906f4d401c68
-seed 15  73176518fc14145cd19c32ebf5160aaf8dccf77fb891bb7dcfc7a6a0858e48f1
-seed 16  be3e2830f68f77915d714b448871d6679076871783a9c2a6b1fd974ad505885e
-seed 17  aef97663e32f4151f61557fff830d77141b2987b63f33317f88ddb58a7ff1ce2
-seed 18  e1cf1775bf844745714ec81e390460e11f37577b7cba6ae174a65361e1072d21
-seed 19  e53f4600d16bc0e61620f6e0b2d8781ac6d9f0da42ddcd9bed370e5c9312c4e9
-seed 20  5757d37797d56624833229a0b647be9b5753473ffc7b9b246935c6474eb3b9c3
+seed 1  cd203e6dd904a99765daeddfad29ff9ea54d53b3857b4fc6f5a5c4c2d701c7ca
+seed 2  d5c77e2042b1c4a9b06365b45bfa25472c0bba024c393f240682ff8553fcd163
+seed 3  284cdf622046685964a3e7212b0db18c881c4df5ea770be0fb929b6bb5dd99bf
+seed 4  d17ee7da0adbc6c2309e3e0191a65f36c0f88a0a2d71757f60c549b802ba40d9
+seed 5  33c41f52615b219ad3c1291053e82a5f02488a0e09dfd2a108cbebe0a66b194d
+seed 6  a1857fe47e8f78f43c2180b860c97964c19d302f13089713d08eea4454a683a3
+seed 7  88b651b244422317d2c8f05e7d58751696b0e4852c92d37d48c07425f6a91e01
+seed 8  c238d72953166230d646918ebf34aab4672b35d6f93d0bf3729a21a3927ab4da
+seed 9  a644a09bf2de7105f566ccc3b870ad9ebfab3c935fb36df8eb96d6cfc9de206a
+seed 10  737760e79cb36510f023a2001c02a9338d1469fe3d63ced0523d8eed7fb827c9
+seed 11  942e7e7201bba0beb47a53a4227335b23cc9936ae161d1943d7fd88c15d54b5b
+seed 12  5c32819d2fc25846c14d6c69bea6d71b384f9e9c92ed3a3178b83f0c3b7aee75
+seed 13  386a8da9277c32853ecfe40f852705b709a28a36e5df8c41f838f8d6fe31f19e
+seed 14  070dd00ba2495ffbd79589fdd2b0f280314ca5b88c67606279cf83c643b763f4
+seed 15  a7ccd18a7c374c407f27f854bdeaaeedab9df51c526e5d3c82a2bfefdb555b2c
+seed 16  3357ebc4d99e409edfe64dc860ba386d53c24af78103dc481fbde10b1b7bc931
+seed 17  190bd6cb0e1d791a9b1fabc8f6463da0bf08c096832fbf2f24102ff93aee44d9
+seed 18  6c09692f0c6c8e41e728f6aa42477c86734caee3199fd48d315e7574680977a3
+seed 19  38c2f6d0d1e3e6fa1a67558f460e5ca8ee4228cf8f0303fc109748700622667a
+seed 20  a9259a8e58e76ec05a4188e520be94669586f58375a7fb9f8829ca806a765f8b

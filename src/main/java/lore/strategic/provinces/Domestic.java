@@ -5,7 +5,6 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
-import lore.strategic.model.WorldTuning;
 import lore.strategic.shared.Borders;
 import lore.strategic.shared.Changes;
 import lore.strategic.shared.Opinions;
@@ -27,7 +26,7 @@ public final class Domestic {
 			return false;
 		}
 		for (Province p : w.provinces) {
-			boolean fit = p.owner == World.NONE && p.devastation < ProvincesTuning.SETTLE_MAX_DEVASTATION
+			boolean fit = p.owner == World.NONE && !p.wild() && p.devastation < ProvincesTuning.SETTLE_MAX_DEVASTATION
 					&& p.lair() == null && w.armiesAt(p.id).isEmpty() && Borders.adjacentTo(w, r.id, p.id);
 			if (!fit) {
 				continue;
@@ -38,24 +37,11 @@ public final class Domestic {
 			r.treasury -= ProvincesTuning.SETTLE_COST;
 			Changes.owner(w, p, r.id);
 			p.cores.add(r.id);
-			resettle(p, r.people);
+			p.resettle(r.people, ProvincesTuning.SETTLE_SHARE_KEPT);
 			w.log(new Event.Settled(w.now(), r.id, p.id));
 			return true;
 		}
 		return false;
-	}
-
-	/**
-	 * The existing shares are multiplied by 0.4, rounded down; the remainder goes to the settlers'
-	 * people.
-	 */
-	static void resettle(Province p, int settlers) {
-		int kept = 0;
-		for (int people = 0; people < WorldTuning.PEOPLES; people++) {
-			p.peoples[people] = (int) (p.peoples[people] * ProvincesTuning.SETTLE_SHARE_KEPT);
-			kept += p.peoples[people];
-		}
-		p.peoples[settlers] += WorldTuning.SHARE_TOTAL - kept;
 	}
 
 	/**

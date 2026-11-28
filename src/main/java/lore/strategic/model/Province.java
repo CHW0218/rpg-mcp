@@ -45,6 +45,23 @@ public final class Province {
 		this.neighbors = neighbors;
 	}
 
+	/** The deep wild: land of the wild people, which no realm settles and no company holds. */
+	public boolean wild() {
+		return majority() == WorldTuning.WILD_PEOPLE;
+	}
+
+	/**
+	 * The shares are multiplied by kept, rounded down; the remainder goes to the incoming people.
+	 */
+	public void resettle(int incoming, double kept) {
+		int left = 0;
+		for (int people = 0; people < peoples.length; people++) {
+			peoples[people] = (int) (peoples[people] * kept);
+			left += peoples[people];
+		}
+		peoples[incoming] += WorldTuning.SHARE_TOTAL - left;
+	}
+
 	/** The people with the largest share (ties: lowest id). */
 	public int majority() {
 		int best = 0;

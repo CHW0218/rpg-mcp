@@ -27,4 +27,9 @@ public final class DiplomacyTuning {
 	// 11.4 Migration, 17.11 Prosperity and 11.6 Claims
 	public static final int CLAIM_MIN_DIP = 3, CLAIM_YEARS = 25;
 	public static final double CLAIM_CHANCE = 0.15;
+
+	/**
+	 * A core on land the realm does not own lasts 50 years among another people, 150 among its own.
+	 */
+	public static final int[] CORE_MONTHS = {600, 1800};
 }

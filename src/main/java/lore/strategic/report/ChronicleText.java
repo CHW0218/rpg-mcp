@@ -52,8 +52,9 @@ final class ChronicleText {
 			person(x.ruler()) + " of " + realm(x.realm()) + " died aged " + x.age() + " without an heir. "
 					+ person(x.newRuler()) + " of " + w.houses.get(x.house()).name() + " took the crown.";
 		case Event.PretenderRose x -> person(x.pretender())
-				+ (x.kin() ? ", kin to " + person(x.ruler()) + ", claimed the crown of " + realm(x.realm())
-						: ", marshal of " + realm(x.realm()) + ", claimed the crown")
+				+ (x.exile() ? " returned from exile and claimed the crown of " + realm(x.realm())
+						: x.kin() ? ", kin to " + person(x.ruler()) + ", claimed the crown of " + realm(x.realm())
+								: ", marshal of " + realm(x.realm()) + ", claimed the crown")
 				+ ". " + x.provinces() + " provinces followed.";
 		case Event.Usurped x -> person(x.pretender()) + " took the crown of " + realm(x.realm()) + ". "
 				+ person(x.old()) + (x.killed() ? " was killed." : " fled.");
@@ -76,6 +77,8 @@ final class ChronicleText {
 		case Event.FailedHarvest x -> "The harvest failed in " + province(x.province()) + ".";
 		case Event.Incursion x -> realm(x.horde()) + " came out of " + province(x.province()) + ".";
 		case Event.HordeBroken x -> realm(x.horde()) + " was broken.";
+		case Event.HordeSettled x ->
+			realm(x.horde()) + " settled in " + province(x.province()) + " and became " + realm(x.realm()) + ".";
 		case Event.CompanyRaised x -> realm(x.company()) + " was raised in " + province(x.province()) + ".";
 		case Event.Contract x -> realm(x.realm()) + " hired " + realm(x.company()) + (x.province() != World.NONE
 				? " to clear " + province(x.province()) + "." : " to fight " + realm(x.enemy()) + ".");

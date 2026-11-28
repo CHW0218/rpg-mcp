@@ -33,7 +33,7 @@ public final class Ambitions {
 		}
 		for (Province p : w.provinces) {
 			boolean lostCore = p.cores.contains(r.id) && p.owner != r.id;
-			boolean openNeighbour = p.owner == World.NONE && Borders.adjacentTo(w, r.id, p.id);
+			boolean openNeighbour = p.owner == World.NONE && !p.wild() && Borders.adjacentTo(w, r.id, p.id);
 			if (lostCore || openNeighbour) {
 				return Ambition.RECLAIM;
 			}

@@ -14,6 +14,8 @@ public final class WildTuning {
 
 	// 7.3 HORDE
 	public static final double HORDE_GROWTH = 0.02, HORDE_MAX_GROWTH = 1.5, HORDE_ATTRITION = 0.01;
+	// Design D rule 7: a horde that has held land outside the deep wild for ten years settles there
+	public static final int HORDE_SETTLE_MONTHS = 36;
 
 	// 10. Lairs and raids
 	public static final double LAIR_DEVASTATION = 40, LAIR_CHANCE_DIVISOR = 200;

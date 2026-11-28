@@ -78,7 +78,7 @@ public final class Contracts {
 			return;
 		}
 		Realm sponsor = w.realm(k.sponsor);
-		if (p.owner == World.NONE) {
+		if (p.owner == World.NONE && !p.wild()) {
 			k.state = CompanyState.HOLD;
 			k.holdMonths = 0;
 		} else if (sponsor != null && sponsor.alive && p.owner == sponsor.id) {

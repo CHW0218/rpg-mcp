@@ -47,7 +47,7 @@ public final class Devastation {
 	}
 
 	/**
-	 * With no hostile army and no siege: horde land moves toward 80, unowned land toward 40, and
+	 * With no hostile army and no siege: horde land moves toward 80, unowned land toward 60, and
 	 * other land recovers by 1/36 a month, or 1/18 with a fort. Returns true for the last case
 	 * (owned and quiet).
 	 */
