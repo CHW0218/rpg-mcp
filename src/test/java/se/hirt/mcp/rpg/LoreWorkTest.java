@@ -56,16 +56,20 @@ class LoreWorkTest {
 			advanceMonths(engine, campaign, Found.IT.months());
 			Trouble paid = Troubles.of(k.paid()).getFirst(), poor = Troubles.of(k.poor()).getFirst();
 			Realm owner = w.realm(k.paid().owner);
-			List<Map<String, Object>> leads = leads(engine, campaign, RANGE);
+			// The den and whom to speak to are LoreSecondTest's.
+			List<Map<String, Object>> leads = leads(engine, campaign, RANGE).stream().map(l -> {
+				l.keySet().removeAll(List.of("den", "speak_to"));
+				return l;
+			}).toList();
 			String id = "trouble:p" + k.paid().id + ":" + paid.kind().name();
 			assertTrue(leads.contains(Map.of("id", id, "kind", "trouble", "where", k.paid().name, "place",
 					ref(engine, campaign, "p" + k.paid().id + "/town"), "days", k.days()[k.paid().id], "who",
 					owner.name, "what", what(w, k.paid(), paid), "standing", 0, "pay", bounty(paid), "terms",
-					"bounty")), "paid");
+					"bounty in gp")), "paid");
 			assertTrue(leads.contains(Map.of("id", "trouble:p" + k.poor().id + ":" + poor.kind().name(), "kind",
 					"trouble", "where", k.poor().name, "place", ref(engine, campaign, "p" + k.poor().id + "/town"),
 					"days", k.days()[k.poor().id], "who", "the town of " + k.poor().name, "what",
-					what(w, k.poor(), poor), "pay", bounty(poor) / 3, "terms", "bounty")), "poor");
+					what(w, k.poor(), poor), "pay", bounty(poor) / 2, "terms", "bounty in gp")), "poor");
 
 			int treasury = treasury(engine, campaign, owner.name);
 			Map<String, Object> settled = act(engine, campaign, Map.of("deed", "resolve", "lead", id, "how", "fought"));
@@ -105,7 +109,7 @@ class LoreWorkTest {
 			act(engine, campaign, Map.of("deed", "resolve", "lead",
 					"delve:p" + k.ruin().province() + ":e" + k.ruin().cause(), "how", "searched"));
 			place = view(engine, campaign, Map.of("of", "place", "ref", ruin));
-			assertEquals("nothing, 0 coin", place.get("worth"));
+			assertEquals("nothing, 0 gp", place.get("worth"));
 			assertTrue(
 					lines(place.get("lines")).getLast()
 							.endsWith("A band led by Solo emptied the " + k.ruin().name() + " (searched)."),
@@ -133,7 +137,7 @@ class LoreWorkTest {
 			long clock = engine.db().read(tx -> GameTime.currentSeq(tx, cid));
 			engine.sessions().advanceTime(op(), campaign, (int) (MINUTES_PER_MONTH - clock - 1), "to the month's end");
 			assertTrue(engine.db().read(tx -> tx.queryOne(sql, cid)).orElseThrow().str("w").startsWith("0 "));
-			assertEquals("Y200 M12 D30", view(engine, campaign, Map.of("of", "here")).get("date"));
+			assertEquals("Wednesday 30 December, year 200", view(engine, campaign, Map.of("of", "here")).get("date"));
 			engine.sessions().advanceTime(op(), campaign, 1, "into the next");
 			assertTrue(engine.db().read(tx -> tx.queryOne(sql, cid)).orElseThrow().str("w").startsWith("1 "));
 
@@ -170,11 +174,16 @@ class LoreWorkTest {
 		int years = (w.month - place.since()) / WorldTuning.MONTHS_PER_YEAR;
 		int coin = emptied ? 0 : 10 * place.tier() * place.tier() >> Math.max(0, (years - 50) / 50);
 		return (coin == 0 ? "nothing" : place.tier() >= 4 ? "a hoard" : place.tier() == 3 ? "a purse" : "scraps") + ", "
-				+ coin + " coin";
+				+ coin + " gp";
 	}
 
-	private static int bounty(Trouble t) {
-		return (t.kind() == TroubleKind.FEUD ? 15 : 25) * t.severity();
+	/** Code design stage 7, A4: bandits 50, beasts 40, a feud 30, by severity. */
+	static int bounty(Trouble t) {
+		return switch (t.kind()) {
+		case BANDITS -> 50;
+		case BEASTS -> 40;
+		case FEUD -> 30;
+		} * t.severity();
 	}
 
 	private static String what(World w, Province p, Trouble t) {

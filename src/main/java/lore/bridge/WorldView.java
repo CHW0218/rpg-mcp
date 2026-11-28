@@ -20,7 +20,6 @@ import lore.strategic.model.RealmKind;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
-import lore.strategic.report.Chronicle;
 import lore.strategic.shared.Names;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Ref;
@@ -148,10 +147,7 @@ final class WorldView {
 		m.put("places",
 				Ground.places(w, id).stream().map(place -> place.name() + " (" + place.kind().name().toLowerCase()
 						+ "): " + Ref.ofNullable(Ref.LOCATION, bound.get(place.key()))).toList());
-		m.put("neighbours", Ground.routes(w).stream().filter(r -> r.from() == id || r.to() == id).map(r -> {
-			Province n = w.provinces[r.from() == id ? r.to() : r.from()];
-			return n.name + " (" + ownerName(w, n) + "), " + r.days() + " days";
-		}).toList());
+		m.put("neighbours", Places.roads(w, id));
 		return m;
 	}
 
@@ -193,7 +189,7 @@ final class WorldView {
 		List<String> out = new ArrayList<>();
 		for (Event e : w.log.events()) {
 			if ((small || !e.minor()) && e.month() >= fromMonth && naming.test(e) && shown(e)) {
-				out.add(Chronicle.line(w, e));
+				out.add(Dates.line(w, e));
 			}
 		}
 		return out.subList(Math.max(0, out.size() - limit), out.size());
@@ -264,7 +260,7 @@ final class WorldView {
 		return r.name + (r.pretenderOf == World.NONE ? "" : " (a pretender's following)");
 	}
 
-	private static String ownerName(World w, Province p) {
+	static String ownerName(World w, Province p) {
 		return p.owner != World.NONE ? w.realm(p.owner).name : p.wild() ? "deep wild" : "no realm";
 	}
 

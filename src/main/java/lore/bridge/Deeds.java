@@ -31,20 +31,20 @@ import se.hirt.mcp.rpg.session.GameTime;
  * to the world once its month has run: at once in play, and at the same point in a rebuild.
  */
 final class Deeds {
-	static final int MAX_PAY = 2_000, MAX_ROB = 500, MAX_STIR = 20, MAX_SIEGE_MONTHS = 3, MAX_STANDING_DELTA = 20;
+	static final int MAX_PAY = 2_000, MAX_ROB = 500, MAX_STIR = 20, MAX_SIEGE_MONTHS = 3;
 	static final int STANDING_LIMIT = 100, LAIR_STANDING = 5, COIN_PER_STANDING = 100;
 	static final int SETTLE_STANDING_PER_SEVERITY = 5, WAGE_STANDING = 1;
 
 	/**
 	 * CLEAR_LAIR, EMPTY_SITE and SETTLE are made by resolving a lead, CLAIM by claiming its pay
-	 * (code design stage 5a, section 2); the others are the game master's judgments.
+	 * (code design stage 5a, section 2), STANDING by a bounty dropped; the others are the game
+	 * master's judgments.
 	 */
 	enum Kind {
 		CLEAR_LAIR, SLAY, PAY, ROB, STIR, SIEGE, EMPTY_SITE, STANDING, SETTLE, CLAIM
 	}
 
-	private static final Set<Kind> DIRECT = EnumSet.of(Kind.SLAY, Kind.PAY, Kind.ROB, Kind.STIR, Kind.SIEGE,
-			Kind.STANDING);
+	private static final Set<Kind> DIRECT = EnumSet.of(Kind.SLAY, Kind.PAY, Kind.ROB, Kind.STIR, Kind.SIEGE);
 
 	/**
 	 * {@code target} is a province, a person, a realm or, for EMPTY_SITE, the event that made the
@@ -84,6 +84,7 @@ final class Deeds {
 			yield of.deed(r.id, -within(a.coin(), "coin", 1, Math.min(MAX_ROB, r.treasury)), World.NONE, 0, null, null);
 		}
 		case STIR -> {
+			check(a.coin() == null, "coin", "stir takes no coin: what the party spent is its own (economy tools).");
 			int p = WorldSync.province(tx, cid, w, a.province());
 			check(here != World.NONE && (p == here || Arrays.stream(w.provinces[here].neighbors).anyMatch(n -> n == p)),
 					"province", "The province must be the party's or a neighbour of it.");
@@ -94,12 +95,6 @@ final class Deeds {
 			check(p.siege != null, "province", p.name + " is not under siege.");
 			yield of.deed(p.id, within(a.months(), "months", -MAX_SIEGE_MONTHS, MAX_SIEGE_MONTHS), World.NONE, 0, null,
 					null);
-		}
-		case STANDING -> {
-			Realm r = realm(w, a.realm());
-			check(a.reason() != null && !a.reason().isBlank(), "reason", "A standing deed needs a reason.");
-			yield of.deed(r.id, 0, r.id, within(a.delta(), "delta", -MAX_STANDING_DELTA, MAX_STANDING_DELTA),
-					a.reason(), null);
 		}
 		default -> throw new IllegalStateException(kind.name());
 		};
@@ -258,23 +253,28 @@ final class Deeds {
 		check(!List.of("settle", "clear_lair", "empty_site", "wage").contains(String.valueOf(deed).toLowerCase()),
 				"deed", "Work is no longer recorded directly: take the lead, resolve it where it is done and "
 						+ "claim the pay where the payer is (world:ACT take, resolve, claim).");
+		check(!"standing".equalsIgnoreCase(deed), "deed",
+				"Regard is not set by hand: it changes through deeds and work reported (stage 7, A1.9).");
 		return DIRECT.stream().filter(k -> k.name().equalsIgnoreCase(deed)).findFirst().orElseThrow(() -> RpgException
-				.invalidArgument("deed must be take, resolve, claim, meet, slay, pay, rob, stir, siege or standing."));
+				.invalidArgument("deed must be take, resolve, claim, meet, slay, pay, rob, stir or siege."));
 	}
 
-	/** By name or `person:{id}`; living. */
+	/** By name or `person:{id}`; living; else refused with the nearest names. */
 	static Person person(World w, String ref) {
-		Person p = ref != null && ref.startsWith("person:")
+		Person p = ref != null && ref.matches("person:\\d+")
 				? w.person(Integer.parseInt(ref.substring("person:".length())))
 				: w.persons.stream().filter(x -> x.alive && x.name.equalsIgnoreCase(ref)).findFirst().orElse(null);
 		if (p == null || !p.alive) {
-			throw RpgException.notFound("Person " + ref);
+			throw Refs.refused("person", "a living person's name as the views show it, or person:N", ref,
+					w.persons.stream().filter(x -> x.alive).map(x -> x.name).toList());
 		}
 		return p;
 	}
 
-	private static Realm realm(World w, String ref) {
-		return People.realm(w, ref).orElseThrow(() -> RpgException.notFound("Realm " + ref));
+	/** By name, a part of it only one realm has, or `realm:{id}`; else refused with the nearest. */
+	static Realm realm(World w, String ref) {
+		return People.realm(w, ref).orElseThrow(() -> Refs.refused("realm", "a realm's name, a part of it or realm:N",
+				ref, w.realms.stream().map(r -> r.name).toList()));
 	}
 
 	private static int within(Integer value, String param, int min, int max) {

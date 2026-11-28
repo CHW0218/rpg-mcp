@@ -10,10 +10,10 @@ import lore.strategic.kernel.Schedule;
 import lore.strategic.model.Event;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
-import lore.strategic.report.Chronicle;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.RpgException;
+import se.hirt.mcp.rpg.session.Calendar;
 
 /**
  * The world rows and the worlds they give (code design stage 2, sections 1, 3 and 4). A world is
@@ -68,7 +68,12 @@ final class WorldStore {
 	/** The campaign's world, or null if it has none. */
 	static World world(Tx tx, long cid) {
 		Row row = row(tx, cid);
-		return row == null ? null : cached(tx, cid, row).world;
+		if (row == null) {
+			return null;
+		}
+		World w = cached(tx, cid, row).world;
+		Dates.know(w, Calendar.forCampaign(tx, cid));
+		return w;
 	}
 
 	/** The campaign's world; not found if it has none. */
@@ -78,11 +83,6 @@ final class WorldStore {
 			throw RpgException.notFound("A world for campaign:" + cid);
 		}
 		return w;
-	}
-
-	/** The world's date with the day of the month, e.g. {@code Y201 M3 D12}. */
-	static String date(World w, long clock) {
-		return Chronicle.date(w.month) + " D" + (Math.floorMod(clock, MINUTES_PER_MONTH) / MINUTES_PER_DAY + 1);
 	}
 
 	/** Road days between every two provinces of the campaign's world, which must exist. */

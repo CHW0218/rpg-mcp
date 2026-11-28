@@ -15,7 +15,6 @@ import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Terrain;
 import lore.strategic.model.World;
-import lore.strategic.report.Chronicle;
 import lore.strategic.report.ChronicleText;
 import lore.strategic.troubles.Trouble;
 import lore.strategic.troubles.Troubles;
@@ -86,16 +85,16 @@ class LoreMapTest {
 		Province p = found.it();
 		Trouble t = Troubles.of(p).getFirst();
 		String began = ChronicleText.of(w, new Event.TroubleBegan(t.since(), p.id, t.kind(), t.severity()));
-		String line = began.substring(0, began.length() - 1) + " in " + Chronicle.date(t.since()) + " ("
-				+ SEVERITY.get(Math.min(t.severity(), SEVERITY.size()) - 1) + ").";
 		try (Engine engine = engine(tempDb("lore-road"))) {
 			String campaign = at(engine, found, p);
+			String line = began.substring(0, began.length() - 1) + " in " + month(engine, campaign, t.since()) + " ("
+					+ SEVERITY.get(Math.min(t.severity(), SEVERITY.size()) - 1) + "): ";
 			new TravelJourneyService(engine.db(), engine.roller()).defineRisk(op(), campaign, "DEFAULT",
 					map("frequency_seconds", 14400, "chance_percent", 0, "authored_at_fraction", .5));
 			Map<String, Object> trip = move(engine, campaign,
 					LoreDeedTest.ref(engine, campaign, Ground.places(w, p.id).get(1).key()));
 			List<?> hooks = (List<?>) ((Map<?, ?>) ((List<?>) trip.get("consequences")).getFirst()).get("hooks");
-			assertTrue(hooks.contains(line), hooks::toString);
+			assertTrue(hooks.stream().anyMatch(h -> h.toString().startsWith(line)), hooks::toString);
 			assertTrue(hooks.size() <= 4, hooks::toString);
 		}
 	}

@@ -19,7 +19,6 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
-import lore.strategic.report.Chronicle;
 import lore.strategic.report.ChronicleText;
 import lore.strategic.war.WarEffort;
 import lore.strategic.war.WarTuning;
@@ -33,7 +32,7 @@ import se.hirt.mcp.rpg.session.GameTime;
 /** Code design stage 3, section 5: news, leads and deeds, through the engine. */
 class LoreDeedTest {
 	private static final int MINUTES_PER_DAY = 1440, RANGE = 12, MAX_STIR = 20, MAX_ROB = 500;
-	private static final int LAIR_PAYER_TREASURY = 90, LAIR_COIN_PER_TIER = 30;
+	private static final int LAIR_PAYER_TREASURY = 90, LAIR_COIN_PER_TIER = 60;
 	private static final List<PlaceKind> DELVE = List.of(PlaceKind.RUIN, PlaceKind.VAULT, PlaceKind.FALLEN_COURT,
 			PlaceKind.BATTLEFIELD);
 
@@ -54,7 +53,7 @@ class LoreDeedTest {
 		int town = found.it()[0], event = found.it()[1], from = found.it()[2];
 		try (Engine engine = engine(tempDb("lore-news"))) {
 			String campaign = campaign(engine, found.seed(), w.provinces[town].name);
-			String plague = Chronicle.line(w, w.log.events().get(event));
+			String plague = line(engine, campaign, w, w.log.events().get(event));
 			long cid = Ref.id(campaign, Ref.CAMPAIGN);
 			long clock = engine.db().read(tx -> GameTime.currentSeq(tx, cid));
 			long arrival = (found.months() * DAYS_PER_MONTH + event % DAYS_PER_MONTH + Ground.days(w)[from][town])
@@ -87,12 +86,12 @@ class LoreDeedTest {
 							"A lair troubles " + lair.name + ": " + LoreWorkTest.strength(lair.lair().tier())
 									+ " of beasts.",
 							"pay", LAIR_COIN_PER_TIER * lair.lair().tier(), "terms",
-							"bounty, 30 for each time it is beaten back", "standing", 0),
+							"bounty in gp, 60 for each time it is beaten back", "standing", 0),
 					Map.of("id", "hire:p" + hire.capital, "kind", "hire", "where", w.provinces[hire.capital].name,
 							"place", ref(engine, campaign, "p" + hire.capital + "/town"), "days", days[hire.capital],
 							"who", hire.name, "what",
 							hire.name + " is hiring against " + w.realm(WarEffort.outmatchedBy(w, hire)).name + ".",
-							"pay", WarTuning.HIRE_COST, "terms", "bounty", "standing", 0),
+							"pay", WarTuning.HIRE_COST, "terms", "bounty in gp", "standing", 0),
 					Map.of("id", "siege:p" + siege.id, "kind", "siege", "where", siege.name, "place",
 							ref(engine, campaign, "p" + siege.id + "/town"), "days", days[siege.id], "who",
 							w.realm(siege.owner).name, "what",
@@ -105,7 +104,9 @@ class LoreDeedTest {
 									+ (delve.since() / WorldTuning.MONTHS_PER_YEAR + 1) + ".",
 							"worth", LoreWorkTest.worth(w, delve, false)));
 			for (Map<String, Object> lead : expected) {
-				assertTrue(leads(engine, campaign, (int) lead.get("days")).contains(lead), lead::toString);
+				// Whom to speak to is LoreSecondTest's.
+				assertTrue(leads(engine, campaign, (int) lead.get("days")).stream().peek(l -> l.remove("speak_to"))
+						.toList().contains(lead), lead::toString);
 			}
 			List<Integer> nearestFirst = leads(engine, campaign, RANGE).stream().map(l -> (Integer) l.get("days"))
 					.toList();
@@ -173,8 +174,6 @@ class LoreDeedTest {
 					.findFirst().orElseThrow();
 			assertEquals(far.name + " must be in the party's province.",
 					refused(engine, campaign, Map.of("deed", "slay", "person", "person:" + far.id)));
-			assertEquals("delta must be -20 to 20.",
-					refused(engine, campaign, Map.of("deed", "standing", "realm", rich, "delta", 21, "reason", "x")));
 		}
 	}
 
@@ -185,7 +184,9 @@ class LoreDeedTest {
 			Realm realm = capitalRealm(engine, campaign);
 			String ruler = fresh(1, 0).person(realm.ruler).name;
 			List<String> events = lines(act(engine, campaign, Map.of("deed", "slay", "person", ruler)).get("events"));
-			assertTrue(events.get(1).startsWith("Y200 M12: " + ruler + " of " + realm.name + " died aged "),
+			assertTrue(
+					events.get(1).startsWith(
+							month(engine, campaign, 2399) + ": " + ruler + " of " + realm.name + " died aged "),
 					events.toString());
 			assertTrue(lines(view(engine, campaign, Map.of("of", "history", "ref", realm.name)).get("lines"))
 					.containsAll(events));
@@ -240,17 +241,18 @@ class LoreDeedTest {
 
 	@Test
 	void standingIsTheSumOfTheDeedsAndUnclaimedWorkAddsNone() throws Exception {
+		// Code design stage 3, section 3: a payment adds a point of standing for each 100 gp.
 		try (Engine engine = engine(tempDb("lore-standing"))) {
 			String campaign = party(engine);
 			Work p = Party.FOUND.it();
 			Province lair = p.lair();
 			String rich = p.rich().name;
-			act(engine, campaign, Map.of("deed", "standing", "realm", rich, "delta", 10, "reason", "a rescue"));
-			act(engine, campaign, Map.of("deed", "standing", "realm", rich, "delta", -3, "reason", "a slight"));
+			act(engine, campaign, Map.of("deed", "pay", "realm", rich, "coin", 1000));
+			act(engine, campaign, Map.of("deed", "pay", "realm", rich, "coin", 399));
 			String owner = p.w().realm(lair.owner).name;
 			int before = (int) view(engine, campaign, Map.of("of", "realm", "ref", owner)).get("standing");
 			act(engine, campaign, Map.of("deed", "resolve", "lead", "lair:p" + lair.id, "how", "fought"));
-			assertEquals(7, view(engine, campaign, Map.of("of", "realm", "ref", rich)).get("standing"));
+			assertEquals(13, view(engine, campaign, Map.of("of", "realm", "ref", rich)).get("standing"));
 			assertEquals(before, view(engine, campaign, Map.of("of", "realm", "ref", owner)).get("standing"));
 		}
 	}

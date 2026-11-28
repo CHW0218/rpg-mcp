@@ -6,6 +6,8 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Stream;
@@ -19,7 +21,6 @@ import lore.strategic.model.Grid;
 import lore.strategic.model.Province;
 import lore.strategic.model.Terrain;
 import lore.strategic.model.World;
-import lore.strategic.report.Chronicle;
 import se.hirt.mcp.rpg.campaign.SetupDraft;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
@@ -226,7 +227,7 @@ final class WorldSync {
 		}
 		String size = place.kind() == PlaceKind.VAULT ? "" : ", " + Places.strength(place.tier());
 		return place.kind().label + " (" + WorldView.Scale.AGE.word(Places.years(w, place)) + size + "), made "
-				+ Chronicle.line(w, w.log.events().get(place.cause()));
+				+ Dates.line(w, w.log.events().get(place.cause()));
 	}
 
 	private static void bind(Tx tx, long cid, Map<String, Long> bound, String key, long locationId) {
@@ -254,7 +255,7 @@ final class WorldSync {
 		cols.put("created_at", Instant.now().toString());
 		cols.put("game_time", GameTime.render(seq));
 		cols.put("game_seq", seq);
-		cols.put("title", Chronicle.line(w, e));
+		cols.put("title", Dates.line(w, e));
 		cols.put("channels_json", Json.write(List.of("RUMOR")));
 		cols.put("affected_refs_json", Json.write(regions));
 		tx.insert("world_event", cols);
@@ -267,20 +268,24 @@ final class WorldSync {
 				: province(tx, cid, campaign.lng("current_location_id"));
 	}
 
-	/** The place of the world a location ref names. */
+	/** The place a location ref names; else refused with those of its province or the party's. */
 	static Place place(Tx tx, long cid, World w, String ref) {
-		Long location = Ref.id(ref, Ref.LOCATION);
 		Map<String, Long> bound = WorldSync.bound(tx, cid);
-		return Ground.places(w, province(tx, cid, w, ref)).stream().filter(p -> location.equals(bound.get(p.key())))
-				.findFirst().orElseThrow(() -> RpgException.notFound("A place of the world at " + ref));
+		int at = ref != null && ref.matches(Ref.LOCATION + ":\\d+") ? province(tx, cid, w, ref) : here(tx, cid);
+		List<Place> places = at == World.NONE ? List.of() : Ground.places(w, at);
+		return places.stream().filter(p -> Objects.equals(ref, Ref.ofNullable(Ref.LOCATION, bound.get(p.key()))))
+				.findFirst().orElseThrow(() -> Refs.refused("ref", "a place's location:N", ref, places.stream()
+						.map(p -> p.name() + " (" + Ref.ofNullable(Ref.LOCATION, bound.get(p.key())) + ")").toList()));
 	}
 
-	/** By name or by the ref of a location in it. */
+	/** By name or by the ref of a location in it; else refused with the nearest names. */
 	static int province(Tx tx, long cid, World w, String ref) {
 		if (ref != null && ref.startsWith(Ref.LOCATION + ":")) {
 			return require(province(tx, cid, Ref.id(ref, Ref.LOCATION)), "The province of " + ref);
 		}
-		return require(provinceNamed(w, ref), "Province " + ref);
+		return Optional.of(provinceNamed(w, ref)).filter(p -> p != World.NONE)
+				.orElseThrow(() -> Refs.refused("ref", "a town or province name, or a location:N in it", ref,
+						Arrays.stream(w.provinces).map(p -> p.name).toList()));
 	}
 
 	static int require(int province, String what) {

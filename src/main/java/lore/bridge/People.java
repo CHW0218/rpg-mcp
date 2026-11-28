@@ -1,17 +1,18 @@
 package lore.bridge;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lore.strategic.model.Army;
 import lore.strategic.model.Event;
 import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
-import lore.strategic.report.Chronicle;
 import se.hirt.mcp.rpg.character.RuntimeService;
 import se.hirt.mcp.rpg.content.RulesData;
 import se.hirt.mcp.rpg.ledger.LedgerService;
@@ -102,7 +103,7 @@ final class People {
 			String office = p.alive ? java.util.Objects.requireNonNullElse(office(w, p), "holds no office") : null;
 			if (!p.alive && !"DEAD".equals(c.str("life_state"))) {
 				String cause = w.log.events().subList(firstEvent, w.log.size()).stream().filter(e -> died(e, p.id))
-						.map(e -> Chronicle.line(w, e)).reduce((a, z) -> z).orElse("died");
+						.map(e -> Dates.line(w, e)).reduce((a, z) -> z).orElse("died");
 				tx.update("character", c.id(),
 						Map.of("life_state", "DEAD", "current_hp", 0, "revision", c.lng("revision") + 1));
 				LedgerService.append(tx, cid,
@@ -181,11 +182,39 @@ final class People {
 				.findFirst().orElse(null);
 	}
 
-	/** By name or `realm:{id}`. */
+	/**
+	 * The local person {@code role} or {@code who} names (a role, at {@code place} or the party's,
+	 * or a local person's name, those of the party's place first), or null where {@code who} names
+	 * a person of the world; refused under {@code param} with the nearest names if neither (code
+	 * design stage 7, A1.1).
+	 */
+	static Locals.Local local(Tx tx, long cid, World w, String param, String who, String role, String place) {
+		String office = role != null ? role : Locals.role(who).isPresent() ? who : null;
+		if (office != null) {
+			return Locals.of(w, Locals.province(tx, cid, w, place), office);
+		}
+		if (who != null && (who.matches("person:\\d+")
+				|| w.persons.stream().anyMatch(p -> p.alive && p.name.equalsIgnoreCase(who)))) {
+			return null;
+		}
+		int here = WorldSync.here(tx, cid);
+		List<Locals.Local> locals = Locals.all(w).stream()
+				.sorted(Comparator.comparing((Locals.Local l) -> l.province() != here)).toList();
+		List<String> names = Stream.concat(locals.stream().map(Locals.Local::name),
+				w.persons.stream().filter(p -> p.alive).map(p -> p.name)).toList();
+		return locals.stream().filter(l -> l.name().equalsIgnoreCase(who)).findFirst()
+				.orElseThrow(() -> Refs.refused(param,
+						"a name the views show, person:N, or role (" + Locals.ROLES + ") with place?", who, names));
+	}
+
+	/** By name, `realm:{id}`, or a part of the name that only one realm has (stage 7, A1.1). */
 	static Optional<Realm> realm(World w, String ref) {
-		if (ref != null && ref.startsWith("realm:")) {
+		if (ref != null && ref.matches("realm:\\d+")) {
 			return Optional.ofNullable(w.realm(Integer.parseInt(ref.substring("realm:".length()))));
 		}
-		return w.realms.stream().filter(r -> r.name.equalsIgnoreCase(ref)).findFirst();
+		Optional<Realm> named = w.realms.stream().filter(r -> r.name.equalsIgnoreCase(ref)).findFirst();
+		List<Realm> part = ref == null || named.isPresent() ? List.of()
+				: w.realms.stream().filter(r -> r.name.toLowerCase().contains(ref.toLowerCase())).toList();
+		return part.size() == 1 ? Optional.of(part.getFirst()) : named;
 	}
 }

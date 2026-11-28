@@ -1,17 +1,13 @@
 package lore.bridge;
 
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import lore.strategic.model.Event;
+import lore.ground.Place;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
-import lore.strategic.report.Chronicle;
-import lore.strategic.troubles.Troubles;
 import se.hirt.mcp.rpg.economy.AccountService;
 import se.hirt.mcp.rpg.economy.MoneyRef;
 import se.hirt.mcp.rpg.narrative.NarrativeService;
@@ -25,6 +21,8 @@ import se.hirt.mcp.rpg.session.GameTime;
 /** Work taken, done and reported (code design stage 5a, section 2). */
 final class Work {
 	static final int DROPPED_STANDING = -5;
+	/** A delve's take, and a claim on one (code design stage 7, A2). */
+	static final String FOUND = "Nothing to report: what it holds is the party's.";
 	private static final Set<Leads.Kind> TAKEN = EnumSet.of(Leads.Kind.LAIR, Leads.Kind.TROUBLE, Leads.Kind.DELVE,
 			Leads.Kind.ESCORT, Leads.Kind.WATCH);
 	private static final Set<Leads.Kind> WAGES = EnumSet.of(Leads.Kind.ESCORT, Leads.Kind.WATCH);
@@ -45,13 +43,14 @@ final class Work {
 		check(TAKEN.contains(lid.kind()), "Only a lair, a trouble, a site to delve, an escort or the watch is taken.");
 		check(open(tx, cid, id) == null, "Lead " + id + " is already taken.");
 		String who = (String) lead.get("who");
-		String report = who == null ? null : report(w, lid, People.realm(w, who).orElse(null), who);
+		String report = lid.kind() == Leads.Kind.DELVE ? FOUND
+				: who == null ? null : report(w, lid, People.realm(w, who).orElse(null), who);
 		var changes = new LinkedHashMap<String, Object>(
 				Map.of("title", lead.get("what"), "objective", lead.get("what"), "status", "ACCEPTED"));
 		changes.put("notes", report);
 		changes.put("location", lead.get("place"));
 		if (lead.get("pay") != null) {
-			changes.put("rewards", Map.of("coin", lead.get("pay"), "terms", lead.get("terms"), "from", who));
+			changes.put("rewards", Map.of("gp", lead.get("pay"), "terms", lead.get("terms"), "from", who));
 		}
 		changes.values().removeIf(v -> v == null);
 		String quest = (String) NarrativeService.applyOne(tx, cid, "QUEST", null, changes, BY_RULE).get("ref");
@@ -73,6 +72,7 @@ final class Work {
 		WorldStore.act(tx, cid, d);
 		WorldSync.months(tx, cid, w, first);
 		State state = d.amount() == 0 ? State.DONE : State.RESOLVED;
+		Place site = lid.kind() == Leads.Kind.DELVE ? Traces.site(w, d.target()) : null;
 		if (b == null) {
 			Binds.insert(tx, cid, Binds.Kind.WORK, null, id, state.name());
 		} else {
@@ -88,12 +88,18 @@ final class Work {
 			m.put("quest", b.engineRef());
 		}
 		m.put("report", report);
+		if (site != null) {
+			int gp = Places.gp(w, site);
+			credit(tx, cid, gp, site.name());
+			m.put("found", gp + " gp");
+		}
 		return m;
 	}
 
 	/** claim: the pay, where the payer can be found, for work the world has from the party. */
 	static Map<String, Object> claim(Tx tx, long cid, World w, int here, String quest, String lead) {
 		Binds.Bind b = bind(tx, cid, quest, lead);
+		check(Leads.Id.parse(b != null ? b.worldRef() : lead).kind() != Leads.Kind.DELVE, FOUND);
 		check(b != null, "Nothing is owed for " + lead + ": resolve it first.");
 		check(b.state().equals(State.TAKEN.name()) || b.state().equals(State.RESOLVED.name()),
 				"Nothing is owed: that work is " + b.state().toLowerCase() + ". " + summary(tx, b));
@@ -138,7 +144,7 @@ final class Work {
 			quest(tx, cid, b.engineRef(), "status", "COMPLETED");
 		}
 		Map<String, Object> m = Traces.changed(w, claim, first, Deeds.standing(Deeds.rows(tx, cid)));
-		m.put("pay", Map.of("coin", paid, "owed", coin, "from", words));
+		m.put("pay", Map.of("gp", paid, "owed", coin, "from", words));
 		m.put("quest", b.engineRef());
 		m.values().removeIf(v -> v == null);
 		return m;
@@ -166,53 +172,6 @@ final class Work {
 					&& String.valueOf(r.get("terms")).startsWith(Leads.BOUNTY)
 					&& People.realm(WorldStore.world(tx, cid), String.valueOf(r.get("from"))).isPresent();
 			Binds.state(tx, b, (bounty ? State.DROPPED : State.DONE).name());
-		}
-	}
-
-	/**
-	 * After months have run: a taken lead whose thing ended by another cause is overtaken, with the
-	 * event that did it. Returns a line for each.
-	 */
-	static List<String> overtaken(Tx tx, long cid, World w, int firstEvent) {
-		List<String> lines = new ArrayList<>();
-		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
-			Leads.Id lid = Leads.Id.parse(b.worldRef());
-			Province p = w.provinces[lid.province()];
-			boolean gone = lid.kind() == Leads.Kind.TROUBLE
-					? Troubles.of(p).stream().noneMatch(t -> t.kind().name().equals(lid.about()))
-					: lid.kind() == Leads.Kind.LAIR && p.lair() == null;
-			if (b.state().equals(State.TAKEN.name()) && gone) {
-				List<Event> events = w.log.events();
-				String line = "Overtaken: " + events.subList(firstEvent, events.size()).reversed().stream()
-						.filter(e -> e.namedProvinces().contains(p.id)
-								&& (e instanceof Event.TroubleEnded || e instanceof Event.LairCleared))
-						.findFirst().map(e -> Chronicle.line(w, e)).orElse(p.name + ".");
-				Binds.state(tx, b, State.OVERTAKEN.name());
-				quest(tx, cid, b.engineRef(), "summary", line);
-				lines.add(line);
-			}
-		}
-		return lines;
-	}
-
-	/**
-	 * A dropped bounty lowers the payer's opinion when the party stands where it would have
-	 * reported.
-	 */
-	static void dropped(Tx tx, long cid, World w, int here) {
-		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
-			if (!b.state().equals(State.DROPPED.name())) {
-				continue;
-			}
-			Map<String, Object> rewards = tx.get("quest", Ref.id(b.engineRef(), "quest")).map("payload_json");
-			Realm r = People.realm(w, String.valueOf(((Map<?, ?>) rewards.get("rewards")).get("from"))).orElse(null);
-			if (r == null) {
-				Binds.state(tx, b, State.DONE.name());
-			} else if (here == Leads.Id.parse(b.worldRef()).province() || here == r.capital) {
-				WorldStore.act(tx, cid, Deeds.made(tx, cid, w, Deeds.Kind.STANDING, r.id, 0, r.id, DROPPED_STANDING,
-						"a bounty taken and dropped", null));
-				Binds.state(tx, b, State.DONE.name());
-			}
 		}
 	}
 
@@ -273,7 +232,7 @@ final class Work {
 		return String.valueOf(q.getOrDefault("summary", q.getOrDefault("objective", q.get("notes"))));
 	}
 
-	private static void quest(Tx tx, long cid, String ref, String key, Object value) {
+	static void quest(Tx tx, long cid, String ref, String key, Object value) {
 		NarrativeService.applyOne(tx, cid, "QUEST", ref, Map.of(key, value), BY_RULE);
 	}
 

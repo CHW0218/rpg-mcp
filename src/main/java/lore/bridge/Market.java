@@ -51,11 +51,10 @@ final class Market {
 			double x = multiplier(w, p, c);
 			prices.put(c.words(), WorldView.Scale.PRICE.word(x) + " (x" + x + ")");
 		}
-		double wages = p.prosperity < POOR_PROSPERITY ? POOR_WAGES : 1;
 		var paid = new LinkedHashMap<String, Object>();
-		paid.put("labourer", Money.format(Math.round(LABOURER_CP * wages)));
-		paid.put("guard", Money.format(Math.round(Leads.WATCH_WAGE * Money.GP * wages)));
-		paid.put("sellsword", Money.format(Math.round(Leads.ESCORT_WAGE * Money.GP * wages)));
+		paid.put("labourer", wageCp(p, LABOURER_CP));
+		paid.put("guard", wage(p, Leads.WATCH_WAGE));
+		paid.put("sellsword", wage(p, Leads.ESCORT_WAGE));
 		var m = new LinkedHashMap<String, Object>();
 		m.put("place", p.name);
 		m.put("prices", prices);
@@ -63,6 +62,15 @@ final class Market {
 		m.put("wages_per_day", paid);
 		m.put("keep_per_day", Money.format(Math.round(KEEP_CP * multiplier(w, p, Category.FOOD_AND_LODGING))));
 		return m;
+	}
+
+	/** A day's wage of {@code gp} here, a third less where the province is poor. */
+	static String wage(Province p, int gp) {
+		return wageCp(p, gp * Money.GP);
+	}
+
+	private static String wageCp(Province p, long cp) {
+		return Money.format(Math.round(cp * (p.prosperity < POOR_PROSPERITY ? POOR_WAGES : 1)));
 	}
 
 	/**

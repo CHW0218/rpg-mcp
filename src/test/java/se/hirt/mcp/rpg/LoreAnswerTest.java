@@ -15,7 +15,6 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
-import lore.strategic.report.Chronicle;
 import lore.strategic.shared.Relations;
 import lore.strategic.troubles.Troubles;
 import org.junit.jupiter.api.Test;
@@ -56,7 +55,7 @@ class LoreAnswerTest {
 	}
 
 	@Test
-	void openWorkIsDealtWithThenReportedAndAChangeIsShownOnce() throws Exception {
+	void openWorkIsDealtWithThenReported() throws Exception {
 		try (Engine engine = engine(tempDb("lore-answer-open"))) {
 			String campaign = at(engine);
 			Province town = Found.IT.it().town();
@@ -67,9 +66,6 @@ class LoreAnswerTest {
 					Map.of("deed", "resolve", "quest", quest, "how", "fought")));
 			assertTrue(lines(resolved.get("open")).stream()
 					.anyMatch(l -> l.contains(": report to ") && l.contains(" at " + town.name)), resolved.toString());
-			assertTrue(lines(resolved.get("changed")).stream().anyMatch(l -> l.endsWith(" (fought).")),
-					resolved.toString());
-			assertEquals(List.of(), now(world(engine).world("VIEW", campaign, null, Map.of())).get("changed"));
 		}
 	}
 
@@ -154,8 +150,8 @@ class LoreAnswerTest {
 			Map<String, Object> panel = view(engine, campaign, Map.of("of", "person", "who", w.person(r.ruler).name));
 			assertTrue(lines(panel.get("wants")).getFirst().startsWith("to win the war against "), panel.toString());
 			List<String> knows = lines(panel.get("knows"));
-			assertTrue(knows.contains(Chronicle.line(w, w.log.events().get(found.it()[1]))), knows.toString());
-			assertFalse(knows.contains(Chronicle.line(w, w.log.events().get(found.it()[2]))), knows.toString());
+			assertTrue(knows.contains(line(engine, campaign, w, w.log.events().get(found.it()[1]))), knows.toString());
+			assertFalse(knows.contains(line(engine, campaign, w, w.log.events().get(found.it()[2]))), knows.toString());
 		}
 		try (Engine engine = engine(tempDb("lore-answer-reeve"))) {
 			String campaign = at(engine);
@@ -281,13 +277,13 @@ class LoreAnswerTest {
 		return tools(engine);
 	}
 
-	private static Map<?, ?> now(ToolResponse response) {
+	static Map<?, ?> now(ToolResponse response) {
 		ok(response);
 		return (Map<?, ?>) ((Map<?, ?>) Json.readMap(((TextContent) response.firstContent()).text()).get("meta"))
 				.get("now");
 	}
 
-	private static String error(ToolResponse response) {
+	static String error(ToolResponse response) {
 		assertTrue(response.isError());
 		return (String) ((Map<?, ?>) Json.readMap(((TextContent) response.firstContent()).text()).get("error"))
 				.get("message");

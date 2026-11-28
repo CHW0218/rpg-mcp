@@ -18,10 +18,12 @@ import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.World;
 import lore.strategic.report.Chronicle;
+import lore.strategic.report.ChronicleText;
 import org.junit.jupiter.api.Test;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
+import se.hirt.mcp.rpg.session.Calendar;
 import se.hirt.mcp.rpg.protocol.RpgException;
 
 /** Code design stage 2, section 8: the world behind a campaign, through the engine. */
@@ -69,7 +71,7 @@ class LoreBridgeTest {
 			List<String> expected = new ArrayList<>();
 			for (Event e : w.log.events()) {
 				if (e.month() >= HISTORY_MONTHS && !e.minor()) {
-					expected.add(Chronicle.line(w, e));
+					expected.add(line(engine, campaign, w, e));
 				}
 			}
 			List<Row> events = engine.db().read(tx -> tx.query(
@@ -276,6 +278,26 @@ class LoreBridgeTest {
 		for (int y = 0; y < years; y++) {
 			engine.sessions().advanceTime(op(), campaign, DAYS_PER_YEAR * MINUTES_PER_DAY, "a year");
 		}
+	}
+
+	/**
+	 * A month as the player reads it (code design stage 7, one date): before Day 1 "Y… M…", from it
+	 * the engine's date at the month's first minute as "early", "mid" or "late" (days 1-10, 11-20,
+	 * 21 on) of its month.
+	 */
+	static String month(Engine engine, String campaign, int month) {
+		if (month < HISTORY_MONTHS - 1) {
+			return Chronicle.date(month);
+		}
+		Map<String, Object> d = engine.db().read(tx -> Calendar.forCampaign(tx, Ref.id(campaign, Ref.CAMPAIGN)))
+				.dateOf((month - HISTORY_MONTHS + 1) * (long) DAYS_PER_MONTH * MINUTES_PER_DAY);
+		int day = (int) d.get("day");
+		return (day <= 10 ? "early " : day <= 20 ? "mid " : "late ") + d.get("month_name") + ", year " + d.get("year");
+	}
+
+	/** An event's line with its month so named. */
+	static String line(Engine engine, String campaign, World w, Event e) {
+		return month(engine, campaign, e.month()) + ": " + ChronicleText.of(w, e);
 	}
 
 	/** The seed's world after its history and the given months of play; Day 1 is after none. */

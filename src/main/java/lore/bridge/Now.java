@@ -15,14 +15,16 @@ import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
+import se.hirt.mcp.rpg.session.Calendar;
 import se.hirt.mcp.rpg.session.GameTime;
 
 /**
- * The state every tool result carries (code design stage 6, section 1). It writes nothing and never
- * touches the world's dice: it runs after every tool, reads included.
+ * The state every tool result carries (code design stage 6, section 1; stage 7, A1). It writes
+ * nothing and never touches the world's dice: it runs after every tool, reads included.
  */
 final class Now {
 	static final int HERE_PEOPLE = 4, HERE_BANDS = 2, OPEN = 5, CHANGED = 3, MEET = 2, MAX_CHARS = 900;
+	static final long SECONDS_PER_DAY = 86_400;
 
 	/**
 	 * What a `now` is built from. The world object stands for the world's revision (a rewound world
@@ -32,12 +34,14 @@ final class Now {
 	private record Key(World world, long clock, long location, long journal) {
 	}
 
-	/** The last `now` shown, and the size of the world's log then: what was new is told once. */
-	private record Shown(Key key, int events, Map<String, Object> now) {
+	private record Built(Key key, Map<String, Object> now) {
 	}
 
-	/** By campaign id, in memory only: a read cannot write. Used under the database lock. */
-	private static final Map<Long, Shown> SHOWN = new HashMap<>();
+	/**
+	 * The last `now` built, by campaign: a function of its key alone, kept so that a read costs
+	 * nothing. Used under the database lock.
+	 */
+	private static final Map<Long, Built> BUILT = new HashMap<>();
 
 	private Now() {
 	}
@@ -48,46 +52,106 @@ final class Now {
 		if (here == World.NONE) {
 			return Optional.empty();
 		}
-		World w = WorldStore.world(tx, cid);
-		Row campaign = tx.get("campaign", cid);
-		Key key = new Key(w, GameTime.currentSeq(tx, cid), campaign.lng("current_location_id"),
+		Key key = new Key(WorldStore.world(tx, cid), GameTime.currentSeq(tx, cid),
+				tx.get("campaign", cid).lng("current_location_id"),
 				tx.count("SELECT COALESCE(MAX(id), 0) FROM journal_entry WHERE campaign_id = ?", cid));
-		Shown last = SHOWN.get(cid);
-		if (last != null && last.key.equals(key)) {
-			var now = new LinkedHashMap<>(last.now);
-			now.put("changed", List.of());
-			return Optional.of(now);
+		Built last = BUILT.get(cid);
+		if (last == null || !last.key.equals(key)) {
+			last = new Built(key, build(tx, cid, key, here));
+			BUILT.put(cid, last);
 		}
-		Map<String, Object> now = build(tx, cid, key, here, last == null || last.key.world != w ? null : last);
-		SHOWN.put(cid, new Shown(key, w.log.size(), now));
-		return Optional.of(now);
+		return Optional.of(last.now);
 	}
 
-	private static Map<String, Object> build(Tx tx, long cid, Key key, int here, Shown last) {
+	private static Map<String, Object> build(Tx tx, long cid, Key key, int here) {
 		World w = key.world;
 		Realm owner = w.realm(w.provinces[here].owner);
 		int[][] days = WorldStore.days(tx, cid);
+		Row journey = tx
+				.queryOne("SELECT * FROM travel_journey WHERE campaign_id = ? AND status IN ('ACTIVE', 'INTERRUPTED')",
+						cid)
+				.orElse(null);
 		List<Person> people = people(w, here);
 		List<String> present = new ArrayList<>(
 				people.stream().limit(HERE_PEOPLE).map(p -> p.name + ", " + People.office(w, p)).toList());
+		present.addAll(met(tx, cid, here));
 		Places.bands(w, here).stream().limit(HERE_BANDS).forEach(present::add);
 		var m = new LinkedHashMap<String, Object>();
-		m.put("date", WorldStore.date(w, key.clock));
-		m.put("at", tx.get("location", key.location).str("name") + ", "
+		m.put("date", Calendar.forCampaign(tx, cid).dateOf(key.clock).get("display"));
+		m.put("at", journey != null ? road(tx, journey) : tx.get("location", key.location).str("name") + ", "
 				+ (owner == null ? "no realm" : owner.name + " (" + WorldView.wars(w, owner) + ")"));
-		m.put("here", present);
-		m.put("open", open(tx, cid));
-		m.put("changed", last == null ? List.of()
-				: News.capped(News.heard(w, days, here, last.events, last.key.clock, key.clock), CHANGED));
-		m.put("can", can(tx, cid, w, days, here, people));
-		for (String list : List.of("changed", "open", "here")) {
-			List<?> lines = new ArrayList<>((List<?>) m.get(list));
-			while (Json.write(m).length() > MAX_CHARS && !lines.isEmpty()) {
-				lines.removeLast();
+		m.put("here", journey != null ? leg(tx, cid, journey) : present);
+		m.put("open", open(tx, cid, w));
+		m.put("changed", changed(tx, cid, w, days, here, key.clock));
+		m.put("can", journey != null ? List.of() : can(tx, cid, w, days, here, people));
+		// What can be done goes first, the farthest work first and the ways out kept; then what changed.
+		// The people here and the open work are kept.
+		for (String list : List.of("can", "changed")) {
+			List<String> lines = new ArrayList<>(((List<?>) m.get(list)).stream().map(String::valueOf).toList());
+			boolean can = list.equals("can");
+			while (Json.write(m).length() > MAX_CHARS && lines.size() > (can ? 1 : 0)) {
+				lines.remove(can ? Math.max(0, (int) lines.stream().filter(l -> l.startsWith("take: ")).count() - 1)
+						: lines.size() - 1);
 				m.put(list, new ArrayList<>(lines));
 			}
 		}
 		return m;
+	}
+
+	/**
+	 * What the party came to know between the campaign's previous journal entry and now: local
+	 * events of the months run and news arrived, work overtaken elsewhere, money paid (code design
+	 * stage 7, A1.2). Read from the rows and the world; nothing is remembered.
+	 */
+	private static List<String> changed(Tx tx, long cid, World w, int[][] days, int here, long clock) {
+		Row previous = tx.queryOne("SELECT id, game_seq FROM journal_entry WHERE campaign_id = ? AND game_seq IS NOT "
+				+ "NULL ORDER BY id DESC LIMIT 1 OFFSET 1", cid).orElse(null);
+		if (previous == null) {
+			return List.of();
+		}
+		long since = previous.lng("game_seq");
+		int first = w.log.size();
+		while (first > 0 && w.log.events().get(first - 1).month() > WorldStore.month(since)) {
+			first--;
+		}
+		List<String> lines = News.heard(w, days, here, first, since, clock);
+		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
+			int province = Leads.Id.parse(b.worldRef()).province();
+			if (b.state().equals(Work.State.OVERTAKEN.name()) && province != here) {
+				News.overtaking(w, province, first).ifPresent(lines::add);
+			}
+		}
+		tx.query("SELECT summary FROM event WHERE campaign_id = ? AND type = 'MONEY_FLOW' AND recorded_journal_id > ? "
+				+ "ORDER BY id", cid, previous.id()).forEach(r -> lines.add(r.str("summary")));
+		return News.capped(lines, CHANGED);
+	}
+
+	/** "on the road from X to Y, day n of m" (code design stage 7, A1.3). */
+	private static String road(Tx tx, Row journey) {
+		long total = journey.lng("total_seconds");
+		return "on the road from "
+				+ (journey.isNull("from_location_id") ? "here"
+						: tx.get("location", journey.lng("from_location_id")).str("name"))
+				+ " to " + tx.get("location", journey.lng("to_location_id")).str("name") + ", day "
+				+ (journey.lng("elapsed_seconds") / SECONDS_PER_DAY + 1) + " of "
+				+ (total + SECONDS_PER_DAY - 1) / SECONDS_PER_DAY;
+	}
+
+	/** What is on the leg the party is on, found by the share of the journey travelled. */
+	private static List<String> leg(Tx tx, long cid, Row journey) {
+		List<Map<?, ?>> legs = journey.list("route_json").stream().<Map<?, ?>> map(l -> (Map<?, ?>) l).toList();
+		double travelled = (double) journey.lng("elapsed_seconds") / journey.lng("total_seconds")
+				* legs.stream().mapToDouble(l -> ((Number) l.get("minutes")).doubleValue()).sum();
+		Map<?, ?> on = legs.getLast();
+		for (Map<?, ?> l : legs) {
+			travelled -= ((Number) l.get("minutes")).doubleValue();
+			if (travelled < 0) {
+				on = l;
+				break;
+			}
+		}
+		return Bridge.road(tx, cid, Ref.id(on.get("from").toString(), Ref.LOCATION),
+				Ref.id(on.get("to").toString(), Ref.LOCATION));
 	}
 
 	/** Rulers at their seat and leaders with their army in the province, by realm. */
@@ -100,37 +164,58 @@ final class Now {
 		return out;
 	}
 
+	/**
+	 * The living local people of the province whom the party has met (code design stage 7, A1.4).
+	 */
+	private static List<String> met(Tx tx, long cid, int here) {
+		List<String> out = new ArrayList<>();
+		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.LOCAL)) {
+			Row c = tx.get("character", Ref.id(b.engineRef(), Ref.CHARACTER));
+			if (b.worldRef().startsWith("local:p" + here + ":") && !"DEAD".equals(c.str("life_state"))) {
+				out.add(c.str("name") + ", " + b.state());
+			}
+		}
+		return out;
+	}
+
 	/** Work taken and not resolved, then work resolved and not reported, with where. */
-	private static List<String> open(Tx tx, long cid) {
+	private static List<String> open(Tx tx, long cid, World w) {
 		List<String> out = new ArrayList<>();
 		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
 			boolean taken = b.state().equals(Work.State.TAKEN.name());
 			if (!taken && !b.state().equals(Work.State.RESOLVED.name())) {
 				continue;
 			}
-			if (b.engineRef() == null) {
-				out.add(b.worldRef() + ": done, to be reported");
+			if (b.engineRef() == null || b.worldRef().startsWith("delve:")) {
+				out.add(b.engineRef() == null ? b.worldRef() + ": done, to be reported"
+						: Traces.site(w, Integer.parseInt(Leads.Id.parse(b.worldRef()).about().substring(1))).name()
+								+ ": go in and take what it holds (" + b.engineRef() + ")");
 				continue;
 			}
 			Row q = tx.get("quest", Ref.id(b.engineRef(), "quest"));
 			Map<String, Object> quest = q.map("payload_json");
 			Object notes = quest.get("notes");
 			out.add(sentence(q.str("title")) + ": "
-					+ (taken ? "to be dealt with" + (notes == null ? "" : ", then " + notes)
-							: quest.get("objective")
-									+ (quest.get("rewards") instanceof Map<?, ?> r ? ", pay " + r.get("coin") : ""))
+					+ (taken ? "to be dealt with" + (notes == null ? "" : ", then " + notes) : quest.get("objective")
+							+ (quest.get("rewards") instanceof Map<?, ?> r ? ", pay " + r.get("gp") + " gp" : ""))
 					+ " (" + b.engineRef() + ")");
 		}
 		return out.subList(0, Math.min(OPEN, out.size()));
 	}
 
-	/** The nearest work not yet taken, who can be met here, and the roads out with their days. */
+	/**
+	 * The nearest work not yet taken of each kind (code design stage 7, A1.5), who can be met here,
+	 * and the roads out with their days.
+	 */
 	private static List<String> can(Tx tx, long cid, World w, int[][] days, int here, List<Person> people) {
 		Map<String, Long> bound = WorldSync.bound(tx, cid);
-		List<String> out = new ArrayList<>();
-		Leads.of(w, bound, days, here, Leads.DEFAULT_DAYS, Deeds.rows(tx, cid)).stream()
-				.filter(l -> Work.takeable(tx, cid, (String) l.get("id"))).findFirst()
-				.ifPresent(l -> out.add("take: " + sentence((String) l.get("what")) + " (" + l.get("id") + ")"));
+		List<String> out = new ArrayList<>(), kinds = new ArrayList<>();
+		for (Map<String, Object> l : Leads.of(w, bound, days, here, Leads.DEFAULT_DAYS, Deeds.rows(tx, cid))) {
+			if (Work.takeable(tx, cid, (String) l.get("id")) && !kinds.contains((String) l.get("kind"))) {
+				kinds.add((String) l.get("kind"));
+				out.add("take: " + sentence((String) l.get("what")) + " (" + l.get("id") + ")");
+			}
+		}
 		people.stream().limit(MEET).forEach(p -> out.add("meet: " + p.name));
 		out.add("go: "
 				+ String.join(", ", Ground.routes(w).stream().filter(r -> r.from() == here || r.to() == here).map(r -> {

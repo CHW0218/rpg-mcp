@@ -17,8 +17,8 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
-import lore.strategic.report.Chronicle;
 import lore.strategic.report.ChronicleText;
+import lore.strategic.troubles.Trouble;
 import lore.strategic.troubles.Troubles;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Ref;
@@ -39,7 +39,7 @@ final class Places {
 	/**
 	 * PLACE: kind, age and making, what happened there since; dwellers and worth, or who holds it.
 	 */
-	static Map<String, Object> place(World w, Place place, boolean emptied) {
+	static Map<String, Object> place(World w, Map<String, Long> bound, Place place, boolean emptied) {
 		Province p = w.provinces[place.province()];
 		var m = new LinkedHashMap<String, Object>();
 		m.put("place", place.name());
@@ -56,16 +56,16 @@ final class Places {
 			m.put("held_by", owner == null ? "no one" : owner.name);
 			m.put("garrison", Ground.bands(w, p.id).stream().filter(b -> b.realm() == p.owner)
 					.map(b -> b.size() + " men").toList());
-			m.put("troubles", troubles(w, p));
+			m.put("troubles", troubles(w, bound, p));
 			m.put("houses", ruler != null && owner.capital == p.id && ruler.house != World.NONE
 					? List.of(w.houses.get(ruler.house).name()) : List.of());
 			return m;
 		}
 		int years = years(w, place);
 		m.put("age", WorldView.Scale.AGE.word(years) + ", " + years + " years");
-		m.put("made", Chronicle.line(w, made));
+		m.put("made", Dates.line(w, made));
 		m.put("emptied", emptied);
-		m.put("dwellers", dwellers(w, p, place.kind()));
+		m.put("dwellers", dwellers(w, p, place));
 		if (place.kind() != PlaceKind.VAULT) {
 			m.put("strength", strength(place.tier()));
 		}
@@ -82,11 +82,11 @@ final class Places {
 			return Optional.empty();
 		}
 		Place place = WorldSync.place(tx, cid, w, Ref.of(Ref.LOCATION, locationId));
-		return Optional.of(place(w, place, Deeds.emptied(tx, cid, place)));
+		return Optional.of(place(w, WorldSync.bound(tx, cid), place, Deeds.emptied(tx, cid, place)));
 	}
 
 	/** ROAD: each province after the party's on the shortest road, with its leg's days. */
-	static Map<String, Object> road(World w, int[][] days, int from, int to) {
+	static Map<String, Object> road(World w, Map<String, Long> bound, int[][] days, int from, int to) {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("to", w.provinces[to].name);
 		m.put("days", days[from][to]);
@@ -101,7 +101,7 @@ final class Places {
 			leg.put("state", WorldView.Scale.PROSPERITY.word(p.prosperity) + ", "
 					+ WorldView.Scale.DEVASTATION.word(p.devastation) + ", " + WorldView.Scale.UNREST.word(p.unrest));
 			leg.put("bands", bands(w, next));
-			leg.put("troubles", troubles(w, p));
+			leg.put("troubles", troubles(w, bound, p));
 			leg.put("lair", p.lair() == null ? null : strength(p.lair().tier()) + " of beasts");
 			leg.values().removeIf(v -> v == null);
 			legs.add(leg);
@@ -115,9 +115,9 @@ final class Places {
 	 * Troubles, bands on the move, a siege or lair, a ruined or restless land, then recent local
 	 * events.
 	 */
-	static List<String> hooks(World w, int province) {
+	static List<String> hooks(World w, Map<String, Long> bound, int province) {
 		Province p = w.provinces[province];
-		List<String> out = new ArrayList<>(troubles(w, p));
+		List<String> out = new ArrayList<>(troubles(w, bound, p));
 		out.addAll(Ground.bands(w, province).stream().filter(b -> !b.doing().equals("garrison")).map(b -> band(w, b))
 				.toList());
 		if (p.siege != null) {
@@ -155,14 +155,25 @@ final class Places {
 		return "A lair troubles " + p.name + ": " + strength(p.lair().tier()) + " of beasts.";
 	}
 
-	/** The first row of the table of section 4 that applies. */
-	static String dwellers(World w, Province p, PlaceKind kind) {
+	/**
+	 * The trouble that dens there (code design stage 7, A3), else the first row of the table of
+	 * section 4 that applies, a beast trouble's beasts by name and number.
+	 */
+	static String dwellers(World w, Province p, Place place) {
+		for (Trouble t : Troubles.of(p)) {
+			if (place.equals(Dens.of(w, p, t).site())) {
+				return Dens.of(w, p, t).foes() + ", denning here";
+			}
+		}
 		boolean beasts = has(p, TroubleKind.BEASTS) || p.lair() != null
 				|| Arrays.stream(p.neighbors).anyMatch(n -> w.provinces[n].wild());
 		if (beasts || has(p, TroubleKind.BANDITS) || p.unrest >= DWELLER_UNREST) {
-			return beasts ? "beasts of the wild, gone to ground in it" : "outlaws using it as a camp";
+			return beasts
+					? Troubles.of(p).stream().filter(t -> t.kind() == TroubleKind.BEASTS).findFirst()
+							.map(t -> Dens.of(w, p, t).foes()).orElse("beasts of the wild") + ", gone to ground in it"
+					: "outlaws using it as a camp";
 		}
-		return switch (kind) {
+		return switch (place.kind()) {
 		case BATTLEFIELD -> "scavengers and the unburied dead";
 		case FALLEN_COURT -> "squatters and those who still serve the old house";
 		case VAULT -> "no one living: it is sealed and warded";
@@ -174,13 +185,35 @@ final class Places {
 		return tier >= HOST_TIER ? "a host" : tier == BAND_TIER ? "a band" : "a handful";
 	}
 
-	/** 10 x tier squared, halved for each full 50 years of age above 50; nothing once emptied. */
+	/** The worth in words and gp. */
 	static String worth(World w, Place place, boolean emptied) {
-		int coin = emptied ? 0 : COIN_PER_TIER_SQUARED * place.tier() * place.tier() >> Math.max(0,
-				(years(w, place) - WORTH_HALVING_YEARS) / WORTH_HALVING_YEARS);
-		String word = coin == 0 ? "nothing"
+		int gp = emptied ? 0 : gp(w, place);
+		String word = gp == 0 ? "nothing"
 				: place.tier() >= HOST_TIER ? "a hoard" : place.tier() == BAND_TIER ? "a purse" : "scraps";
-		return word + ", " + coin + " coin";
+		return word + ", " + gp + " gp";
+	}
+
+	/** 10 x tier squared, halved for each full 50 years of age above 50. */
+	static int gp(World w, Place place) {
+		return COIN_PER_TIER_SQUARED * place.tier() * place.tier() >> Math.max(0,
+				(years(w, place) - WORTH_HALVING_YEARS) / WORTH_HALVING_YEARS);
+	}
+
+	/** "{site}: {the event that made it} in the year {n}." */
+	static String made(World w, Place place) {
+		String made = ChronicleText.of(w, w.log.events().get(place.cause()));
+		return place.name() + ": " + made.substring(0, made.length() - 1) + " in "
+				+ (place.since() < WorldStore.month(0) ? "the year " + (place.since() / WorldTuning.MONTHS_PER_YEAR + 1)
+						: Dates.month(w, place.since()))
+				+ ".";
+	}
+
+	/** The roads out: each neighbour with its owner and days. */
+	static List<String> roads(World w, int id) {
+		return Ground.routes(w).stream().filter(r -> r.from() == id || r.to() == id).map(r -> {
+			Province n = w.provinces[r.from() == id ? r.to() : r.from()];
+			return n.name + " (" + WorldView.ownerName(w, n) + "), " + r.days() + " days";
+		}).toList();
 	}
 
 	static int years(World w, Place place) {
@@ -191,12 +224,17 @@ final class Places {
 		return Troubles.of(p).stream().anyMatch(t -> t.kind() == kind);
 	}
 
-	/** Each trouble as the line of its beginning and how grave it is. */
-	private static List<String> troubles(World w, Province p) {
+	/**
+	 * Each trouble as the line of its beginning, how grave it is and its den (code design stage 7,
+	 * A3).
+	 */
+	static List<String> troubles(World w, Map<String, Long> bound, Province p) {
 		return Troubles.of(p).stream().map(t -> {
 			String began = ChronicleText.of(w, new Event.TroubleBegan(t.since(), p.id, t.kind(), t.severity()));
-			return began.substring(0, began.length() - 1) + " in " + Chronicle.date(t.since()) + " ("
-					+ WorldView.Scale.SEVERITY.word(t.severity()) + ").";
+			Dens.Den den = Dens.of(w, p, t);
+			return began.substring(0, began.length() - 1) + " in " + Dates.month(w, t.since()) + " ("
+					+ WorldView.Scale.SEVERITY.word(t.severity()) + "): " + den.foes() + ", at " + den.where(w, bound)
+					+ (den.holds() == 0 ? "." : ", holding " + den.holds() + " gp.");
 		}).toList();
 	}
 }

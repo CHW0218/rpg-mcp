@@ -9,7 +9,6 @@ import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
-import lore.strategic.report.Chronicle;
 
 /** The trace a deed leaves in the world's chronicle (code design stage 4, section 5). */
 final class Traces {
@@ -33,9 +32,9 @@ final class Traces {
 		case CLEAR_LAIR -> who + " cleared the lair in " + p.name + how(d);
 		case SLAY -> d.reason() == null ? who + " slew " + w.person(d.target()).name + "."
 				: w.person(d.target()).name + " " + d.reason() + ".";
-		case PAY -> who + " paid " + d.amount() + " coin to " + r.name + ".";
-		case ROB -> who + " robbed " + r.name + " of " + -d.amount() + " coin.";
-		case CLAIM -> who + " was paid " + Math.abs(d.amount()) + " coin by " + d.reason() + ".";
+		case PAY -> who + " paid " + d.amount() + " gp to " + r.name + ".";
+		case ROB -> who + " robbed " + r.name + " of " + -d.amount() + " gp.";
+		case CLAIM -> who + " was paid " + Math.abs(d.amount()) + " gp by " + d.reason() + ".";
 		case STIR -> who + (d.amount() >= 0 ? " stirred up " : " calmed ") + p.name + ".";
 		case SIEGE -> who + (d.amount() >= 0 ? " hastened the siege of " : " held back the siege of ") + p.name + ".";
 		case EMPTY_SITE -> who + " emptied the " + site(w, d.target()).name() + how(d);
@@ -56,7 +55,7 @@ final class Traces {
 	}
 
 	/** The site the event made. */
-	private static Place site(World w, int cause) {
+	static Place site(World w, int cause) {
 		return Arrays.stream(w.provinces).flatMap(p -> Ground.places(w, p.id).stream()).filter(p -> p.cause() == cause)
 				.findFirst().orElseThrow();
 	}
@@ -77,7 +76,7 @@ final class Traces {
 		case SLAY, EMPTY_SITE, STANDING, SETTLE -> null;
 		});
 		m.put("events", w.log.events().subList(firstEvent, w.log.size()).stream().filter(WorldView::shown)
-				.map(e -> Chronicle.line(w, e)).toList());
+				.map(e -> Dates.line(w, e)).toList());
 		m.put("standing",
 				d.realm() == World.NONE ? null : w.realm(d.realm()).name + ": " + standing.getOrDefault(d.realm(), 0));
 		m.values().removeIf(v -> v == null);

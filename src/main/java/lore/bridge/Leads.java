@@ -20,7 +20,6 @@ import lore.strategic.model.RealmKind;
 import lore.strategic.model.Site;
 import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
-import lore.strategic.model.WorldTuning;
 import lore.strategic.shared.Realms;
 import lore.strategic.shared.Relations;
 import lore.strategic.troubles.Trouble;
@@ -37,13 +36,13 @@ import se.hirt.mcp.rpg.protocol.RpgException;
  */
 record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integer, Integer> standing, List<Lead> out) {
 	static final int DEFAULT_DAYS = 12, MAX_LEADS = 20, MAX_DELVES = 4, MAX_OF_A_KIND = 5;
-	static final int LAIR_PAYER_TREASURY = 90, LAIR_COIN_PER_TIER = 30, RISING_UNREST = 50;
-	/** Code design stage 4, section 3. */
-	static final int BOUNTY_PER_SEVERITY = 25, FEUD_BOUNTY_PER_SEVERITY = 15, PAYER_TREASURY_PER_BOUNTY = 3,
-			TOWN_SHARE = 3;
+	/** Code design stage 7, A4: the bounties fit the wage table, a town pays half. */
+	static final int LAIR_PAYER_TREASURY = 90, LAIR_COIN_PER_TIER = 60, RISING_UNREST = 50;
+	static final int BANDITS_BOUNTY = 50, BEASTS_BOUNTY = 40, FEUD_BOUNTY = 30, PAYER_TREASURY_PER_BOUNTY = 3,
+			TOWN_SHARE = 2;
 	static final int ESCORT_PROSPERITY = 5, ESCORT_WAGE = 2, WATCH_UNREST = 30, WATCH_WAGE = 1;
-	static final String BOUNTY = "bounty", WAGE = "wage per day",
-			LAIR_TERMS = "bounty, " + LAIR_COIN_PER_TIER + " for each time it is beaten back";
+	static final String BOUNTY = "bounty in gp", WAGE = "gp per day",
+			LAIR_TERMS = BOUNTY + ", " + LAIR_COIN_PER_TIER + " for each time it is beaten back";
 	private static final Set<PlaceKind> DELVE = EnumSet.of(PlaceKind.RUIN, PlaceKind.VAULT, PlaceKind.FALLEN_COURT,
 			PlaceKind.BATTLEFIELD);
 
@@ -79,8 +78,9 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 	/** The lead the party can see with that id, at any distance. */
 	static Map<String, Object> find(
 		World w, Map<String, Long> bound, int[][] days, int here, List<Deeds.Deed> deeds, String id) {
-		return of(w, bound, days, here, Integer.MAX_VALUE, deeds).stream().filter(l -> l.get("id").equals(id))
-				.findFirst().orElseThrow(() -> RpgException.notFound("Lead " + id + " (see world:VIEW leads)"));
+		List<Map<String, Object>> leads = of(w, bound, days, here, Integer.MAX_VALUE, deeds);
+		return leads.stream().filter(l -> l.get("id").equals(id)).findFirst().orElseThrow(() -> Refs.refused("lead",
+				"an id from world:VIEW leads", id, leads.stream().map(l -> (String) l.get("id")).toList()));
 	}
 
 	/** The leads within {@code range} road days of the party, nearest first, at most 20. */
@@ -115,7 +115,11 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 	}
 
 	static int bounty(Trouble t) {
-		return (t.kind() == TroubleKind.FEUD ? FEUD_BOUNTY_PER_SEVERITY : BOUNTY_PER_SEVERITY) * t.severity();
+		return switch (t.kind()) {
+		case BANDITS -> BANDITS_BOUNTY;
+		case BEASTS -> BEASTS_BOUNTY;
+		case FEUD -> FEUD_BOUNTY;
+		} * t.severity();
 	}
 
 	/**
@@ -131,9 +135,10 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 		Site lair = p.lair();
 		if (lair != null) {
 			Realm payer = payer(w, p, LAIR_PAYER_TREASURY);
-			pay(add(Kind.LAIR, p.id, bound.get("p" + p.id + "/site" + lair.causeEvent()),
-					payer == null ? World.NONE : payer.id, Places.lair(p)),
-					payer == null ? null : LAIR_COIN_PER_TIER * lair.tier(), LAIR_TERMS);
+			speakTo(pay(
+					add(Kind.LAIR, p.id, bound.get("p" + p.id + "/site" + lair.causeEvent()),
+							payer == null ? World.NONE : payer.id, Places.lair(p)),
+					payer == null ? null : LAIR_COIN_PER_TIER * lair.tier(), LAIR_TERMS), p);
 		}
 		for (Trouble t : Troubles.of(p)) {
 			Realm payer = payer(w, p, PAYER_TREASURY_PER_BOUNTY * bounty(t));
@@ -143,7 +148,8 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 							? began.substring(0, began.length() - 1) + ": to settle it, either way." : began);
 			m.putIfAbsent("who", "the town of " + p.name);
 			m.put("id", m.get("id") + ":" + t.kind().name());
-			pay(m, payer == null ? bounty(t) / TOWN_SHARE : bounty(t), BOUNTY);
+			m.put("den", Dens.of(w, p, t).view(w, bound));
+			speakTo(pay(m, payer == null ? bounty(t) / TOWN_SHARE : bounty(t), BOUNTY), p);
 		}
 		if (p.siege != null) {
 			add(Kind.SIEGE, p.id, WorldSync.end(bound, p.id), p.owner, Places.siege(w, p));
@@ -156,11 +162,8 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 		}
 		for (Place place : Ground.places(w, p.id)) {
 			if (DELVE.contains(place.kind()) && !emptied.contains(place.cause())) {
-				String made = ChronicleText.of(w, w.log.events().get(place.cause()));
-				add(Kind.DELVE, p.id, bound.get(place.key()), World.NONE,
-						place.name() + ": " + made.substring(0, made.length() - 1) + " in the year "
-								+ (place.since() / WorldTuning.MONTHS_PER_YEAR + 1) + ".")
-						.put("worth", Places.worth(w, place, false));
+				add(Kind.DELVE, p.id, bound.get(place.key()), World.NONE, Places.made(w, place)).put("worth",
+						Places.worth(w, place, false));
 				out.getLast().view().put("id", "delve:p" + p.id + ":e" + place.cause());
 			}
 		}
@@ -219,6 +222,14 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 		if (owner != null && (t.unrest >= WATCH_UNREST || !Troubles.of(t).isEmpty() || Relations.inWar(w, owner.id))) {
 			pay(add(Kind.WATCH, here, WorldSync.end(bound, here), owner.id,
 					"The watch of " + t.name + " takes on men, paid by the week."), WATCH_WAGE, WAGE);
+		}
+	}
+
+	/** Who to speak to about a bounty: the town's reeve, or steward in a capital (stage 7, A4). */
+	private void speakTo(Map<String, Object> lead, Province p) {
+		if (!p.wild()) {
+			Locals.Local reeve = Locals.of(w, p.id, Locals.Role.REEVE.name());
+			lead.put("speak_to", reeve.name() + ", " + reeve.office(w));
 		}
 	}
 
