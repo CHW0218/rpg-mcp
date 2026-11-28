@@ -30,7 +30,7 @@ class Run12DeathReportingTest {
 			encounter = started.get("encounter").toString();
 			checkpoint = started.get("retry_checkpoint").toString();
 			dice(e).queue(5);
-			var first = e.encounters().perform(op(), campaign, encounter, guard, map("kind", "END_TURN"));
+			var first = deathSaveAfter(e, campaign, encounter, guard, "character:1");
 			var failure = SceneService.maps(first.get("death_saves")).getFirst();
 			assertEquals("DEATH_SAVE", failure.get("kind"));
 			assertEquals("character:1", failure.get("character"));
@@ -45,7 +45,8 @@ class Run12DeathReportingTest {
 			assertFalse(failure.containsKey("roll"), "The compact report does not duplicate the full GM roll record.");
 			String operation = op();
 			dice(e).queue(1);
-			var died = e.encounters().perform(operation, campaign, encounter, guard, map("kind", "END_TURN"));
+			e.encounters().perform(op(), campaign, encounter, guard, map("kind", "END_TURN"));
+			var died = e.encounters().perform(operation, campaign, encounter, "character:1", map("kind", "DEATH_SAVE"));
 			var terminal = SceneService.maps(died.get("death_saves")).getFirst();
 			assertEquals("DEAD", terminal.get("outcome"));
 			assertEquals(true, terminal.get("died"));
@@ -64,8 +65,8 @@ class Run12DeathReportingTest {
 					.map(e.encounters().encounterState(campaign, encounter, 10, "GM").get("turn")).get("character"),
 					"Only the explicit GM read supplies the unobserved next actor.");
 			var saved = e.db().snapshot(Ref.id(campaign, Ref.CAMPAIGN));
-			assertEquals(true, e.encounters().perform(operation, campaign, encounter, guard, map("kind", "END_TURN"))
-					.get("replayed"));
+			assertEquals(true, e.encounters()
+					.perform(operation, campaign, encounter, "character:1", map("kind", "DEATH_SAVE")).get("replayed"));
 			assertEquals(saved, e.db().snapshot(Ref.id(campaign, Ref.CAMPAIGN)));
 			assertTrue(dice(e).exhausted());
 			assertEquals(2L,
@@ -88,13 +89,13 @@ class Run12DeathReportingTest {
 					map("party", List.of("character:1"), "guards", List.of(guard)), null, null, null, null, null)
 					.get("encounter").toString();
 			dice(e).queue(20);
-			var recovered = e.encounters().perform(op(), campaign, retry, guard, map("kind", "END_TURN"));
+			var recovered = deathSaveAfter(e, campaign, retry, guard, "character:1");
 			var save = SceneService.maps(recovered.get("death_saves")).getFirst();
 			assertEquals("REGAIN_1_HP", save.get("outcome"));
 			assertEquals("ALIVE", save.get("life_state"));
 			assertEquals(false, save.get("died"));
 			assertFalse(recovered.containsKey("player_character_status"));
-			assertEquals("character:1", SceneService.map(recovered.get("next_turn")).get("character"));
+			assertEquals(false, recovered.get("turn_advanced"), "revived, Richard takes the rest of his turn");
 		}
 	}
 
@@ -114,8 +115,10 @@ class Run12DeathReportingTest {
 			drop(e, campaign, "character:1");
 			drop(e, campaign, fallen);
 			dice(e).queue(5);
+			e.encounters().perform(op(), campaign, encounter, fallen, map("kind", "END_TURN"));
 			String operation = op();
-			var acknowledged = e.encounters().perform(operation, campaign, encounter, fallen, map("kind", "END_TURN"));
+			var acknowledged = e.encounters().perform(operation, campaign, encounter, "character:1",
+					map("kind", "DEATH_SAVE"));
 			assertEquals(true, acknowledged.get("turn_advanced"));
 			assertEquals(ally, SceneService.map(acknowledged.get("next_turn")).get("character"));
 			assertEquals(1, SceneService.maps(acknowledged.get("death_saves")).size());
@@ -124,8 +127,8 @@ class Run12DeathReportingTest {
 					.filter(p -> ally.equals(p.get("character"))).findFirst().orElseThrow();
 			assertEquals(true, next.get("action_available"));
 			var saved = e.db().snapshot(Ref.id(campaign, Ref.CAMPAIGN));
-			assertEquals(true, e.encounters().perform(operation, campaign, encounter, fallen, map("kind", "END_TURN"))
-					.get("replayed"));
+			assertEquals(true, e.encounters()
+					.perform(operation, campaign, encounter, "character:1", map("kind", "DEATH_SAVE")).get("replayed"));
 			assertEquals(saved, e.db().snapshot(Ref.id(campaign, Ref.CAMPAIGN)));
 			assertTrue(dice(e).exhausted(), "Saved-turn reconciliation rolls the dying participant only once.");
 		}

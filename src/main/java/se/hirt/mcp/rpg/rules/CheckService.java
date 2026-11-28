@@ -107,14 +107,17 @@ public final class CheckService {
 			Ability ability;
 			RulesData.Definition skill = null;
 			boolean proficient;
+			int proficiencies = 1;
 			if (k.equals("SKILL_CHECK")) {
-				skill = rules.resolve("SKILL", skillText).orElseThrow(() -> RpgException
-						.invalidArgument("A known skill is required for a SKILL_CHECK; got '" + skillText + "'."));
+				skill = rules.resolve("SKILL", skillText)
+						.orElseThrow(() -> RpgException
+								.invalidArgument(
+										"A known skill is required for a SKILL_CHECK; got '" + skillText + "'.")
+								.withDetail("did_you_mean", rules.near("SKILL", skillText)));
 				ability = abilityText == null || abilityText.isBlank()
 						? Ability.parse((String) skill.payload().get("ability")) : Ability.parse(abilityText);
-				proficient = tx.count(
-						"SELECT COUNT(*) FROM character_trait WHERE character_id = ? AND kind = 'SKILL' AND content_ref = ?",
-						actor.id(), skill.id()) > 0;
+				proficiencies = se.hirt.mcp.rpg.character.Expertise.proficiencies(tx, actor.id(), skill.id());
+				proficient = proficiencies > 0;
 			} else {
 				ability = Ability.parse(abilityText);
 				proficient = k.equals("SAVING_THROW") && tx.count(
@@ -182,7 +185,7 @@ public final class CheckService {
 				profBonus = 0;
 				modifier = block;
 			} else {
-				profBonus = proficient ? rules.proficiencyBonus(Math.max(1, level)) : 0;
+				profBonus = proficient ? proficiencies * rules.proficiencyBonus(Math.max(1, level)) : 0;
 				modifier = abilityMod + profBonus;
 			}
 			modifier -= Exhaustion.penalty(tx, actor.id());
@@ -207,7 +210,8 @@ public final class CheckService {
 			};
 			String expression = dice + (modifier >= 0 ? "+" + modifier : Integer.toString(modifier));
 			Roll roll = roller.roll(expression);
-			long rollId = recordRoll(tx, campaignId, k.toLowerCase(), roll, actor.id(), reason);
+			long rollId = recordRoll(tx, campaignId, k.toLowerCase() + (skill == null ? "" : " " + skill.name()), roll,
+					actor.id(), reason);
 			Effects.Modifiers mods = Effects.modifiers(tx, rules, actor.id());
 			int total = roll.total();
 			var bonusDice = new ArrayList<Map<String, Object>>();
@@ -305,11 +309,9 @@ public final class CheckService {
 			Ability a = Ability.parse((String) skill.payload().get("ability"));
 			int level = tx.query("SELECT level FROM character_class WHERE character_id = ?", c.id()).stream()
 					.mapToInt(r -> r.intOr("level", 1)).sum();
-			boolean proficient = tx.count(
-					"SELECT COUNT(*) FROM character_trait WHERE character_id = ? AND kind = 'SKILL' AND content_ref = ?",
-					c.id(), skill.id()) > 0;
 			return Rules.modifier(c.intOr(a.column(), 10))
-					+ (proficient ? rules.proficiencyBonus(Math.max(1, level)) : 0);
+					+ se.hirt.mcp.rpg.character.Expertise.proficiencies(tx, c.id(), skill.id())
+							* rules.proficiencyBonus(Math.max(1, level));
 		}).orElse(null);
 	}
 

@@ -7,8 +7,11 @@
    A plain `encounter:START` refuses participants established on different boards — resolve positions first.
 2. Call `encounter:START` with `sides`, optional `stances`, `zones`, `environment`, `objectives`, `location` and
    `options` (`map_ref`, `npc_reactions: AUTO|ASK`, `surprised`, `placements`, `scene`). Under non-Ironman policies
-   this saves an `ENCOUNTER_RETRY` checkpoint. Use `encounter:ADD_PARTICIPANTS` only for existing physically present
-   actors joining mid-fight (never spawns reinforcements). Use `encounter:CONVERT_TO_GRID` only for legacy zone fights.
+   this saves an `ENCOUNTER_RETRY` checkpoint. An ambush is settled first: each hider makes `roll_check:CHECK` Stealth
+   (DC 15, "Hide"); a foe whose Passive Perception is below that total is unaware, and its side goes in
+   `options.surprised`, which gives it Disadvantage on Initiative (SRD 5.2.1 "Surprise").
+   Use `encounter:ADD_PARTICIPANTS` only for existing physically present actors joining mid-fight (never spawns
+   reinforcements). Use `encounter:CONVERT_TO_GRID` only for legacy zone fights.
 3. Call `encounter:ACTION` once per action for whoever's turn it is. Action kinds:
    - `ATTACK` `{target, weapon|attack?, ammunition?, thrown?|mode: RANGED?, two_handed?, light_extra_attack?, advantage?, nonlethal?, confirm_hostile_ally?}`
      A stat block's attack with no `attack` named is the next one of its Multiattack (a bear bites, then claws).
@@ -21,6 +24,11 @@
    - `STAND` (costs half Speed, movement not Action; refused at Speed 0)
    - `DODGE`, `DISENGAGE`, `HELP`, `USE_ITEM` `{item, target?}` (potions cost Bonus Action), `INTERACT` /
      `OTHER_RULES_ACTION` `{description}`, `END_TURN`
+   - `DEATH_SAVE` on a dying player character's turn (the turn says `death_save_due`): call it once the player has
+     had their say; other creatures' saves are rolled as their turns come up.
+   - `character:RUNTIME_CHANGE` `USE_RESOURCE` of a Bonus Action feature (Second Wind, Rage, Bardic Inspiration, Wild
+     Shape, Lay On Hands, Innate Sorcery) spends the turn's Bonus Action; `SPEED_ZERO {duration?, lift?}` is a
+     Speed 0 that is no condition (a Hunting Trap).
    - A creature's whole turn may be one call: `steps: [action, ...]` in place of `action`, such as
      `steps: [{kind: MOVE, x_ft: 5, y_ft: 0}, {kind: ATTACK, target, attack}]`; it stops at a pending choice.
    - A move may pass an ally's, an Incapacitated, a Tiny or a two-sizes-different creature's square (the latter two

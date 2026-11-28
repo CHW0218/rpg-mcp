@@ -64,8 +64,8 @@ public final class CharacterService {
 	private static final List<String> DRAFT_FIELD_ORDER = List.of("name", "description", "appearance", "personality",
 			"backstory", "goals", "alignment", "age", "presentation", "species", "class", "background",
 			"ability_scores", "background_ability_scores", "background_tool", "background_equipment", "species_choice",
-			"species_skill", "origin_feat", "feat_choices", "skills", "cantrips", "spells", "fighting_style",
-			"weapon_mastery", "starting_equipment");
+			"species_skill", "origin_feat", "feat_choices", "skills", "expertise", "cantrips", "spells",
+			"fighting_style", "weapon_mastery", "starting_equipment");
 	private static final Set<String> DRAFT_FIELDS = Set.copyOf(DRAFT_FIELD_ORDER);
 
 	private final Database db;
@@ -544,6 +544,11 @@ public final class CharacterService {
 				se.hirt.mcp.rpg.progression.MartialFeatures.grantFightingStyle(tx, rules, c,
 						se.hirt.mcp.rpg.progression.MartialFeatures.fightingStyle(rules, cls, 1, value, key));
 			}
+			case "expertise" ->
+				Expertise.choose(tx, rules, c,
+						classOf(tx, c).orElseThrow(
+								() -> RpgException.invalidArgument("Choose a class before choosing Expertise.")),
+						value);
 			case "weapon_mastery" -> {
 				RulesData.Definition cls = classOf(tx, c).orElseThrow(
 						() -> RpgException.invalidArgument("Choose a class before choosing Weapon Mastery."));
@@ -710,6 +715,7 @@ public final class CharacterService {
 				v.add(new Violation("skills", "SKILL_COUNT",
 						d.name() + " must choose exactly " + expected + " class skills; " + skills + " chosen."));
 			}
+			Expertise.missing(tx, c, d).ifPresent(v::add);
 		});
 		v.addAll(Origins.validate(tx, rules, c));
 		return v;
@@ -969,6 +975,11 @@ public final class CharacterService {
 		m.put("skill_proficiencies", traits.stream().filter(t -> "SKILL".equals(t.str("kind")))
 				.map(t -> rules.find(t.str("content_ref")).map(RulesData.Definition::name).orElse(t.str("content_ref")))
 				.toList());
+		m.put("skill_expertise",
+				traits.stream()
+						.filter(t -> "SKILL".equals(t.str("kind"))
+								&& Expertise.proficiencies(tx, c.id(), t.str("content_ref")) > 1)
+						.map(t -> t.str("content_ref")).toList());
 		// Armor training and weapon proficiency by class (SRD 5.2.1 Core Traits tables); a stat block is unrestricted.
 		se.hirt.mcp.rpg.rules.Training.armorTraining(tx, rules, c)
 				.ifPresent(training -> m.put("armor_training", List.copyOf(training)));
@@ -1169,12 +1180,34 @@ public final class CharacterService {
 	}
 
 	public static Row character(Tx tx, long campaignId, String characterRef) {
-		long id = Ref.id(characterRef, Ref.CHARACTER);
+		long id = Ref.id(named(tx, campaignId, characterRef), Ref.CHARACTER);
 		Row c = tx.find("character", id).orElseThrow(() -> RpgException.notFound("Character " + characterRef));
 		if (c.lng("campaign_id") != campaignId) {
 			throw RpgException.invalidArgument(characterRef + " belongs to another campaign.");
 		}
 		return c;
+	}
+
+	/**
+	 * A character given by name is the one active character of the campaign that bears it, those
+	 * where the party is first; else the refusal lists who bears it.
+	 */
+	private static String named(Tx tx, long campaignId, String ref) {
+		if (ref == null || ref.trim().matches("[a-z_]+:[0-9]+")) {
+			return ref;
+		}
+		List<Row> named = tx.query(
+				"SELECT c.id, c.name, c.location_id = k.current_location_id AS here"
+						+ " FROM character c JOIN campaign k ON k.id = c.campaign_id WHERE c.campaign_id = ?"
+						+ " AND c.lifecycle = 'ACTIVE' AND lower(trim(c.name)) = lower(?) ORDER BY here DESC, c.id",
+				campaignId, ref.trim());
+		List<Row> here = named.stream().filter(r -> r.intOr("here", 0) == 1).toList();
+		List<Row> one = here.size() == 1 ? here : named;
+		if (one.size() == 1) {
+			return Ref.of(Ref.CHARACTER, one.getFirst().id());
+		}
+		throw RpgException.invalidArgument("No one character is named '" + ref + "'; give its character:N.").withDetail(
+				"candidates", named.stream().map(r -> Ref.of(Ref.CHARACTER, r.id()) + " " + r.str("name")).toList());
 	}
 
 	private static Row draftCharacter(Tx tx, long campaignId, String characterRef) {

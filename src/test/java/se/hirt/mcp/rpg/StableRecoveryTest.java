@@ -136,7 +136,7 @@ class StableRecoveryTest {
 					dice.queue(11, 3);
 				else
 					dice.queue(11);
-				e.encounters().perform(op(), campaign, encounter, wolf, map("kind", "END_TURN"), true);
+				deathSaveAfter(e, campaign, encounter, wolf, "character:1");
 			}
 			assertEquals(true, saves(e).get("stable"));
 			assertEquals(3, saves(e).get("recovery_hours"));

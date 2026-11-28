@@ -88,6 +88,16 @@ final class TestCampaigns {
 		return positions;
 	}
 
+	/**
+	 * A creature ends its turn and the dying player's character whose turn comes up makes its death
+	 * save (encounter:ACTION DEATH_SAVE).
+	 */
+	static Map<String, Object> deathSaveAfter(
+		Engine engine, String campaign, String encounter, String actor, String pc) {
+		engine.encounters().perform(op(), campaign, encounter, actor, map("kind", "END_TURN"), true);
+		return engine.encounters().perform(op(), campaign, encounter, pc, map("kind", "DEATH_SAVE"), true);
+	}
+
 	static Map<String, Object> map(Object ... kv) {
 		var m = new LinkedHashMap<String, Object>();
 		for (int i = 0; i < kv.length; i += 2) {

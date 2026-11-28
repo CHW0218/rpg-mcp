@@ -517,13 +517,15 @@ public final class WorldService {
 			var leftBehind = new ArrayList<Map<String, Object>>();
 			Row departurePlace = from == null ? null : travelAnchor(tx, campaignId, from.id());
 			if (characterRefs == null) {
-				// The party is whoever is with it: active members and guests standing where the party stands. A guest
-				// left at the manor, or a member who stayed behind without being separated, does not teleport.
+				// The party is whoever is with it: active members standing where the party stands, and its guests and
+				// prisoners, who go where it goes until released. A member who stayed behind does not teleport.
 				for (Row m : tx.query(
-						"SELECT c.* FROM party_membership m JOIN character c ON c.id = m.character_id WHERE m.campaign_id = ? "
-								+ "AND m.state IN ('ACTIVE','GUEST') AND c.lifecycle = 'ACTIVE' AND c.life_state <> 'DEAD' ORDER BY m.id",
+						"SELECT c.*, m.state AS membership FROM party_membership m JOIN character c ON c.id = m.character_id"
+								+ " WHERE m.campaign_id = ? AND m.state IN ('ACTIVE','GUEST') AND c.lifecycle = 'ACTIVE'"
+								+ " AND c.life_state <> 'DEAD' ORDER BY m.id",
 						campaignId)) {
-					boolean here = from == null || m.isNull("location_id") || m.lng("location_id") == from.id()
+					boolean here = from == null || m.isNull("location_id") || "GUEST".equals(m.str("membership"))
+							|| m.lng("location_id") == from.id()
 							|| travelAnchor(tx, campaignId, m.lng("location_id")).id() == departurePlace.id();
 					if (here) {
 						movers.add(m);

@@ -224,14 +224,37 @@ public class MapTools {
 	@Tool(name = "render_map", description = "READ-ONLY. Render map:N (PLAYER or GM) or draft preview preparation:N (requires audience GM) as PNG plus text and marker targets. "
 			+ "options: grid_ft 5|10, max_pixels <=2048, style DEFAULT|PARCHMENT|HIGH_CONTRAST, technical_text, material_overrides. include_image:false returns text only.", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false))
 	ToolResponse render(@ToolArg(description = "campaign:N")
-	String campaign, @ToolArg(description = "map:N or preparation:N (draft preview requires audience GM)")
-	String map, @ToolArg(description = "PLAYER (default) or GM")
-	Optional<String> audience, @ToolArg(description = "Map level (default 0)")
-	Optional<Integer> level,
+	String campaign,
+		@ToolArg(description = "map:N or preparation:N (draft preview requires audience GM)", required = false)
+		String map, @ToolArg(description = "PLAYER (default) or GM")
+		Optional<String> audience, @ToolArg(description = "Map level (default 0)")
+		Optional<Integer> level,
 		@ToolArg(description = "Render options (grid_ft, max_pixels, style, technical_text, material_overrides)")
 		Optional<Map<String, Object>> options,
 		@ToolArg(description = "true (default) for PNG + text; false for text only")
-		Optional<Boolean> include_image) {
+		Optional<Boolean> include_image, @ToolArg(description = "RENDER (optional)", required = false)
+		String action, @ToolArg(description = "Or the arguments above as params", required = false)
+		Map<String, Object> params) {
+		if (action != null || params != null) {
+			// The common shape: {map, audience?, level?, options?, include_image?} as params.
+			record Asked(String map, Optional<String> audience, Optional<Integer> level,
+					Optional<Map<String, Object>> options, Optional<Boolean> image) {
+			}
+			var asked = new java.util.concurrent.atomic.AtomicReference<Asked>();
+			ToolResponse refused = ToolSupport.run(engine, "render_map", () -> {
+				ToolArgs.action("render_map", action == null ? "RENDER" : action, campaign, params, List.of("RENDER"));
+				ToolArgs a = ToolArgs.of("render_map", "RENDER", "MAPS", params,
+						"map, audience?, level?, options?, include_image?", "map", "audience", "level", "options",
+						"include_image");
+				asked.set(new Asked(a.reqStr("map"), Optional.ofNullable(a.optStr("audience")),
+						Optional.ofNullable(a.optInt("level")), Optional.ofNullable(a.optMap("options")),
+						Optional.ofNullable(a.optBool("include_image"))));
+				return Map.of();
+			});
+			Asked a = asked.get();
+			return a == null ? refused
+					: render(campaign, a.map(), a.audience(), a.level(), a.options(), a.image(), null, null);
+		}
 		String selectedAudience = audience.orElse("PLAYER");
 		int selectedLevel = level.orElse(0);
 		if (!include_image.orElse(true))

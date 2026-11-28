@@ -48,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static se.hirt.mcp.rpg.TestCampaigns.committedCampaign;
+import static se.hirt.mcp.rpg.TestCampaigns.deathSaveAfter;
 import static se.hirt.mcp.rpg.TestCampaigns.engine;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
@@ -85,8 +86,7 @@ class SrdDeathAndConditionTest {
 			Map<String, Object> last = null;
 			for (int natural : List.of(5, 5, 12, 12, 12)) {
 				a.dice.queue(natural);
-				last = a.engine.encounters().perform(op(), a.campaign, a.encounter, a.ogre, map("kind", "END_TURN"),
-						true);
+				last = deathSaveAfter(a.engine, a.campaign, a.encounter, a.ogre, PC);
 			}
 			assertEquals("STABLE", list(last.get("death_saves")).get(0).get("outcome"));
 			assertTrue(a.dice.exhausted(), "each ogre turn rolled exactly one death save for the dying sorcerer");
@@ -139,7 +139,7 @@ class SrdDeathAndConditionTest {
 			assertTrue(a.dice.exhausted(), "one attack die and exactly two javelin damage dice were consumed");
 			// Richard's own turn: a death save of 10 succeeds and leaves the failure count alone.
 			a.dice.queue(10);
-			a.engine.encounters().perform(op(), a.campaign, a.encounter, a.ogre, map("kind", "END_TURN"), true);
+			deathSaveAfter(a.engine, a.campaign, a.encounter, a.ogre, PC);
 			assertEquals(1, deathSaves(a.engine, a.campaign, PC).get("failures"));
 			assertEquals(1, deathSaves(a.engine, a.campaign, PC).get("successes"));
 
@@ -187,8 +187,7 @@ class SrdDeathAndConditionTest {
 		try (Arena a = arena("natural-twenty-prone", false, "near", "far", List.of())) {
 			dropToZero(a.engine, a.campaign, PC);
 			a.dice.queue(20);
-			Map<String, Object> ended = a.engine.encounters().perform(op(), a.campaign, a.encounter, a.ogre,
-					map("kind", "END_TURN"), true);
+			Map<String, Object> ended = deathSaveAfter(a.engine, a.campaign, a.encounter, a.ogre, PC);
 			assertEquals("REGAIN_1_HP", list(ended.get("death_saves")).get(0).get("outcome"));
 			Map<String, Object> after = sheet(a.engine, a.campaign, PC);
 			assertEquals("ALIVE", after.get("life_state"));

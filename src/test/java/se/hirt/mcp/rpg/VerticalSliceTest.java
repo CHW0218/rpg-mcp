@@ -130,8 +130,8 @@ class VerticalSliceTest {
 					"background", "Acolyte", "background_ability_scores", map("INT", 2, "WIS", 1), "feat_choices",
 					map("feat", "Magic Initiate", "ability", "WIS", "cantrips", List.of("Light", "Guidance"), "spell",
 							"Cure Wounds"),
-					"skills", List.of("Stealth", "Sleight of Hand", "Deception", "Perception"), "personality",
-					"Dry, observant, allergic to authority."));
+					"skills", List.of("Stealth", "Sleight of Hand", "Deception", "Perception"), "expertise",
+					List.of("Deception", "Perception"), "personality", "Dry, observant, allergic to authority."));
 			Map<String, Object> validation = second.characters().validateDraft(campaign, pc);
 			assertEquals(Boolean.TRUE, validation.get("valid"), validation.toString());
 			Map<String, Object> sheet = m(validation.get("review"));

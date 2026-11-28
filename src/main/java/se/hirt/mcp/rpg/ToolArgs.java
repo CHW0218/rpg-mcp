@@ -65,6 +65,9 @@ final class ToolArgs {
 		this.expectedParams = expectedParams;
 	}
 
+	/** A preview consumes no operation id (Database.mutate), so it needs none. */
+	private static final String PREVIEW_OPERATION = "preview";
+
 	/** A name this many letters from a known one is offered in its place. */
 	private static final int MAX_EDITS = 3;
 
@@ -75,7 +78,20 @@ final class ToolArgs {
 		String tool, action, campaign, operationId, expected;
 		Map<String, Object> params;
 		List<String> legal, didYouMean = List.of();
+		/** A parameter refused for its shape, and that parameter in the right shape. */
+		String wrongKey;
+		Object rightShape;
 	}
+
+	/**
+	 * The right shape of a parameter whose parser declares only "an object" or "a list": one
+	 * example each, shown in a refusal of the wrong shape.
+	 */
+	private static final Map<String, Object> SHAPES = Map.of("sides",
+			Map.of("party", List.of("character:1"), "foes", List.of("character:2")), "hit_dice",
+			Map.of("character:1", 1), "query", Map.of("kind", "SCENE"), "options", Map.of("surprised", List.of("foes")),
+			"change", Map.of("kind", "HEAL", "amount", 5), "action", Map.of("kind", "ATTACK", "target", "character:2"),
+			"choice", Map.of("option", "DECLINE"), "importance", "NOTABLE", "environment", "dim forest, wet ground");
 
 	private static final ThreadLocal<Call> CALL = ThreadLocal.withInitial(Call::new);
 
@@ -155,7 +171,12 @@ final class ToolArgs {
 
 	/** Requires a non-blank {@code operation_id} argument for mutating actions. */
 	static String reqOp(String tool, String action, String operationId) {
-		CALL.get().operationId = operationId == null || operationId.isBlank() ? "<new operation id>" : operationId;
+		Call call = CALL.get();
+		boolean preview = call.params != null && Boolean.TRUE.equals(call.params.get("preview"));
+		if ((operationId == null || operationId.isBlank()) && preview) {
+			return PREVIEW_OPERATION;
+		}
+		call.operationId = operationId == null || operationId.isBlank() ? "<new operation id>" : operationId;
 		if (operationId == null || operationId.isBlank()) {
 			throw RpgException
 					.invalidArgument("Missing required 'operation_id' for mutating action " + tool + ":" + action)
@@ -189,7 +210,8 @@ final class ToolArgs {
 		for (String name : call.expected == null ? new String[0] : call.expected.split(",\\s*")) {
 			String key = name.replace("?", "");
 			if (call.params.get(key) != null || !name.endsWith("?") && !name.startsWith("(")) {
-				params.put(key, call.params.getOrDefault(key, "<" + key + ">"));
+				params.put(key, key.equals(call.wrongKey) ? call.rightShape
+						: unrejected(key, call.params.getOrDefault(key, "<" + key + ">"), e));
 			}
 		}
 		var example = new LinkedHashMap<String, Object>();
@@ -200,6 +222,24 @@ final class ToolArgs {
 		example.put("params", params);
 		example.values().removeIf(Objects::isNull);
 		e.withDetail("example", example);
+	}
+
+	/**
+	 * A value the refusal quotes as rejected is never the example: the known name it is near, or a
+	 * placeholder.
+	 */
+	@SuppressWarnings("unchecked")
+	private static Object unrejected(String key, Object value, RpgException e) {
+		if (value instanceof Map<?, ?> m) {
+			var out = new LinkedHashMap<String, Object>();
+			((Map<String, Object>) m).forEach((k, v) -> out.put(k, unrejected(k, v, e)));
+			return out;
+		}
+		if (!(value instanceof String s) || !e.getMessage().contains("'" + s + "'")) {
+			return value;
+		}
+		return e.details().get("did_you_mean") instanceof List<?> near && !near.isEmpty() ? near.getFirst()
+				: "<" + key + ">";
 	}
 
 	/** The candidates that contain the name or it them, or that differ from it in a few letters. */
@@ -219,6 +259,14 @@ final class ToolArgs {
 		return a.contains(b) || b.contains(a) ? 0 : java.util.Arrays.stream(count).map(Math::abs).sum();
 	}
 
+	/** A parameter of the wrong shape: the refusal's example shows it in the right one. */
+	private RpgException wrong(String key, String shape, Object example) {
+		Call call = CALL.get();
+		call.wrongKey = key;
+		call.rightShape = SHAPES.getOrDefault(key, example);
+		return bad("Parameter '" + key + "' must be " + shape);
+	}
+
 	private RpgException bad(String message) {
 		var err = RpgException
 				.invalidArgument(message + " (" + tool + ":" + action + "; expected params: " + expectedParams + ")")
@@ -235,7 +283,7 @@ final class ToolArgs {
 			throw bad("Missing required parameter '" + key + "'");
 		}
 		if (!(v instanceof String s)) {
-			throw bad("Parameter '" + key + "' must be a string");
+			throw wrong(key, "a string", "<" + key + ">");
 		}
 		return s;
 	}
@@ -246,7 +294,7 @@ final class ToolArgs {
 			return null;
 		}
 		if (!(v instanceof String s)) {
-			throw bad("Parameter '" + key + "' must be a string");
+			throw wrong(key, "a string", "<" + key + ">");
 		}
 		return s;
 	}
@@ -275,7 +323,7 @@ final class ToolArgs {
 				return n.intValue();
 			}
 		}
-		throw bad("Parameter '" + key + "' must be an integer");
+		throw wrong(key, "an integer", 1);
 	}
 
 	int optInt(String key, int fallback) {
@@ -304,14 +352,14 @@ final class ToolArgs {
 				try {
 					return bi.longValueExact();
 				} catch (ArithmeticException ignored) {
-					throw bad("Parameter '" + key + "' must be an integer");
+					throw wrong(key, "an integer", 1);
 				}
 			}
 			if (n instanceof BigDecimal bd) {
 				try {
 					return bd.longValueExact();
 				} catch (ArithmeticException ignored) {
-					throw bad("Parameter '" + key + "' must be an integer");
+					throw wrong(key, "an integer", 1);
 				}
 			}
 			double d = n.doubleValue();
@@ -319,7 +367,7 @@ final class ToolArgs {
 				return (long) d;
 			}
 		}
-		throw bad("Parameter '" + key + "' must be an integer");
+		throw wrong(key, "an integer", 1);
 	}
 
 	double reqDouble(String key) {
@@ -338,7 +386,7 @@ final class ToolArgs {
 		if (v instanceof Number n && Double.isFinite(n.doubleValue())) {
 			return n.doubleValue();
 		}
-		throw bad("Parameter '" + key + "' must be a number");
+		throw wrong(key, "a number", 1);
 	}
 
 	double optDouble(String key, double fallback) {
@@ -362,7 +410,7 @@ final class ToolArgs {
 		if (v instanceof Boolean b) {
 			return b;
 		}
-		throw bad("Parameter '" + key + "' must be a boolean");
+		throw wrong(key, "a boolean", true);
 	}
 
 	boolean optBool(String key, boolean fallback) {
@@ -402,7 +450,7 @@ final class ToolArgs {
 			}
 			return copy;
 		}
-		throw bad("Parameter '" + key + "' must be a JSON object");
+		throw wrong(key, "a JSON object", Map.of());
 	}
 
 	Map<String, Object> optMapOrEmpty(String key) {
@@ -418,7 +466,7 @@ final class ToolArgs {
 		if (v instanceof List<?> list) {
 			return new ArrayList<>(list);
 		}
-		throw bad("Parameter '" + key + "' must be a list");
+		throw wrong(key, "a list", List.of());
 	}
 
 	List<String> optStringList(String key) {
@@ -430,13 +478,13 @@ final class ToolArgs {
 			var out = new ArrayList<String>(list.size());
 			for (Object item : list) {
 				if (!(item instanceof String s)) {
-					throw bad("Parameter '" + key + "' must be a list of strings");
+					throw wrong(key, "a list of strings", List.of("<" + key + ">"));
 				}
 				out.add(s);
 			}
 			return out;
 		}
-		throw bad("Parameter '" + key + "' must be a list of strings");
+		throw wrong(key, "a list of strings", List.of("<" + key + ">"));
 	}
 
 	List<Map<String, Object>> reqMapList(String key) {
@@ -456,7 +504,7 @@ final class ToolArgs {
 			var out = new ArrayList<Map<String, Object>>(list.size());
 			for (Object item : list) {
 				if (!(item instanceof Map<?, ?> m)) {
-					throw bad("Parameter '" + key + "' must be a list of objects");
+					throw wrong(key, "a list of objects", List.of(Map.of()));
 				}
 				var copy = new LinkedHashMap<String, Object>();
 				for (var e : m.entrySet()) {
@@ -466,7 +514,7 @@ final class ToolArgs {
 			}
 			return out;
 		}
-		throw bad("Parameter '" + key + "' must be a list of objects");
+		throw wrong(key, "a list of objects", List.of(Map.of()));
 	}
 
 	Map<String, String> reqStringMap(String key) {
@@ -486,13 +534,13 @@ final class ToolArgs {
 			var out = new LinkedHashMap<String, String>();
 			for (var e : m.entrySet()) {
 				if (!(e.getValue() instanceof String s)) {
-					throw bad("Parameter '" + key + "' must map strings to strings");
+					throw wrong(key, "a JSON object mapping strings to strings", Map.of("<name>", "<value>"));
 				}
 				out.put(String.valueOf(e.getKey()), s);
 			}
 			return out;
 		}
-		throw bad("Parameter '" + key + "' must be a JSON object mapping strings to strings");
+		throw wrong(key, "a JSON object mapping strings to strings", Map.of("<name>", "<value>"));
 	}
 
 	Map<String, List<String>> reqStringListMap(String key) {
@@ -504,12 +552,12 @@ final class ToolArgs {
 			var out = new LinkedHashMap<String, List<String>>();
 			for (var e : m.entrySet()) {
 				if (!(e.getValue() instanceof List<?> list)) {
-					throw bad("Parameter '" + key + "' must map side names to lists of character references");
+					throw wrong(key, "an object of side names to lists of characters", SHAPES.get("sides"));
 				}
 				var refs = new ArrayList<String>(list.size());
 				for (Object item : list) {
 					if (!(item instanceof String s)) {
-						throw bad("Parameter '" + key + "' must map side names to lists of string references");
+						throw wrong(key, "an object of side names to lists of characters", SHAPES.get("sides"));
 					}
 					refs.add(s);
 				}
@@ -517,6 +565,6 @@ final class ToolArgs {
 			}
 			return out;
 		}
-		throw bad("Parameter '" + key + "' must be a JSON object");
+		throw wrong(key, "a JSON object", Map.of());
 	}
 }

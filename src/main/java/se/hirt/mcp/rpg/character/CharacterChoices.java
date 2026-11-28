@@ -185,6 +185,7 @@ public final class CharacterChoices {
 							.stream().noneMatch(t -> Origins.SOURCE_CLASS.equals(Origins.sourceOf(t)))) {
 				out.add(skillDecision(tx, c, cls.get()));
 			}
+			cls.flatMap(d -> Expertise.decision(tx, c, d, this)).ifPresent(out::add);
 		}
 		speciesDef.ifPresent(species -> {
 			if (Origins.traitWith(species, "skill_grant").isPresent()

@@ -66,6 +66,8 @@ public final class Effects {
 		public final List<String> immuneConditions = new ArrayList<>();
 		public final List<String> resistances = new ArrayList<>();
 		public int speedBonus;
+		/** "Speed reduced to 0" by something that is no condition (a Hunting Trap, SRD 5.2.1). */
+		public boolean speedZero;
 		public boolean deathWard;
 		/**
 		 * Signed change to the hit point maximum already applied to the stored maximum (Aid +5, a
@@ -213,6 +215,7 @@ public final class Effects {
 			if (mod.get("speed_bonus") instanceof Number n) {
 				m.speedBonus += n.intValue();
 			}
+			m.speedZero |= Boolean.TRUE.equals(mod.get("speed_zero"));
 			if (Boolean.TRUE.equals(mod.get("death_ward"))) {
 				m.deathWard = true;
 			}

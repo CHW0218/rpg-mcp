@@ -726,9 +726,12 @@ class MagicItemTest {
 			// A carried item with no encoded effect is the GM's to narrate.
 			engine.inventory().grantLoot(op(), campaign, pc, List.of(map("item", "Potion of Invisibility")), null,
 					"QUEST", null);
-			RpgException noEffect = assertThrows(RpgException.class, () -> engine.runtime().applyRuntimeChange(op(),
-					campaign, pc, map("kind", "USE_ITEM", "item", "Potion of Invisibility")));
-			assertEquals(ErrorCode.CAPABILITY_UNAVAILABLE, noEffect.code());
+			assertEquals(true,
+					engine.runtime()
+							.applyRuntimeChange(op(), campaign, pc,
+									map("kind", "USE_ITEM", "item", "Potion of Invisibility"))
+							.get("consumed"),
+					"used up all the same");
 
 			// In an encounter the USE_ITEM action shares the same core, for any potency.
 			String bandit = (String) engine.runtime()

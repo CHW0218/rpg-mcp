@@ -148,7 +148,8 @@ public final class Exhaustion {
 	 * misses (−10 feet, SRD 5.2.1 "Armor") and Exhaustion's five feet per level.
 	 */
 	public static int speed(Tx tx, RulesData rules, Row character) {
-		return Math.max(0, character.intOr("speed", 0) + Effects.modifiers(tx, rules, character.id()).speedBonus
+		Effects.Modifiers mods = Effects.modifiers(tx, rules, character.id());
+		return mods.speedZero ? 0 : Math.max(0, character.intOr("speed", 0) + mods.speedBonus
 				- Training.armorSpeedPenalty(tx, rules, character) - 5 * level(tx, character));
 	}
 

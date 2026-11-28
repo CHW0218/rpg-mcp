@@ -267,7 +267,7 @@ class Run3CombatRulesTest {
 					map("kind", "DAMAGE", "amount", hp(e, "character:1"), "reason", "Wounded during the fight."));
 			for (int i = 0; i < 3; i++) {
 				dice(e).queue(2);
-				endTurn(e, campaign, encounter, ogre);
+				deathSaveAfter(e, campaign, encounter, ogre, "character:1");
 			}
 			assertEquals("DEAD", e.db().read(tx -> tx.get("character", 1).str("life_state")));
 			assertEquals("FAILED_DEATH_SAVES",
