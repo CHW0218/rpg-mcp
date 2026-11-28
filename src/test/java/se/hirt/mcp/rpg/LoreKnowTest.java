@@ -167,11 +167,13 @@ class LoreKnowTest {
 		try (Engine engine = engine(tempDb("lore-know-namesake"))) {
 			String campaign = campaign(engine, found.seed(), w.provinces[town].name);
 			advanceMonths(engine, campaign, found.months());
-			assertEquals(found.it()[1], ((Map<?, ?>) view(engine, campaign, asked).get("who")).get("office"));
+			Map<?, ?> who = (Map<?, ?>) view(engine, campaign, asked).get("who");
+			assertEquals(found.it()[1], who.get("office"));
 			moveTo(engine, campaign, Arrays.stream(w.provinces).filter(p -> !p.wild() && p.id != town && p.id != other)
 					.findFirst().orElseThrow().id);
 			String refused = LoreAnswerTest.error(tools(engine).world("VIEW", campaign, null, asked));
-			assertTrue(refused.contains(found.it()[2] + ", " + found.it()[1]) && refused.contains("person:N"), refused);
+			assertTrue(refused.contains(who.get("known_as") + ", " + found.it()[1]) && refused.contains("person:N"),
+					refused);
 		}
 	}
 

@@ -97,20 +97,25 @@ public final class Persons {
 		return p;
 	}
 
+	private static void temper(World w, Person p) {
+		p.temper.addAll(temper(w.dice, w.ways[p.people]));
+	}
+
 	/**
 	 * Three of the eight pairs by the dice; in each, the first side at even odds, tilted 0.2 toward
-	 * a trait its people honours and away from one it scorns (design stage 9, 5.1).
+	 * a trait the people honours and away from one it scorns (design stage 9, 5.1).
 	 */
-	private static void temper(World w, Person p) {
+	public static EnumSet<Trait> temper(Dice dice, Ways ways) {
 		List<Integer> pairs = new ArrayList<>(IntStream.range(0, Trait.values().length / 2).boxed().toList());
+		EnumSet<Trait> out = EnumSet.noneOf(Trait.class);
 		for (int i = 0; i < WorldTuning.TEMPER_PAIRS; i++) {
-			int pair = pairs.remove(w.dice.d(pairs.size()) - 1);
+			int pair = pairs.remove(dice.d(pairs.size()) - 1);
 			Trait first = Trait.values()[2 * pair];
 			Trait second = Trait.values()[2 * pair + 1];
-			Ways ways = w.ways[p.people];
 			double odds = WorldTuning.EVEN_ODDS + tilt(ways, first) - tilt(ways, second);
-			p.temper.add(w.dice.chance(odds) ? first : second);
+			out.add(dice.chance(odds) ? first : second);
 		}
+		return out;
 	}
 
 	private static double tilt(Ways ways, Trait t) {

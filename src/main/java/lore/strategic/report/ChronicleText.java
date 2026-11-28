@@ -31,10 +31,10 @@ public final class ChronicleText {
 		case Event.LeaderKilled x ->
 			person(x.person()) + ", general of " + realm(x.realm()) + ", was killed at " + province(x.province()) + ".";
 		case Event.SiegeWon x -> province(x.province()) + " fell to " + realm(x.realm())
-				+ (x.sacked() ? " and was sacked." : " after " + x.months() + " months.");
+				+ (x.sacked() ? " and was sacked." : " after " + count(x.months(), "month") + ".");
 		case Event.Peace x -> peace(x);
 		case Event.Annexed x -> realm(x.winner()) + " annexed " + realm(x.loser()) + ".";
-		case Event.RealmFell x -> realm(x.realm()) + " ceased to exist after " + x.years() + " years.";
+		case Event.RealmFell x -> realm(x.realm()) + " ceased to exist after " + count(x.years(), "year") + ".";
 		case Event.Revolt x -> province(x.province()) + " rose against " + realm(x.realm())
 				+ (x.people() == World.NONE ? "." : " over the treatment of the " + people(x.people()) + ".");
 		case Event.RevoltCrushed x -> realm(x.realm()) + " put down the revolt in " + province(x.province()) + ".";
@@ -55,7 +55,7 @@ public final class ChronicleText {
 				+ (x.exile() ? " returned from exile and claimed the crown of " + realm(x.realm())
 						: x.kin() ? ", kin to " + person(x.ruler()) + ", claimed the crown of " + realm(x.realm())
 								: ", marshal of " + realm(x.realm()) + ", claimed the crown")
-				+ ". " + x.provinces() + " provinces followed.";
+				+ ". " + count(x.provinces(), "province") + " followed.";
 		case Event.Usurped x -> person(x.pretender()) + " took the crown of " + realm(x.realm()) + ". "
 				+ person(x.old()) + (x.killed() ? " was killed." : " fled.");
 		case Event.PretenderFell x ->
@@ -97,7 +97,8 @@ public final class ChronicleText {
 		case Event.EdgeLeft x ->
 			x.freeTown() ? province(x.province()) + " broke from " + realm(x.from()) + " and stood alone."
 					: province(x.province()) + " went over to " + realm(x.to()) + ".";
-		case Event.FellApart x -> realm(x.realm()) + " fell apart. " + x.provinces() + " provinces went their own way.";
+		case Event.FellApart x ->
+			realm(x.realm()) + " fell apart. " + count(x.provinces(), "province") + " went their own way.";
 		case Event.Crowned x -> w.realm(x.realm()).formerName + " took a crown as " + w.realm(x.realm()).name + ".";
 		case Event.TroubleBegan x -> switch (x.kind()) {
 		case BANDITS -> "Bandits took to the roads of " + province(x.province()) + ".";
@@ -141,7 +142,7 @@ public final class ChronicleText {
 		case PROVINCES ->
 			winner + " and " + loser + " made peace. " + loser + " gave up " + provinces(x.provinces()) + ".";
 		case TRIBUTE -> loser + " agreed to pay tribute to " + winner + ".";
-		case PAID -> winner + " and " + loser + " made peace. " + loser + " paid " + x.coin() + " coin.";
+		case PAID -> winner + " and " + loser + " made peace. " + loser + " paid " + x.coin() + " gp.";
 		case WHITE -> winner + " and " + loser + " made peace with nothing changed.";
 		};
 	}
@@ -155,6 +156,11 @@ public final class ChronicleText {
 	}
 
 	/** "A", "A and B", "A, B and C". */
+	/** "1 month", "2 months". */
+	private static String count(int n, String word) {
+		return n + " " + word + (n == 1 ? "" : "s");
+	}
+
 	private String provinces(List<Integer> ids) {
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < ids.size(); i++) {

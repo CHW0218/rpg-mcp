@@ -33,7 +33,7 @@ public final class Bridge {
 	 */
 	public record Act(String deed, String province, String person, String realm, Integer coin, Integer amount,
 			Integer months, String how, String lead, String quest, String role, String place, Boolean seen,
-			String knownAs, String to, String about) {
+			String knownAs, String to, String about, String of, Written written) {
 	}
 
 	private Bridge() {
@@ -201,6 +201,7 @@ public final class Bridge {
 			case "take" -> Work.take(tx, cid, w, act.lead());
 			case "resolve" -> Work.resolve(tx, cid, w, act.quest(), act.lead(), act.how());
 			case "claim" -> Work.claim(tx, cid, w, WorldSync.here(tx, cid), act.quest(), act.lead());
+			case "describe" -> Flesh.describe(tx, cid, w, act);
 			case "meet" -> {
 				People.Who who = People.who(tx, cid, w, "person", act.person(), act.role(), act.place());
 				yield who.local() == null ? People.meet(tx, cid, w, rules, who.person())
@@ -243,7 +244,9 @@ public final class Bridge {
 			}
 			case "PLACE" -> {
 				Place at = WorldSync.place(tx, cid, w, ref);
-				yield Places.place(w, bound, at, Deeds.emptied(tx, cid, at));
+				Map<String, Object> view = Places.place(w, bound, at, Deeds.emptied(tx, cid, at));
+				view.put("written", Flesh.written(tx, cid, at.key(), World.NONE));
+				yield view;
 			}
 			case "AUDIT" -> new LinkedHashMap<>(Map.of("unmatched", Binds.audit(tx, cid, w, here)));
 			case "ROAD" -> Places.road(w, bound, WorldStore.days(tx, cid),

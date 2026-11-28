@@ -1,5 +1,6 @@
 package lore.bridge;
 
+import java.util.List;
 import java.util.Map;
 import lore.strategic.model.Person;
 import lore.strategic.model.World;
@@ -28,6 +29,17 @@ public final class Worlds {
 			}
 		}
 		return null;
+	}
+
+	/** The age of the present holder of the office in the province. */
+	public static int age(World w, int province, String role) {
+		return Locals.of(w, province, role).age();
+	}
+
+	/** The pasts of the province's hands for hire, in order. */
+	public static List<String> pasts(World w, int province) {
+		return Locals.hands(w, w.provinces[province], Locals.town(w, w.provinces[province])).stream()
+				.map(l -> l.past().text()).toList();
 	}
 
 	/** Whether the road into the province has nothing to say: no hooks. */

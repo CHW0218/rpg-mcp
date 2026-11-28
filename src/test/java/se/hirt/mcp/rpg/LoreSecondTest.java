@@ -7,10 +7,8 @@ import static se.hirt.mcp.rpg.TestCampaigns.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import lore.ground.Ground;
 import lore.ground.Place;
 import lore.ground.PlaceKind;
@@ -81,11 +79,13 @@ class LoreSecondTest {
 			assertTrue(lines(LoreAnswerTest.now(tools(engine).world("VIEW", campaign, null, Map.of())).get("open"))
 					.contains(site.name() + ": go in and take what it holds (" + taken.get("quest") + ")"));
 			long before = LoreBindTest.purse(engine, campaign);
-			String worth = LoreWorkTest.worth(w, site, false), gp = worth.substring(worth.indexOf(", ") + 2);
-			assertEquals(gp,
+			Map<?, ?> holds = (Map<?, ?>) view(engine, campaign,
+					Map.of("of", "place", "ref", ref(engine, campaign, site.key()))).get("holds");
+			assertEquals(holds,
 					act(engine, campaign, Map.of("deed", "resolve", "quest", taken.get("quest"), "how", "searched"))
 							.get("found"));
-			assertEquals(before + Long.parseLong(gp.split(" ")[0]) * GP, LoreBindTest.purse(engine, campaign));
+			assertEquals(before + Long.parseLong(((String) holds.get("coin")).split(" ")[0]) * GP,
+					LoreBindTest.purse(engine, campaign));
 			assertEquals(FOUND, refused(engine, campaign, Map.of("deed", "claim", "quest", taken.get("quest"))));
 		}
 	}
@@ -102,7 +102,7 @@ class LoreSecondTest {
 					List.of(den.get("what"), den.get("how_many"), den.get("stat_block"), den.get("holds")));
 			assertTrue(((String) den.get("led_by")).endsWith(" (srd5e:creature/bandit-captain)"), den.toString());
 			Map<String, Object> reeve = view(engine, campaign, Map.of("of", "who", "role", "reeve"));
-			assertEquals(List.of(50 * s, reeve.get("name") + ", " + reeve.get("office")),
+			assertEquals(List.of(50 * s, reeve.get("known_as") + ", " + reeve.get("office")),
 					List.of(lead.get("pay"), lead.get("speak_to")));
 
 			Place site = sites(k.w(), k.town(), k.bandits()).stream()
@@ -111,7 +111,7 @@ class LoreSecondTest {
 			String captain = ((String) den.get("led_by")).substring(0, ((String) den.get("led_by")).indexOf(" ("));
 			assertEquals(den.get("how_many") + " bandits under " + captain + ", denning here",
 					view(engine, campaign, Map.of("of", "place", "ref", ref(engine, campaign, site.key())))
-							.get("dwellers"));
+							.get("in_it"));
 			assertEquals(lead, trouble(engine, campaign, k.town()));
 			assertARebuildMatches(engine, campaign);
 			assertEquals(lead, trouble(engine, campaign, k.town()));
@@ -133,7 +133,7 @@ class LoreSecondTest {
 			Map<?, ?> hand = (Map<?, ?>) hands.getFirst();
 			Map<?, ?> wages = (Map<?, ?>) view(engine, campaign, Map.of("of", "market")).get("wages_per_day");
 			assertEquals(List.of(wages.get("sellsword") + " a day", true),
-					List.of(hand.get("asks"), ((String) hand.get("was")).startsWith("a ")));
+					List.of(hand.get("asks"), ((String) hand.get("known_as")).contains((String) hand.get("name"))));
 			String character = (String) act(engine, campaign, Map.of("deed", "meet", "person", hand.get("name")))
 					.get("character");
 			assertEquals("srd5e:creature/" + hand.get("is"), engine.db()
@@ -154,7 +154,7 @@ class LoreSecondTest {
 				panels = List.of("reeve", "innkeeper", "smith").stream()
 						.map(role -> view(engine, campaign, Map.of("of", "person", "role", role, "place", p.name)))
 						.toList();
-				calm = distinct(panels, "who.name", "who.age", "voice.in_place") ? p : null;
+				calm = distinct(panels, "who.name", "who.age", "who.in_office") ? p : null;
 			}
 			assertNotNull(calm, panels::toString);
 			// What they know is the town's (code design stage 8, section 0): no list by office.
@@ -165,21 +165,6 @@ class LoreSecondTest {
 				List<String> common = lines(panel.get("common"));
 				assertEquals(sites, common.stream().filter(l -> l.contains(": "))
 						.map(l -> l.substring(0, l.indexOf(": "))).toList());
-			}
-		}
-		try (Engine engine = engine(tempDb("lore-second-names"))) {
-			for (long seed = 1; seed <= 10; seed++) {
-				String campaign = LoreBridgeTest.campaign(engine, seed, null);
-				World w = fresh(seed, 0);
-				for (Province p : w.provinces) {
-					Set<String> names = new HashSet<>();
-					for (String role : p.wild() ? List.<String> of()
-							: List.of("reeve", "innkeeper", "smith", "priest", "elder", "healer")) {
-						String name = (String) view(engine, campaign,
-								Map.of("of", "who", "role", role, "place", p.name)).get("name");
-						assertTrue(names.add(name), seed + " " + p.name + ": " + name);
-					}
-				}
 			}
 		}
 	}

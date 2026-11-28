@@ -103,7 +103,9 @@ class LoreDeedTest {
 							days[delve.province()], "what",
 							delve.name() + ": " + made.substring(0, made.length() - 1) + " in the year "
 									+ (delve.since() / WorldTuning.MONTHS_PER_YEAR + 1) + ".",
-							"worth", LoreWorkTest.worth(w, delve, false)));
+							"holds",
+							view(engine, campaign, Map.of("of", "place", "ref", ref(engine, campaign, delve.key())))
+									.get("holds")));
 			for (Map<String, Object> lead : expected) {
 				// Whom to speak to is LoreSecondTest's.
 				assertTrue(leads(engine, campaign, (int) lead.get("days")).stream().peek(l -> l.remove("speak_to"))

@@ -37,22 +37,30 @@ at the next frame); `can` (accepted as written: `take: ... (id)` is `world:ACT {
 
 - `world:VIEW {of: who, role, place?}`: an office's holder: reeve (steward in a capital), innkeeper, captain (with
   a fort or garrison), smith, priest, elder, healer; `sellsword`: hands for hire. Hire these, never make one up.
-- `market {place?}`: prices, wages, a day's keep. `place {ref: location:N}`: what it holds, who dens there.
+- `market {place?}`: prices, wages, a day's keep. `place {ref: location:N}`: its `nature`, `in_it`, `holds`.
 - `leads {days?}`: work whose news has come: who pays, how much, whom to speak to, its id; a trouble's `den`.
 - `here` and `road` are the truth. `province`, `realm {ref}`, `map`, `history` of elsewhere are what is known
   where the party stands, each line with the age of its news. All money is gp.
+- Out of the story, answer with a table from the views, not prose: where we are and news from `here`, the map
+  from `map`, our work from `now.open` and `leads`, a realm's regard from `realm`, prices from `market`.
 
 Anyone who carries a fact or is spoken to twice: `world:ACT {deed: meet, person: Name}` or `{deed: meet,
 role}` makes them a character and returns their panel (`VIEW person {who}` shows it; with `about`: a realm,
-town or person, what they can know of it): `voice`, `wants`, `regard`, `common` (known to all here), `talk`
-(on people's minds here), `private` (closed to all but them and their court), each marked `saw`, `told` or
-`heard`. What the place knows is what this person can know; whether they do is yours to judge from who they
+town or person, what they can know of it): `nature`, `written`, `wants`, `regard`, `common` (known to all here),
+`talk` (on people's minds here), `private` (closed to all but them and their court), each marked `saw`, `told`
+or `heard`. What the place knows is what this person can know; whether they do is yours to judge from who they
 are. What is closed is known only to those it is closed to. Passers-by with no name are yours to colour.
+
+A `nature` says why someone or something is as it is: what made it, what it lived through, its `mark` (what
+sets it apart), its people's ways, a person's `temper`, and `rules`: honour every rule. Call people by `known_as`.
+Before a person of the world first speaks, describe them once from their nature, against no line of it:
+`{deed: describe, of: Name, looks, voice, sample (a line they might say), past, tie, matter}`; then play them as
+`written`. A place: `looks, sounds_and_smells, known_for, matter`; a people: `greeting, saying, custom, speech`.
 
 ## Work and deeds
 
 - `take {lead}` makes the quest and says where to report; `resolve {quest, how}` once done (fought, driven off,
-  ...); `claim {quest}` where the payer is pays; untaken, use `{lead}`. Resolving a delve fills the purse.
+  ...); `claim {quest}` where the payer is pays; untaken, use `{lead}`. A delve resolved gives what it `holds`.
 - `slay`, `pay {realm, coin}`, `rob {realm, coin}`, `stir {province, amount}`, `siege`: what the party did,
   once, the smallest deed that fits; slay, rob, stir and siege also take `seen` (did anyone who lived see it)
   and `known_as` (`company` or `strangers`). `tell {to, about}`: tell a person here, or this town, an event
@@ -64,17 +72,9 @@ are. What is closed is known only to those it is closed to. Passers-by with no n
 - Never invent a realm, ruler, war, army, town, person, price or foe, or change who holds what. A trouble's
   place, foes and number are its lead's `den`; fight what it says. Never tell a far place's present.
 
-## Out of the story: answer with a table from the views, not prose
-
-| Asked | From |
-|---|---|
-| where we are, what is near, news, the map | `VIEW here` (`news`), `VIEW map` |
-| our work; a realm and what it thinks of us | `now.open`, `VIEW leads`; `VIEW realm {ref}` |
-| prices and wages | `VIEW market` |
-
 ## Setup
 
 - `world:GENERATE {seed?}` during setup. Offer its starting towns; set `opening_location` to the chosen
-  town's name, or `adventure.region` to it to open somewhere else nearby.
-- Factions, world events, locations and the map come from the world; supplying them is refused.
+  town's name, or `adventure.region` to it to open somewhere else nearby. Factions, world events, locations and
+  the map come from the world; supplying them is refused.
 - Companions: hire from `who {role: sellsword}`, `meet` each, then `character:MEMBERSHIP`.

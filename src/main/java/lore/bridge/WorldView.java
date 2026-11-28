@@ -20,7 +20,6 @@ import lore.strategic.model.RealmKind;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
-import lore.strategic.shared.Names;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Ref;
 
@@ -106,7 +105,7 @@ final class WorldView {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("seed", w.seed);
 		m.put("year", w.year());
-		m.put("peoples", IntStream.range(0, WorldTuning.PEOPLES).mapToObj(i -> Names.people(i) + ": the most in "
+		m.put("peoples", IntStream.range(0, WorldTuning.PEOPLES).mapToObj(i -> Nature.people(w, i) + "; the most in "
 				+ provinceNames(w, p -> p.majority() == i).size() + " provinces").toList());
 		m.put("realms", realmLines(w, false));
 		m.put("companies", realmLines(w, true));

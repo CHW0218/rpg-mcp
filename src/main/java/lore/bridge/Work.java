@@ -89,9 +89,9 @@ final class Work {
 		}
 		m.put("report", report);
 		if (site != null) {
-			int gp = Places.gp(w, site);
-			credit(tx, cid, gp, site.name());
-			m.put("found", gp + " gp");
+			Holds holds = Holds.of(w, site, false);
+			credit(tx, cid, holds.coin(), site.name());
+			m.put("found", holds.view());
 		}
 		return m;
 	}

@@ -19,7 +19,6 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
-import lore.strategic.model.WorldTuning;
 import lore.strategic.report.ChronicleText;
 import lore.strategic.troubles.Trouble;
 import lore.strategic.troubles.Troubles;
@@ -105,12 +104,12 @@ class LoreWorkTest {
 			advanceMonths(engine, campaign, Found.IT.months());
 			String ruin = ref(engine, campaign, k.ruin().key());
 			Map<String, Object> place = view(engine, campaign, Map.of("of", "place", "ref", ruin));
-			assertEquals(List.of("vermin and the desperate", strength(k.ruin().tier()), worth(w, k.ruin(), false)),
-					List.of(place.get("dwellers"), place.get("strength"), place.get("worth")));
+			assertEquals(List.of("no one", LoreNatureTest.coin(w, k.ruin()) + " gp"),
+					List.of(place.get("in_it"), ((Map<?, ?>) place.get("holds")).get("coin")));
 			act(engine, campaign, Map.of("deed", "resolve", "lead",
 					"delve:p" + k.ruin().province() + ":e" + k.ruin().cause(), "how", "searched"));
 			place = view(engine, campaign, Map.of("of", "place", "ref", ruin));
-			assertEquals("nothing, 0 gp", place.get("worth"));
+			assertEquals(Map.of("coin", "none", "things", List.of()), place.get("holds"));
 			assertTrue(
 					lines(place.get("lines")).getLast()
 							.endsWith("A band led by Solo emptied the " + k.ruin().name() + " (searched)."),
@@ -168,14 +167,6 @@ class LoreWorkTest {
 	 */
 	static String strength(int tier) {
 		return tier >= 4 ? "a host" : tier == 3 ? "a band" : "a handful";
-	}
-
-	/** 10 x tier squared, halved for each full 50 years above 50; nothing once emptied. */
-	static String worth(World w, Place place, boolean emptied) {
-		int years = (w.month - place.since()) / WorldTuning.MONTHS_PER_YEAR;
-		int coin = emptied ? 0 : 10 * place.tier() * place.tier() >> Math.max(0, (years - 50) / 50);
-		return (coin == 0 ? "nothing" : place.tier() >= 4 ? "a hoard" : place.tier() == 3 ? "a purse" : "scraps") + ", "
-				+ coin + " gp";
 	}
 
 	/** Code design stage 7, A4: bandits 50, beasts 40, a feud 30, by severity. */

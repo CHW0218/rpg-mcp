@@ -186,6 +186,8 @@ class CheckpointRoundTripTest {
 						"payload_json", "{\"target\":0,\"amount\":0,\"realm\":-1,\"standing\":0}"));
 				tx.insert("lore_bind", cols("campaign_id", campaignId, "kind", "PERSON", "engine_ref",
 						"character:" + charId, "world_ref", "person:0", "state", "kin of nobody"));
+				tx.insert("lore_flesh",
+						cols("campaign_id", campaignId, "subject", "person:0", "fields_json", "{\"looks\":\"grey\"}"));
 				// Updates and deletes on existing rows.
 				tx.update("character", charId, cols("current_hp", 1, "money_cp", 1, "name", "Renamed", "xp", 300));
 				long beatId = tx.queryOne("SELECT id FROM story_beat WHERE campaign_id = ?", campaignId).orElseThrow()

@@ -72,6 +72,16 @@ class PeaceTest {
 	}
 
 	@Test
+	void aRealmThatFallsLeavesACourtHoldingItsTreasury() {
+		Fixture f = new Fixture();
+		Realm fallen = f.kingdom(0, CAPITAL);
+		fallen.treasury = 77;
+		f.province(CAPITAL).owner = f.kingdom(0, MIDDLE).id;
+		PeopleModule.deaths(f.w);
+		assertEquals(77, f.province(CAPITAL).sites.getFirst().wealth());
+	}
+
+	@Test
 	void whitePeaceAfterFortyEightMonths() {
 		Fixture f = new Fixture();
 		Realm attacker = f.kingdom(0, ATTACKER_HOME);

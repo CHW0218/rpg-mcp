@@ -52,7 +52,7 @@ public final class PeopleModule implements Module {
 		int event = w.log(new Event.RealmFell(w.now(), r.id, years));
 		w.stats.landedDestroyed++;
 		if (r.capital != World.NONE) {
-			Site court = new Site(SiteKind.FALLEN_COURT, WorldTuning.FALLEN_COURT_TIER, w.now(), event);
+			Site court = new Site(SiteKind.FALLEN_COURT, WorldTuning.FALLEN_COURT_TIER, w.now(), event, r.treasury);
 			w.provinces[r.capital].addSite(court);
 		}
 		Changes.endRealm(w, r);

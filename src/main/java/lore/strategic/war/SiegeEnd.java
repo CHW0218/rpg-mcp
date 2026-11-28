@@ -68,7 +68,7 @@ final class SiegeEnd {
 		if (p.devastation >= WarTuning.RUIN_DEVASTATION && p.prosperity >= WarTuning.RUIN_MIN_PROSPERITY) {
 			int tier = Math.clamp(WarTuning.RUIN_TIER_BASE + p.prosperity / WarTuning.RUIN_TIER_DIVISOR,
 					WarTuning.SITE_TIER_MIN, WarTuning.SITE_TIER_MAX);
-			p.addSite(new Site(SiteKind.RUIN, tier, w.now(), event));
+			p.addSite(new Site(SiteKind.RUIN, tier, w.now(), event, p.prosperity));
 		}
 	}
 

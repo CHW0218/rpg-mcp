@@ -171,8 +171,8 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 		}
 		for (Place place : Ground.places(w, p.id)) {
 			if (DELVE.contains(place.kind()) && !emptied.contains(place.cause()) && reached(p, place.cause())) {
-				add(Kind.DELVE, p.id, bound.get(place.key()), World.NONE, Places.made(w, place)).put("worth",
-						Places.worth(w, place, false));
+				add(Kind.DELVE, p.id, bound.get(place.key()), World.NONE, Places.made(w, place)).put("holds",
+						Holds.of(w, place, false).view());
 				out.getLast().view().put("id", "delve:p" + p.id + ":e" + place.cause());
 			}
 		}
@@ -253,7 +253,7 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 	private void speakTo(Map<String, Object> lead, Province p) {
 		if (!p.wild()) {
 			Locals.Local reeve = Locals.of(w, p.id, Locals.Role.REEVE.name());
-			lead.put("speak_to", reeve.name() + ", " + reeve.office(w));
+			lead.put("speak_to", reeve.byname(w) + ", " + reeve.office(w));
 		}
 	}
 

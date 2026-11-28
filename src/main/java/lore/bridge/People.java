@@ -189,7 +189,7 @@ final class People {
 		}
 
 		String said(World w) {
-			return local != null ? local.name() + ", " + local.office(w) : person.name + ", " + office(w, person)
+			return local != null ? local.byname(w) + ", " + local.office(w) : person.name + ", " + office(w, person)
 					+ " at " + (place(w) == World.NONE ? "no place" : w.provinces[place(w)].name);
 		}
 	}
@@ -210,7 +210,8 @@ final class People {
 		}
 		int at = WorldSync.here(tx, cid);
 		List<Who> named = Stream.concat(
-				Locals.all(w).stream().filter(l -> l.name().equalsIgnoreCase(who)).map(l -> new Who(l, null)),
+				Locals.all(w).stream().filter(l -> l.name().equalsIgnoreCase(who) || l.byname(w).equalsIgnoreCase(who))
+						.map(l -> new Who(l, null)),
 				w.persons.stream().filter(p -> p.alive && p.name.equalsIgnoreCase(who)).map(p -> new Who(null, p)))
 				.toList();
 		List<Who> here = named.stream().filter(n -> n.place(w) == at).toList();

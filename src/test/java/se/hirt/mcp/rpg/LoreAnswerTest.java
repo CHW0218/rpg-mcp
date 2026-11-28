@@ -106,12 +106,12 @@ class LoreAnswerTest {
 	void meetingALocalMakesOneBoundCharacter() throws Exception {
 		try (Engine engine = engine(tempDb("lore-answer-meet"))) {
 			String campaign = at(engine);
-			String name = (String) view(engine, campaign, Map.of("of", "who", "role", "innkeeper")).get("name");
+			Map<String, Object> innkeeper = view(engine, campaign, Map.of("of", "who", "role", "innkeeper"));
 			Map<String, Object> met = act(engine, campaign, Map.of("deed", "meet", "role", "innkeeper"));
 			String character = (String) met.get("character");
-			assertEquals(name,
+			assertEquals(innkeeper.get("known_as"),
 					engine.db().read(tx -> tx.get("character", Ref.id(character, Ref.CHARACTER))).str("name"));
-			assertEquals(name, ((Map<?, ?>) met.get("who")).get("name"));
+			assertEquals(innkeeper.get("name"), ((Map<?, ?>) met.get("who")).get("name"));
 			assertEquals(character,
 					act(engine, campaign, Map.of("deed", "meet", "role", "innkeeper")).get("character"));
 		}

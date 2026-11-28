@@ -3,12 +3,14 @@ package lore.bridge;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.Map;
 import java.util.function.Predicate;
 import lore.ground.Ground;
 import lore.strategic.model.Event;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 import se.hirt.mcp.rpg.protocol.Ref;
 
 /**
@@ -63,6 +65,7 @@ final class Far {
 		m.put("provinces", k.facts((key, value) -> key.fact() == Ledger.Fact.HOLDER, false));
 		m.put("realms", k.facts((key, value) -> key.fact() == Ledger.Fact.RULER, false));
 		m.put("wars", k.facts((key, value) -> key.fact() == Ledger.Fact.WAR, false));
+		m.put("peoples", IntStream.range(0, WorldTuning.PEOPLES).mapToObj(i -> Nature.people(k.w(), i)).toList());
 		return m;
 	}
 

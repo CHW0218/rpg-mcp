@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import lore.ground.Ground;
-import lore.strategic.model.Dice;
 import lore.strategic.model.Person;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
@@ -45,23 +44,23 @@ final class Panel {
 	}
 
 	/**
-	 * A person of the world: manner and pronoun from the person's id, in the place all their life;
-	 * of their realm's court, its ruler holding its treasury.
+	 * A person of the world: pronoun from the person's id; of their realm's court, its ruler
+	 * holding its treasury.
 	 */
 	static Map<String, Object> of(Tx tx, long cid, World w, Person p, String about, Integer since) {
 		Realm r = People.serving(w, p);
 		var who = who(p.name, p.age(w.month), People.office(w, p),
 				p.house == World.NONE ? null : w.houses.get(p.house).name(), r);
+		who.put("pronoun", new SeededDice(Objects.hash(w.seed, p.id)).d(2) == 1 ? "she" : "he");
 		boolean leads = r != null && (r.generals.contains(p.id) || r.ruler == p.id && !r.kind.landed());
 		List<String> wants = r == null ? List.of() : leads ? leader(w, p, r) : ruler(w, r);
 		List<String> closed = r == null ? List.of() : court(w, r);
 		if (r != null && r.ruler == p.id) {
 			closed.add("the treasury of " + r.name + " holds " + r.treasury + " gp");
 		}
-		Dice dice = new SeededDice(Objects.hash(w.seed, p.id));
-		return panel(tx, cid, w, who, voice(dice.pick(Locals.MANNERS), p.age(w.month), p.age(w.month), dice.d(2) == 1),
-				wants, new Mind(People.where(w, p), r == null ? World.NONE : r.id, "person:" + p.id, closed), r, about,
-				since);
+		return panel(tx, cid, w, who, Nature.of(w, p).view(), wants,
+				new Mind(People.where(w, p), r == null ? World.NONE : r.id, "person:" + p.id, p.people, closed), r,
+				about, since);
 	}
 
 	/**
@@ -71,10 +70,10 @@ final class Panel {
 	static Map<String, Object> of(Tx tx, long cid, World w, Locals.Local l, String about, Integer since) {
 		Province p = w.provinces[l.province()];
 		Realm owner = w.realm(p.owner);
-		var who = who(l.name(), l.age(), l.office(w), null, owner);
-		if (l.past() != null) {
-			who.put("was", l.past());
-		}
+		Nature nature = Locals.nature(w, l);
+		var who = Locals.who(w, l, nature);
+		who.remove("nature");
+		who.put("realm", owner == null ? "no realm" : WorldView.realmName(owner));
 		List<String> wants = new ArrayList<>(Troubles.of(p).stream().map(t -> switch (t.kind()) {
 		case BANDITS -> "the bandits gone";
 		case BEASTS -> "the beasts hunted out";
@@ -94,15 +93,16 @@ final class Panel {
 		if (officer) {
 			closed.addAll(Places.troubles(w, WorldSync.bound(tx, cid), p));
 		}
-		return panel(tx, cid, w, who, voice(l.manner(), l.age(), Locals.years(w, l), l.she()), wants,
-				new Mind(l.province(), officer ? owner.id : World.NONE, l.worldRef(), closed), owner, about, since);
+		return panel(tx, cid, w, who, nature.view(), wants,
+				new Mind(l.province(), officer ? owner.id : World.NONE, l.worldRef(), l.people(), closed), owner, about,
+				since);
 	}
 
 	/**
-	 * Where a person is, the court they are of or NONE, their key for what was told them, and what
-	 * is closed to all but them and their court.
+	 * Where a person is, the court they are of or NONE, their key for what was told them and was
+	 * written of them, their people, and what is closed to all but them and their court.
 	 */
-	private record Mind(int place, int court, String key, List<String> closed) {
+	private record Mind(int place, int court, String key, int people, List<String> closed) {
 	}
 
 	/** What is closed to a realm's court: the number of its men. */
@@ -116,12 +116,12 @@ final class Panel {
 	}
 
 	/**
-	 * Who, voice, wants; then what is available where they are (code design stage 8, section 6):
-	 * `common`, `talk` and `private`, or only what touches {@code about}; {@code realm}'s regard
-	 * and the leads it or the town pays for near the party.
+	 * Who, nature and what was written of them, wants; then what is available where they are (code
+	 * design stage 8, section 6): `common`, `talk` and `private`, or only what touches
+	 * {@code about}; {@code realm}'s regard and the leads it or the town pays for near the party.
 	 */
 	private static Map<String, Object> panel(
-		Tx tx, long cid, World w, Map<String, Object> who, Map<String, Object> voice, List<String> wants, Mind mind,
+		Tx tx, long cid, World w, Map<String, Object> who, Map<String, Object> nature, List<String> wants, Mind mind,
 		Realm realm, String about, Integer since) {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("who", who);
@@ -130,7 +130,8 @@ final class Panel {
 			m.put("about", about(w, k, mind, about, since));
 			return m;
 		}
-		m.put("voice", voice);
+		m.put("nature", nature);
+		m.put("written", Flesh.written(tx, cid, mind.key, mind.people));
 		m.put("wants", wants.subList(0, Math.min(WANTS, wants.size())));
 		if (k != null) {
 			m.put("common", common(w, k));
@@ -210,15 +211,6 @@ final class Panel {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("of", name);
 		m.put("knows", out.isEmpty() ? List.of("has heard nothing of " + name) : out);
-		return m;
-	}
-
-	private static Map<String, Object> voice(String manner, int age, int years, boolean she) {
-		var m = new LinkedHashMap<String, Object>();
-		m.put("manner", manner);
-		m.put("age", age);
-		m.put("in_place", years + " years");
-		m.put("pronoun", she ? "she" : "he");
 		return m;
 	}
 
