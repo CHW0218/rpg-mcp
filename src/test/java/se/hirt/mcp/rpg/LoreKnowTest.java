@@ -82,10 +82,11 @@ class LoreKnowTest {
 			assertTrue(
 					about(engine, campaign, Map.of("of", "person", "role", "reeve"), r.name, claimed).contains(claim));
 
-			// No forgetting (test 3): an event of three years ago and more is not in talk, which shows the last
+			// No forgetting (test 3): an open event of three years ago and more is not in talk, which shows the last
 			// two years, and is reached by about from its year; about's cut is said (test 7).
 			int old = w.log.size() - 1;
 			while (w.log.events().get(old).month() > w.month - YEARS_AGO || w.log.events().get(old).minor()
+					|| w.log.events().get(old).circle() == Event.Circle.CLOSED
 					|| !w.log.events().get(old).namedRealms().contains(r.id)) {
 				old--;
 			}
@@ -217,7 +218,10 @@ class LoreKnowTest {
 		return null;
 	}
 
-	/** A town, the last claim its realm pressed that reached it, and a town of another realm. */
+	/**
+	 * A town where more open news arrived in the last two years than talk shows, the last claim its
+	 * realm pressed that reached it, and a town of another realm.
+	 */
 	private static int[] court(World w) {
 		for (int e = w.log.size() - 1; e >= 0; e--) {
 			if (w.log.events().get(e) instanceof Event.ClaimPressed c) {
@@ -225,7 +229,8 @@ class LoreKnowTest {
 					var other = Arrays.stream(w.provinces)
 							.filter(o -> !o.wild() && o.owner != World.NONE && o.owner != t.owner).findFirst()
 							.orElse(null);
-					if (!t.wild() && t.owner == c.realm() && other != null && arrived(w, e, t.id)) {
+					if (!t.wild() && t.owner == c.realm() && other != null && arrived(w, e, t.id)
+							&& LoreSecondNowTest.recent(w, t.id) > TALK) {
 						return new int[] {t.id, e, other.id};
 					}
 				}

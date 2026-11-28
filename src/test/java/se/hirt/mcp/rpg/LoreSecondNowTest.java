@@ -9,9 +9,11 @@ import io.quarkiverse.mcp.server.ToolResponse;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import lore.ground.Ground;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
+import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import lore.strategic.report.ChronicleText;
 import org.junit.jupiter.api.Test;
@@ -78,32 +80,59 @@ class LoreSecondNowTest {
 	}
 
 	/**
-	 * After two years of play, a town with a neighbouring town whose first line of this month is a
-	 * trouble begun there: {town, event, neighbour}.
+	 * After two years of play, a town with a neighbouring town where the only news to arrive in the
+	 * month that runs this month is a trouble begun there on its first day, so that it is the first
+	 * line of what changed: {town, event, neighbour}.
 	 */
 	private static int[] heard(World w) {
 		if (w.month < HISTORY_MONTHS - 1 + TWO_YEARS) {
 			return null;
 		}
-		int month = w.log.size();
-		while (w.log.events().get(month - 1).month() == w.month) {
-			month--;
-		}
-		for (Province t : w.provinces) {
-			int next = Arrays.stream(t.neighbors).filter(n -> !w.provinces[n].wild()).findFirst().orElse(-1);
-			for (int e = month; !t.wild() && t.owner != World.NONE && next >= 0 && e < w.log.size(); e++) {
-				Event event = w.log.events().get(e);
-				boolean trouble = event instanceof Event.TroubleBegan && event.namedProvinces().contains(t.id);
-				if ((trouble || !event.minor())
-						&& (event.namedProvinces().contains(t.id) || event.namedRealms().contains(t.owner))) {
-					if (trouble) {
-						return new int[] {t.id, e, next};
-					}
-					break;
-				}
+		for (int e = w.log.size() - 1; w.log.events().get(e).month() == w.month; e--) {
+			Province t = w.log.events().get(e) instanceof Event.TroubleBegan b && e % DAYS_PER_MONTH == 0
+					? w.provinces[b.province()] : null;
+			int next = t == null ? -1
+					: Arrays.stream(t.neighbors).filter(n -> !w.provinces[n].wild()).findFirst().orElse(-1);
+			if (next < 0 || t.wild() || t.owner == World.NONE) {
+				continue;
+			}
+			int[][] days = Ground.days(w);
+			if (IntStream.range(0, w.log.size()).filter(x -> lastMonth(w, days, x, t.id)).count() == 1) {
+				return new int[] {t.id, e, next};
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Whether the event's news reaches the town in the month of play that ends as this month is
+	 * run.
+	 */
+	private static boolean lastMonth(World w, int[][] days, int event, int at) {
+		int day = reaches(w, days, event, at);
+		return -DAYS_PER_MONTH < day && day <= 0;
+	}
+
+	/** The open events whose news reached the town in the last two years. */
+	static long recent(World w, int town) {
+		int[][] days = Ground.days(w);
+		return IntStream.range(0, w.log.size()).filter(e -> w.log.events().get(e).circle() != Event.Circle.CLOSED)
+				.map(e -> reaches(w, days, e, town)).filter(d -> d >= -TWO_YEARS * DAYS_PER_MONTH && d <= 0).count();
+	}
+
+	/**
+	 * The day, from the start of the world's month, on which the event's news reaches the town
+	 * (code design stage 8, section 3): its day, then the road from the nearest province it names,
+	 * else from its first realm's capital; never if the road is longer than its reach. Closed
+	 * courts are left out.
+	 */
+	private static int reaches(World w, int[][] days, int event, int at) {
+		Event e = w.log.events().get(event);
+		Realm r = e.namedRealms().isEmpty() ? null : w.realm(e.namedRealms().getFirst());
+		int capital = r == null || r.capital == World.NONE ? at : r.capital;
+		int road = e.namedProvinces().stream().mapToInt(p -> days[p][at]).min().orElse(days[capital][at]);
+		return road > e.reach() ? Integer.MAX_VALUE
+				: (e.month() - w.month) * DAYS_PER_MONTH + event % DAYS_PER_MONTH + road;
 	}
 
 	/**
