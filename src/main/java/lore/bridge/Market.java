@@ -83,11 +83,12 @@ final class Market {
 	}
 
 	/**
-	 * From 1: devastation on food, a siege on all, war on arms, the local good cheaper, a poor
-	 * province dearer; to two places, within 0.5 to 3.
+	 * From 1: devastation and the season on food, a siege on all, war on arms, the local good
+	 * cheaper, a poor province dearer; to two places, within 0.5 to 3.
 	 */
 	static double multiplier(World w, Province p, Category c) {
-		double x = 1 + (c == Category.FOOD_AND_LODGING ? p.devastation / PERCENT : 0);
+		double x = c == Category.FOOD_AND_LODGING ? (1 + p.devastation / PERCENT) * Seasons.FOOD[w.season().ordinal()]
+				: 1;
 		x *= p.siege != null ? SIEGE : 1;
 		x *= c == Category.ARMS_AND_ARMOUR && p.owner != World.NONE && Relations.inWar(w, p.owner) ? WAR_ARMS : 1;
 		x *= c.goods.contains(p.good) ? OWN_GOOD : 1;

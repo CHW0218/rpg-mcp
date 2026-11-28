@@ -111,9 +111,14 @@ class LoreDeedTest {
 							siege.name + " is under siege by " + w.realm(siege.siege.besieger).name + ", month "
 									+ siege.siege.months + "."),
 					List.of(held.get("id"), held.get("weight"), held.get("cause")));
+			// The twenty nearest are offered: each is listed, or twenty as near or nearer are.
+			List<Map<String, Object>> offered = leads(engine, campaign, RANGE);
 			for (Map<String, Object> lead : expected) {
-				assertTrue(leads(engine, campaign, RANGE).stream()
-						.anyMatch(l -> l.entrySet().containsAll(lead.entrySet())), lead::toString);
+				assertTrue(
+						offered.stream().anyMatch(l -> l.entrySet().containsAll(lead.entrySet()))
+								|| offered.size() == 20
+										&& (Integer) offered.getLast().get("days") <= (Integer) lead.get("days"),
+						lead::toString);
 			}
 			List<Integer> nearestFirst = leads(engine, campaign, RANGE).stream().map(l -> (Integer) l.get("days"))
 					.toList();

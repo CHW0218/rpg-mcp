@@ -74,13 +74,19 @@ final class Now {
 		List<Person> people = people(w, here);
 		List<String> present = new ArrayList<>(
 				people.stream().limit(HERE_PEOPLE).map(p -> p.name + ", " + People.office(w, p)).toList());
+		Knowledge k = Knowledge.of(tx, cid, here, World.NONE, null, false);
+		String name = Name.of(k);
 		present.addAll(met(tx, cid, here));
-		present.addAll(asks(tx, cid, w, here));
+		present.addAll(name.equals(Name.STRANGERS) ? List.of() : asks(w, k, here));
 		Places.bands(w, here).stream().limit(HERE_BANDS).forEach(present::add);
 		var m = new LinkedHashMap<String, Object>();
 		m.put("date", Calendar.forCampaign(tx, cid).dateOf(key.clock).get("display"));
-		m.put("at", journey != null ? road(tx, journey) : tx.get("location", key.location).str("name") + ", "
-				+ (owner == null ? "no realm" : owner.name + " (" + wars(tx, cid, owner) + ")"));
+		m.put("season", Seasons.means(w));
+		m.put("at",
+				journey != null ? road(tx, journey)
+						: tx.get("location", key.location).str("name") + ", "
+								+ (owner == null ? "no realm" : owner.name + " (" + wars(tx, cid, owner) + ")")
+								+ "; here the band is called " + name);
 		m.put("here", journey != null ? leg(tx, cid, journey) : present);
 		m.put("open", open(tx, cid, w));
 		m.put("changed", changed(tx, cid, w, days, here, key.clock));
@@ -196,15 +202,10 @@ final class Now {
 	}
 
 	/**
-	 * Where the band is known by name, the holders here whose want weighs 3 or more ask for it
-	 * (code design wants, section 1).
+	 * Where the band has a name, the holders here whose want weighs 3 or more ask for it (code
+	 * design wants, section 1; stage 10, section 6).
 	 */
-	private static List<String> asks(Tx tx, long cid, World w, int here) {
-		Knowledge k = Knowledge.of(tx, cid, here, World.NONE, null, false);
-		if (k.ledger().done.stream()
-				.noneMatch(d -> d.event() != World.NONE && d.deed().seen() == Deeds.Seen.NAMED && k.has(d.event()))) {
-			return List.of();
-		}
+	private static List<String> asks(World w, Knowledge k, int here) {
 		return Wants.of(k, here).stream().filter(x -> x.weight() >= Wants.ASKS && x.end().lead()
 				&& (x.holder().person() == World.NONE || People.where(w, w.person(x.holder().person())) == here))
 				.limit(ASKS)
@@ -271,7 +272,7 @@ final class Now {
 				+ String.join(", ", Ground.routes(w).stream().filter(r -> r.from() == here || r.to() == here).map(r -> {
 					int to = r.from() == here ? r.to() : r.from();
 					return w.provinces[to].name + " (" + Ref.of(Ref.LOCATION, WorldSync.end(bound, to)) + ") "
-							+ r.days() + " days";
+							+ Seasons.days(w, here, to) + " days";
 				}).toList()));
 		return out;
 	}

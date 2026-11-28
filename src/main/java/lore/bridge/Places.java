@@ -87,18 +87,21 @@ final class Places {
 		return Optional.of(place(w, WorldSync.bound(tx, cid), place, Deeds.emptied(tx, cid, place)));
 	}
 
-	/** ROAD: each province after the party's on the shortest road, with its leg's days. */
+	/**
+	 * ROAD: each province after the party's on the shortest road, with its leg's days this season.
+	 */
 	static Map<String, Object> road(World w, Map<String, Long> bound, int[][] days, int from, int to) {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("to", w.provinces[to].name);
-		m.put("days", days[from][to]);
+		int[][] roads = Seasons.roads(w, days);
+		m.put("days", roads[from][to]);
 		int at = from;
 		List<Map<String, Object>> legs = new ArrayList<>();
-		for (int next : Ground.path(w, days, from, to)) {
+		for (int next : Ground.path(w, roads, (a, b) -> Seasons.days(w, a, b), from, to)) {
 			Province p = w.provinces[next];
 			var leg = new LinkedHashMap<String, Object>();
 			leg.put("province", p.name);
-			leg.put("days", Ground.leg(w, at, next));
+			leg.put("days", Seasons.days(w, at, next));
 			leg.put("owner", p.owner == World.NONE ? "no one" : w.realm(p.owner).name);
 			leg.put("state", WorldView.Scale.PROSPERITY.word(p.prosperity) + ", "
 					+ WorldView.Scale.DEVASTATION.word(p.devastation) + ", " + WorldView.Scale.UNREST.word(p.unrest));
@@ -170,11 +173,11 @@ final class Places {
 				+ ".";
 	}
 
-	/** The roads out: each neighbour with its owner and days. */
+	/** The roads out: each neighbour with its owner and days this season. */
 	static List<String> roads(World w, int id) {
 		return Ground.routes(w).stream().filter(r -> r.from() == id || r.to() == id).map(r -> {
 			Province n = w.provinces[r.from() == id ? r.to() : r.from()];
-			return n.name + " (" + WorldView.ownerName(w, n) + "), " + r.days() + " days";
+			return n.name + " (" + WorldView.ownerName(w, n) + "), " + Seasons.days(w, r.from(), r.to()) + " days";
 		}).toList();
 	}
 

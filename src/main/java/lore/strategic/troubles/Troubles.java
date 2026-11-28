@@ -7,9 +7,12 @@ import lore.strategic.model.ComponentKey;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
+import lore.strategic.model.Season;
 import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 import lore.strategic.shared.Changes;
+import lore.strategic.shared.CompanyRoster;
 import lore.strategic.shared.Realms;
 import lore.strategic.shared.Relations;
 
@@ -29,42 +32,53 @@ public final class Troubles {
 	}
 
 	/**
-	 * Yearly, for each owned province outside the deep wild: one roll to begin each kind it lacks,
-	 * then one roll to end each trouble at least 12 months old.
+	 * Yearly, for each owned province outside the deep wild: one roll to end each trouble at least
+	 * 12 months old, by an idle company within 6 road days if the roll falls in the share each such
+	 * company adds (code design stage 10, section 1).
 	 */
 	public static void yearly(World w) {
 		for (Province p : w.provinces) {
-			Realm owner = w.realm(p.owner);
-			if (owner == null || p.wild()) {
+			if (w.realm(p.owner) == null || p.wild()) {
 				continue;
-			}
-			for (TroubleKind kind : TroubleKind.values()) {
-				if (of(p).stream().noneMatch(t -> t.kind() == kind) && w.dice.chance(chance(w, p, owner, kind))) {
-					int severity = 1 + severity(w, p, owner, kind);
-					list(p).add(new Trouble(kind, w.now(), severity));
-					w.log(new Event.TroubleBegan(w.now(), p.id, kind, severity));
-				}
 			}
 			for (Trouble t : of(p)) {
 				boolean army = t.kind() == TroubleKind.BANDITS
 						&& w.armiesAt(p.id).stream().anyMatch(a -> a.realm == p.owner);
-				if (w.now() - t.since() >= TroublesTuning.END_AFTER_MONTHS
-						&& w.dice.chance(endChance(t.kind(), army))) {
-					end(w, p, t.kind(), army ? Event.Ending.ARMY : Event.Ending.FADED);
+				if (w.now() - t.since() < TroublesTuning.END_AFTER_MONTHS) {
+					continue;
+				}
+				List<Realm> near = CompanyRoster.idleWithin(w, p.id, TroublesTuning.COMPANY_DAYS);
+				double roll = w.dice.uniform(), chance = endChance(t.kind(), army);
+				if (roll < chance) {
+					end(w, p, t.kind(), army ? Event.Ending.ARMY : Event.Ending.FADED, World.NONE);
+				} else if (roll < chance + TroublesTuning.COMPANY_END * near.size()) {
+					endByCompany(w, p, t, near.getFirst());
 				}
 			}
 		}
 	}
 
 	/**
-	 * Monthly: bandits and feuds add unrest, beasts devastation up to 40. A province left unowned
-	 * loses its troubles, and one that changed owner its feud.
+	 * Monthly: in an owned province outside the deep wild, a roll to begin each kind it lacks, a
+	 * twelfth of the year's chance by the season's share: beasts twice as likely in winter, bandits
+	 * 1.5 times in autumn, the year's expected count unchanged. Then bandits and feuds add unrest,
+	 * beasts devastation up to 40. A province left unowned loses its troubles, and one that changed
+	 * owner its feud.
 	 */
 	public static void monthly(World w) {
 		for (Province p : w.provinces) {
+			Realm owner = w.realm(p.owner);
+			for (TroubleKind kind : TroubleKind.values()) {
+				if (owner != null && !p.wild() && of(p).stream().noneMatch(t -> t.kind() == kind) && w.dice
+						.chance(chance(w, p, owner, kind) / WorldTuning.MONTHS_PER_YEAR * season(kind, w.season()))) {
+					int severity = 1 + severity(w, p, owner, kind);
+					list(p).add(new Trouble(kind, w.now(), severity));
+					w.log(new Event.TroubleBegan(w.now(), p.id, kind, severity));
+				}
+			}
 			for (Trouble t : of(p)) {
 				if (p.owner == World.NONE || (t.kind() == TroubleKind.FEUD && p.ownerSince > t.since())) {
-					end(w, p, t.kind(), Event.Ending.FADED);
+					end(w, p, t.kind(), Event.Ending.FADED, World.NONE);
 				} else if (t.kind() == TroubleKind.BEASTS) {
 					p.addDevastation(Math.clamp(TroublesTuning.BEASTS_DEVASTATION_CAP - p.devastation, 0,
 							TroublesTuning.BEASTS_DEVASTATION * t.severity()));
@@ -75,10 +89,25 @@ public final class Troubles {
 		}
 	}
 
-	/** Ends the province's trouble of that kind. */
-	public static void end(World w, Province p, TroubleKind kind, Event.Ending by) {
+	/** The season's factor over the year's mean of them. */
+	private static double season(TroubleKind kind, Season s) {
+		double[] factors = TroublesTuning.SEASON[kind.ordinal()];
+		return factors[s.ordinal()] / Arrays.stream(factors).average().orElseThrow();
+	}
+
+	/** Ends the province's trouble of that kind; {@code company} ended it, or NONE. */
+	public static void end(World w, Province p, TroubleKind kind, Event.Ending by, int company) {
 		list(p).removeIf(t -> t.kind() == kind);
-		w.log(new Event.TroubleEnded(w.now(), p.id, kind, by));
+		w.log(new Event.TroubleEnded(w.now(), p.id, kind, by, company));
+	}
+
+	/** The company is paid 40 gp a point of severity and one, as far as the owner can pay. */
+	private static void endByCompany(World w, Province p, Trouble t, Realm company) {
+		Realm owner = w.realm(p.owner);
+		int bounty = Math.min(TroublesTuning.COMPANY_BOUNTY * (t.severity() + 1), Math.max(0, owner.treasury));
+		owner.treasury -= bounty;
+		company.treasury += bounty;
+		end(w, p, t.kind(), Event.Ending.COMPANY, company.id);
 	}
 
 	private static double chance(World w, Province p, Realm owner, TroubleKind kind) {

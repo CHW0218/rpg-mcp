@@ -20,6 +20,8 @@ import lore.strategic.shared.Changes;
  */
 final class Fixture {
 	static final int PROSPERITY = 5;
+	/** A month of summer, where no rule of the seasons applies. */
+	static final int SUMMER = 6;
 	final ScriptedDice dice = new ScriptedDice();
 	final World w = new World(0, dice, World.NONE);
 	/** A running maximum a test may keep. */

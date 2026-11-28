@@ -215,6 +215,7 @@ final class WorldStore {
 		if (drifted) {
 			LOG.log(System.Logger.Level.WARNING, "World of seed " + seed + " no longer matches its stored log hash.");
 		}
+		// Road days without the season: news arrives by them the same whatever month the world is rebuilt in.
 		return new Cached(w, schedule, Ground.days(w), ledger, seed, historyYears, months,
 				storedHash == null ? hash : storedHash, revision, drifted);
 	}

@@ -4,6 +4,10 @@ package lore.strategic.model;
 public final class SiegeProgress {
 	public final int besieger;
 	public int months;
+	/**
+	 * Half a month of progress: a winter month counts for half (code design stage 10, section 4).
+	 */
+	public boolean half;
 
 	public SiegeProgress(int besieger) {
 		this.besieger = besieger;

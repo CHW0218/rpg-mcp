@@ -50,12 +50,15 @@ public final class WarDeclaration {
 				&& !Relations.facesHorde(w, r);
 	}
 
-	/** 0.005 x (1 + mil/3) per month, x 1.5 under a bold ruler and x 0.6 under a cautious one. */
+	/**
+	 * 0.005 x (1 + mil/3) a month, x 1.5 bold, x 0.6 cautious; x 0.25 in winter, x 1.5 in spring.
+	 */
 	static double chance(World w, Realm r) {
 		Person ruler = w.person(r.ruler);
 		int mil = ruler == null ? 0 : ruler.mil;
 		return WarTuning.WAR_CHANCE * (1 + mil / WarTuning.WAR_CHANCE_MIL_DIVISOR)
-				* WarTuning.WAR_CHANCE_TEMPER[Persons.side(w, r, Trait.BOLD)];
+				* WarTuning.WAR_CHANCE_TEMPER[Persons.side(w, r, Trait.BOLD)]
+				* WarTuning.WAR_CHANCE_SEASON[w.season().ordinal()];
 	}
 
 	/** A choice among the options with probability in proportion to weight, by one uniform draw. */

@@ -7,6 +7,7 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.Rounding;
+import lore.strategic.model.Season;
 import lore.strategic.model.SiegeProgress;
 import lore.strategic.model.World;
 import lore.strategic.shared.Armies;
@@ -27,7 +28,7 @@ public final class Sieges {
 		}
 	}
 
-	/** One province's month: progress +1 and 1% attrition, or the siege resets to none. */
+	/** One province's month: progress +1, half in winter, and 1% attrition, or the siege resets. */
 	public static void step(World w, Province p) {
 		Besiegers besiegers = besiegers(w, p);
 		if (besiegers == null) {
@@ -37,7 +38,11 @@ public final class Sieges {
 		if (p.siege == null || p.siege.besieger != besiegers.realm()) {
 			p.siege = new SiegeProgress(besiegers.realm());
 		}
-		p.siege.months++;
+		boolean winter = w.season() == Season.WINTER;
+		p.siege.half ^= winter;
+		if (!winter || !p.siege.half) {
+			p.siege.months++;
+		}
 		for (Army a : besiegers.armies()) {
 			Armies.lose(w, a, Rounding.loss(a.size, WarTuning.SIEGE_ATTRITION));
 		}

@@ -128,6 +128,7 @@ class LoopTest {
 
 	private static double devastationAfterSack(double before) {
 		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
 		Realm attacker = f.kingdom(0, 0);
 		Realm defender = f.kingdom(0, 47, TOWN);
 		f.war(attacker, defender);

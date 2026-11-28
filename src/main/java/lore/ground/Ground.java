@@ -3,6 +3,7 @@ package lore.ground;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.IntBinaryOperator;
 import lore.strategic.model.Army;
 import lore.strategic.model.Person;
 import lore.strategic.model.Province;
@@ -10,6 +11,7 @@ import lore.strategic.model.RealmKind;
 import lore.strategic.model.Site;
 import lore.strategic.model.Terrain;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 
 /** The ground as a view of the strategic state (code design stage 2, section 2). */
 public final class Ground {
@@ -46,7 +48,7 @@ public final class Ground {
 		for (Province p : w.provinces) {
 			for (int n : p.neighbors) {
 				if (n > p.id) {
-					out.add(new Route(p.id, n, days(p.terrain, w.provinces[n].terrain)));
+					out.add(new Route(p.id, n, p.terrain.roadDays(w.provinces[n].terrain)));
 				}
 			}
 		}
@@ -55,16 +57,23 @@ public final class Ground {
 
 	/** Road days between every two provinces, by the shortest path over the routes. */
 	public static int[][] days(World w) {
+		return days(w, (a, b) -> leg(w, a, b));
+	}
+
+	/**
+	 * Road days between every two provinces, by the shortest path, each leg taking {@code leg}
+	 * days.
+	 */
+	public static int[][] days(World w, IntBinaryOperator leg) {
 		int n = w.provinces.length;
 		int[][] d = new int[n][n];
 		for (int i = 0; i < n; i++) {
 			// Half the largest int: a sum of two such stays positive. The grid is connected.
 			Arrays.fill(d[i], Integer.MAX_VALUE / 2);
 			d[i][i] = 0;
-		}
-		for (Route r : routes(w)) {
-			d[r.from()][r.to()] = r.days();
-			d[r.to()][r.from()] = r.days();
+			for (int j : w.provinces[i].neighbors) {
+				d[i][j] = leg.applyAsInt(i, j);
+			}
 		}
 		for (int k = 0; k < n; k++) {
 			for (int i = 0; i < n; i++) {
@@ -77,15 +86,16 @@ public final class Ground {
 	}
 
 	/**
-	 * The provinces on the shortest road after {@code from}, ending with {@code to}: at each step
-	 * the lowest-id neighbour that stays on a shortest path.
+	 * The provinces on the shortest road after {@code from}, ending with {@code to}, over
+	 * {@code days} made with {@code leg}: at each step the lowest-id neighbour that stays on a
+	 * shortest path.
 	 */
-	public static List<Integer> path(World w, int[][] days, int from, int to) {
+	public static List<Integer> path(World w, int[][] days, IntBinaryOperator leg, int from, int to) {
 		List<Integer> out = new ArrayList<>();
 		for (int at = from; at != to;) {
 			int here = at;
 			at = Arrays.stream(w.provinces[here].neighbors).sorted()
-					.filter(n -> leg(w, here, n) + days[n][to] == days[here][to]).findFirst().orElseThrow();
+					.filter(n -> leg.applyAsInt(here, n) + days[n][to] == days[here][to]).findFirst().orElseThrow();
 			out.add(at);
 		}
 		return out;
@@ -93,14 +103,14 @@ public final class Ground {
 
 	/** The road days between two neighbouring provinces. */
 	public static int leg(World w, int a, int b) {
-		return days(w.provinces[a].terrain, w.provinces[b].terrain);
+		return w.provinces[a].terrain.roadDays(w.provinces[b].terrain);
 	}
 
 	/** Minutes from the province's town, or its region where it has none, to a place in it. */
 	public static int minutesFromTown(World w, Place place) {
 		Terrain t = w.provinces[place.province()].terrain;
 		return place.kind() == PlaceKind.FORT ? GroundTuning.FORT_MINUTES : GroundTuning.PATH_MINUTES
-				+ GroundTuning.PATH_MINUTES_PER_LEVEL * (days(t, t) - GroundTuning.ROUTE_DAYS);
+				+ GroundTuning.PATH_MINUTES_PER_LEVEL * (t.roadDays(t) - WorldTuning.ROUTE_DAYS);
 	}
 
 	/** The armies standing in a province, ascending id. */
@@ -126,13 +136,6 @@ public final class Ground {
 		case FALLEN_COURT -> PlaceKind.FALLEN_COURT;
 		case PLAGUE_VILLAGE -> PlaceKind.OTHER;
 		};
-	}
-
-	private static int days(Terrain a, Terrain b) {
-		boolean rough = GroundTuning.ROUGH.contains(a) || GroundTuning.ROUGH.contains(b);
-		boolean mountains = a == Terrain.MOUNTAINS || b == Terrain.MOUNTAINS;
-		return GroundTuning.ROUTE_DAYS + (rough ? GroundTuning.ROUGH_DAYS : 0)
-				+ (mountains ? GroundTuning.MOUNTAIN_DAYS : 0);
 	}
 
 	private static String doing(World w, Army a) {

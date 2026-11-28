@@ -1,146 +1,146 @@
 measure (20 seeds)                                   target            median      min      max  in range  result
-wars started per decade                              2.00 - 6.00         2.13     1.25     3.75       60%  FAIL
-owner changed, year 0 to 50 (%)                      15.00 - 40.00      15.63     6.25    27.08       50%  FAIL
-owner changed, year 50 to 100 (%)                    15.00 - 40.00      14.58     2.08    25.00       40%  FAIL
-owner changed, year 100 to 150 (%)                   15.00 - 40.00       9.38     2.08    33.33       35%  FAIL
-owner changed, year 150 to 200 (%)                   15.00 - 40.00      12.50     0.00    22.92       40%  FAIL
-realms destroyed per century                         2.00 - 6.00         1.50     0.00     4.00       40%  FAIL
-realms founded per century                           2.00 - 6.00         2.50     0.00     4.50       65%  FAIL
-living realms, lowest yearly sample                  6.00 - 16.00        7.00     6.00     9.00      100%  PASS
-living realms, highest yearly sample                 6.00 - 16.00       11.50     8.00    16.00      100%  PASS
-largest realm's share of owned provinces (%)         0.00 - 40.00       20.78    13.51    32.43      100%  PASS
-provinces with devastation >= 50, yearly mean (%)    5.00 - 20.00        2.25     0.99     4.23        0%  FAIL
-rulers per realm per century                         3.00 - 7.00         4.56     3.84     4.77      100%  PASS
-sites per province                                   0.50 - 1.50         1.19     0.81     1.71       90%  FAIL
+wars started per decade                              2.00 - 6.00         2.55     1.45     3.95       80%  FAIL
+owner changed, year 0 to 50 (%)                      15.00 - 40.00      14.58     6.25    22.92       30%  FAIL
+owner changed, year 50 to 100 (%)                    15.00 - 40.00      12.50     2.08    22.92       35%  FAIL
+owner changed, year 100 to 150 (%)                   15.00 - 40.00      12.50     2.08    27.08       20%  FAIL
+owner changed, year 150 to 200 (%)                   15.00 - 40.00       8.33     0.00    20.83       15%  FAIL
+realms destroyed per century                         2.00 - 6.00         1.50     0.00     2.50       25%  FAIL
+realms founded per century                           2.00 - 6.00         2.00     0.00     4.50       65%  FAIL
+living realms, lowest yearly sample                  6.00 - 16.00        7.50     6.00     9.00      100%  PASS
+living realms, highest yearly sample                 6.00 - 16.00       13.00     9.00    15.00      100%  PASS
+largest realm's share of owned provinces (%)         0.00 - 40.00       18.92    15.38    45.95       95%  FAIL
+provinces with devastation >= 50, yearly mean (%)    5.00 - 20.00        2.34     1.31     3.55        0%  FAIL
+rulers per realm per century                         3.00 - 7.00         4.40     3.97     5.17      100%  PASS
+sites per province                                   0.50 - 1.50         1.23     0.69     1.71       80%  FAIL
 unowned provinces (%)                                0.00 - 25.00       22.92    18.75    25.00      100%  PASS
-risings per century                                  5.00 - 25.00       16.75     9.50    26.00       90%  FAIL
-bankruptcies per century                             0.00 - 10.00        0.00     0.00     1.00      100%  PASS
-rulers' deaths per century                           0.00 - Infinity    34.75    21.00    40.00      100%  PASS
-pretenders per century                               0.00 - Infinity     3.00     1.50     4.50      100%  PASS
-coups per century                                    0.00 - Infinity     1.00     0.00     3.00      100%  PASS
-civil wars won by the pretender per century          0.00 - Infinity     0.25     0.00     1.50      100%  PASS
-civil wars won by the crown per century              0.00 - Infinity     1.50     0.00     3.00      100%  PASS
+risings per century                                  5.00 - 25.00       15.25     7.00    37.50       90%  FAIL
+bankruptcies per century                             0.00 - 10.00        0.00     0.00     0.50      100%  PASS
+rulers' deaths per century                           0.00 - Infinity    36.75    23.00    46.00      100%  PASS
+pretenders per century                               0.00 - Infinity     3.00     1.00     6.00      100%  PASS
+coups per century                                    0.00 - Infinity     1.50     0.00     3.00      100%  PASS
+civil wars won by the pretender per century          0.00 - Infinity     0.25     0.00     1.00      100%  PASS
+civil wars won by the crown per century              0.00 - Infinity     1.00     0.00     4.00      100%  PASS
 civil wars ended in partition per century            0.00 - Infinity     1.00     0.00     2.50      100%  PASS
-SINGLE_HEIR: realm-years in civil war (%)            0.00 - Infinity     0.41     0.00     1.58      100%  PASS
-SINGLE_HEIR: mean reign (years)                      0.00 - Infinity    26.52    21.42    32.52      100%  PASS
-SINGLE_HEIR: reigns ended by deposition (%)          0.00 - Infinity     2.57     0.00    10.34      100%  PASS
-ELECTIVE: realm-years in civil war (%)               0.00 - Infinity     1.31     0.00     2.77      100%  PASS
-ELECTIVE: mean reign (years)                         0.00 - Infinity    23.89    20.13    31.75      100%  PASS
-ELECTIVE: reigns ended by deposition (%)             0.00 - Infinity     1.47     0.00     7.69      100%  PASS
+SINGLE_HEIR: realm-years in civil war (%)            0.00 - Infinity     0.52     0.00     1.79      100%  PASS
+SINGLE_HEIR: mean reign (years)                      0.00 - Infinity    26.98    20.78    29.83      100%  PASS
+SINGLE_HEIR: reigns ended by deposition (%)          0.00 - Infinity     2.99     0.00     9.52      100%  PASS
+ELECTIVE: realm-years in civil war (%)               0.00 - Infinity     1.25     0.00     2.59      100%  PASS
+ELECTIVE: mean reign (years)                         0.00 - Infinity    23.22    19.41    29.30      100%  PASS
+ELECTIVE: reigns ended by deposition (%)             0.00 - Infinity     2.57     0.00     8.82      100%  PASS
 NONE: realm-years in civil war (%)                   0.00 - Infinity     0.00     0.00     0.00      100%  PASS
 NONE: mean reign (years)                             0.00 - Infinity     0.00     0.00     0.00      100%  PASS
 NONE: reigns ended by deposition (%)                 0.00 - Infinity     0.00     0.00     0.00      100%  PASS
-realm size, yearly mean (provinces)                  0.00 - Infinity     4.10     3.37     5.61      100%  PASS
-largest realm size (provinces)                       0.00 - Infinity     9.00     7.00    14.00      100%  PASS
-largest realm's share at its peak (%)                0.00 - Infinity    24.32    17.95    37.84      100%  PASS
-rolls at a ruler's death, made                       0.00 - Infinity    52.00    33.00    58.00      100%  PASS
-rolls at a ruler's death, fired                      0.00 - Infinity     7.00     2.00    11.00      100%  PASS
-rolls while uneasy, made                             0.00 - Infinity    48.00     0.00   456.00      100%  PASS
-rolls while uneasy, fired                            0.00 - Infinity     2.00     0.00     4.00      100%  PASS
-realm-years at step 1 (%)                            0.00 - Infinity    15.10    10.18    23.63      100%  PASS
-realm-years at step 2 (%)                            0.00 - Infinity    11.35     5.84    21.24      100%  PASS
-realm-years at step 3 (%)                            0.00 - Infinity    22.55    13.73    32.00      100%  PASS
-realm-years at step 4 (%)                            0.00 - Infinity    23.26    11.99    27.08      100%  PASS
-realm-years at step 5 (%)                            0.00 - Infinity    25.70    15.56    33.68      100%  PASS
-edge losses per century                              0.00 - Infinity     5.50     1.50     9.00      100%  PASS
-fallings-apart per century                           0.00 - Infinity     1.00     0.00     2.50      100%  PASS
-lairs formed per century                             0.00 - Infinity    13.00     6.00    16.00      100%  PASS
-lairs cleared per century                            0.00 - Infinity    11.50     5.50    15.50      100%  PASS
-hordes arrived per century                           0.00 - Infinity     1.00     0.00     3.00      100%  PASS
-hordes broken per century                            0.00 - Infinity     2.50     1.50     4.50      100%  PASS
+realm size, yearly mean (provinces)                  0.00 - Infinity     3.84     3.34     5.46      100%  PASS
+largest realm size (provinces)                       0.00 - Infinity     9.00     7.00    18.00      100%  PASS
+largest realm's share at its peak (%)                0.00 - Infinity    24.00    18.92    48.65      100%  PASS
+rolls at a ruler's death, made                       0.00 - Infinity    52.00    28.00    62.00      100%  PASS
+rolls at a ruler's death, fired                      0.00 - Infinity     8.00     4.00    11.00      100%  PASS
+rolls while uneasy, made                             0.00 - Infinity    81.50     0.00   221.00      100%  PASS
+rolls while uneasy, fired                            0.00 - Infinity     1.00     0.00     6.00      100%  PASS
+realm-years at step 1 (%)                            0.00 - Infinity    13.73     6.42    22.49      100%  PASS
+realm-years at step 2 (%)                            0.00 - Infinity    12.27     6.83    17.26      100%  PASS
+realm-years at step 3 (%)                            0.00 - Infinity    22.19    17.93    32.64      100%  PASS
+realm-years at step 4 (%)                            0.00 - Infinity    23.38    16.56    34.49      100%  PASS
+realm-years at step 5 (%)                            0.00 - Infinity    27.19    22.21    35.71      100%  PASS
+edge losses per century                              0.00 - Infinity     4.75     2.00    12.50      100%  PASS
+fallings-apart per century                           0.00 - Infinity     1.50     0.00     3.00      100%  PASS
+lairs formed per century                             0.00 - Infinity    13.00     8.00    24.00      100%  PASS
+lairs cleared per century                            0.00 - Infinity    12.00     8.00    23.00      100%  PASS
+hordes arrived per century                           0.00 - Infinity     1.25     0.00     2.50      100%  PASS
+hordes broken per century                            0.00 - Infinity     2.75     1.50     4.00      100%  PASS
 hordes settled per century                           0.00 - Infinity     0.00     0.00     0.00      100%  PASS
-realms founded by companies per century              0.00 - Infinity     0.00     0.00     0.50      100%  PASS
-exiles who returned per century                      0.00 - Infinity     0.00     0.00     1.00      100%  PASS
-troubles begun per century, bandits                  0.00 - Infinity   124.25    92.50   147.50      100%  PASS
-troubles begun per century, beasts                   0.00 - Infinity   157.00   134.50   187.00      100%  PASS
-troubles begun per century, feud                     0.00 - Infinity    70.75    62.00    94.00      100%  PASS
-troubles standing, yearly mean                       0.00 - Infinity     8.79     8.06     9.80      100%  PASS
-wars declared per 100 realm-years, BOLD              0.00 - Infinity     2.78     0.32     7.14      100%  PASS
-wars declared per 100 realm-years, CAUTIOUS          0.00 - Infinity     1.64     0.00     4.41      100%  PASS
-alliances per 100 realm-years, TRUSTING              0.00 - Infinity     1.21     0.23     2.43      100%  PASS
+realms founded by companies per century              0.00 - Infinity     0.00     0.00     1.00      100%  PASS
+exiles who returned per century                      0.00 - Infinity     0.00     0.00     0.50      100%  PASS
+troubles begun per century, bandits                  0.00 - Infinity   121.00    87.50   144.00      100%  PASS
+troubles begun per century, beasts                   0.00 - Infinity   157.25   134.50   193.50      100%  PASS
+troubles begun per century, feud                     0.00 - Infinity    70.00    64.00    79.50      100%  PASS
+troubles standing, yearly mean                       0.00 - Infinity    11.42    10.02    12.42      100%  PASS
+wars declared per 100 realm-years, BOLD              0.00 - Infinity     3.41     0.00     6.78      100%  PASS
+wars declared per 100 realm-years, CAUTIOUS          0.00 - Infinity     1.63     0.62     2.96      100%  PASS
+alliances per 100 realm-years, TRUSTING              0.00 - Infinity     1.26     0.00     2.79      100%  PASS
 alliances per 100 realm-years, SUSPICIOUS            0.00 - Infinity     0.00     0.00     0.00      100%  PASS
-people 0: rulers BOLD (%)                            0.00 - Infinity    15.53     0.00    39.13      100%  PASS
-people 0: rulers CAUTIOUS (%)                        0.00 - Infinity    20.23     9.68    35.00      100%  PASS
-people 0: rulers OPEN_HANDED (%)                     0.00 - Infinity    12.88     0.00    40.91      100%  PASS
-people 0: rulers GRASPING (%)                        0.00 - Infinity    21.98     4.76    39.39      100%  PASS
-people 0: rulers PLAIN (%)                           0.00 - Infinity    18.35     2.27    32.00      100%  PASS
-people 0: rulers GUARDED (%)                         0.00 - Infinity    16.20     6.90    40.74      100%  PASS
-people 0: rulers PATIENT (%)                         0.00 - Infinity    15.21     3.45    31.82      100%  PASS
-people 0: rulers WRATHFUL (%)                        0.00 - Infinity    21.16     0.00    33.33      100%  PASS
-people 0: rulers TRUSTING (%)                        0.00 - Infinity    18.61     4.55    42.86      100%  PASS
-people 0: rulers SUSPICIOUS (%)                      0.00 - Infinity    16.20     3.70    45.71      100%  PASS
-people 0: rulers PROUD (%)                           0.00 - Infinity    28.17    13.64    36.36      100%  PASS
-people 0: rulers HUMBLE (%)                          0.00 - Infinity     9.09     0.00    24.00      100%  PASS
-people 0: rulers DEVOUT (%)                          0.00 - Infinity    18.50     7.41    36.36      100%  PASS
-people 0: rulers WORLDLY (%)                         0.00 - Infinity    15.69     4.35    27.27      100%  PASS
-people 0: rulers RESTLESS (%)                        0.00 - Infinity    18.77     0.00    38.64      100%  PASS
-people 0: rulers CONTENT (%)                         0.00 - Infinity    21.58     6.82    35.90      100%  PASS
-people 1: rulers BOLD (%)                            0.00 - Infinity    18.20     3.45    31.82      100%  PASS
-people 1: rulers CAUTIOUS (%)                        0.00 - Infinity    17.91     0.00    37.50      100%  PASS
-people 1: rulers OPEN_HANDED (%)                     0.00 - Infinity    14.04     0.00    50.00      100%  PASS
-people 1: rulers GRASPING (%)                        0.00 - Infinity    22.05     0.00    55.17      100%  PASS
-people 1: rulers PLAIN (%)                           0.00 - Infinity    16.95     0.00    50.00      100%  PASS
-people 1: rulers GUARDED (%)                         0.00 - Infinity    18.02     0.00    32.26      100%  PASS
-people 1: rulers PATIENT (%)                         0.00 - Infinity    18.01     4.17    55.56      100%  PASS
-people 1: rulers WRATHFUL (%)                        0.00 - Infinity    16.40     0.00    30.00      100%  PASS
-people 1: rulers TRUSTING (%)                        0.00 - Infinity    23.27     8.33    47.37      100%  PASS
-people 1: rulers SUSPICIOUS (%)                      0.00 - Infinity    10.56     0.00    27.59      100%  PASS
-people 1: rulers PROUD (%)                           0.00 - Infinity    22.48     0.00    36.84      100%  PASS
-people 1: rulers HUMBLE (%)                          0.00 - Infinity    16.51     0.00    36.67      100%  PASS
-people 1: rulers DEVOUT (%)                          0.00 - Infinity    17.75     0.00    29.17      100%  PASS
-people 1: rulers WORLDLY (%)                         0.00 - Infinity    21.78     9.68    45.45      100%  PASS
-people 1: rulers RESTLESS (%)                        0.00 - Infinity    17.71     4.35    36.36      100%  PASS
-people 1: rulers CONTENT (%)                         0.00 - Infinity    13.79     0.00    43.48      100%  PASS
-people 2: rulers BOLD (%)                            0.00 - Infinity    14.84     0.00    42.86      100%  PASS
-people 2: rulers CAUTIOUS (%)                        0.00 - Infinity    16.20     0.00    50.00      100%  PASS
-people 2: rulers OPEN_HANDED (%)                     0.00 - Infinity    13.38     0.00    33.33      100%  PASS
-people 2: rulers GRASPING (%)                        0.00 - Infinity    22.63     4.00    57.14      100%  PASS
-people 2: rulers PLAIN (%)                           0.00 - Infinity    22.65     0.00    50.00      100%  PASS
-people 2: rulers GUARDED (%)                         0.00 - Infinity    15.83     0.00    38.46      100%  PASS
-people 2: rulers PATIENT (%)                         0.00 - Infinity    15.69     0.00    50.00      100%  PASS
-people 2: rulers WRATHFUL (%)                        0.00 - Infinity    17.52     0.00    57.14      100%  PASS
-people 2: rulers TRUSTING (%)                        0.00 - Infinity    19.81     0.00    41.18      100%  PASS
-people 2: rulers SUSPICIOUS (%)                      0.00 - Infinity    12.77     0.00    47.06      100%  PASS
-people 2: rulers PROUD (%)                           0.00 - Infinity    36.88    14.29    71.43      100%  PASS
-people 2: rulers HUMBLE (%)                          0.00 - Infinity     7.29     0.00    29.41      100%  PASS
-people 2: rulers DEVOUT (%)                          0.00 - Infinity    17.65     0.00    57.14      100%  PASS
-people 2: rulers WORLDLY (%)                         0.00 - Infinity    15.19     0.00    30.43      100%  PASS
-people 2: rulers RESTLESS (%)                        0.00 - Infinity    17.16     0.00    66.67      100%  PASS
-people 2: rulers CONTENT (%)                         0.00 - Infinity    13.39     0.00    31.25      100%  PASS
-people 3: rulers BOLD (%)                            0.00 - Infinity    16.03     0.00    30.00      100%  PASS
-people 3: rulers CAUTIOUS (%)                        0.00 - Infinity    18.90     5.00    57.14      100%  PASS
-people 3: rulers OPEN_HANDED (%)                     0.00 - Infinity    19.81     0.00    42.86      100%  PASS
-people 3: rulers GRASPING (%)                        0.00 - Infinity    20.00     0.00    40.00      100%  PASS
-people 3: rulers PLAIN (%)                           0.00 - Infinity    18.33     0.00    40.00      100%  PASS
-people 3: rulers GUARDED (%)                         0.00 - Infinity    21.11     0.00    40.00      100%  PASS
-people 3: rulers PATIENT (%)                         0.00 - Infinity    17.69     0.00    38.46      100%  PASS
-people 3: rulers WRATHFUL (%)                        0.00 - Infinity    17.07     0.00    36.00      100%  PASS
-people 3: rulers TRUSTING (%)                        0.00 - Infinity    20.00     0.00    55.00      100%  PASS
-people 3: rulers SUSPICIOUS (%)                      0.00 - Infinity     8.71     0.00    33.33      100%  PASS
-people 3: rulers PROUD (%)                           0.00 - Infinity    18.33     0.00    30.00      100%  PASS
-people 3: rulers HUMBLE (%)                          0.00 - Infinity    14.29     0.00    44.44      100%  PASS
-people 3: rulers DEVOUT (%)                          0.00 - Infinity    23.44     4.17    54.55      100%  PASS
-people 3: rulers WORLDLY (%)                         0.00 - Infinity    22.65     0.00    54.17      100%  PASS
-people 3: rulers RESTLESS (%)                        0.00 - Infinity    17.07     0.00    55.56      100%  PASS
-people 3: rulers CONTENT (%)                         0.00 - Infinity    21.35     0.00    38.10      100%  PASS
+people 0: rulers BOLD (%)                            0.00 - Infinity    15.00     0.00    35.00      100%  PASS
+people 0: rulers CAUTIOUS (%)                        0.00 - Infinity    19.68     5.41    44.74      100%  PASS
+people 0: rulers OPEN_HANDED (%)                     0.00 - Infinity    15.00     4.76    42.86      100%  PASS
+people 0: rulers GRASPING (%)                        0.00 - Infinity    19.20     3.85    31.03      100%  PASS
+people 0: rulers PLAIN (%)                           0.00 - Infinity    22.72     0.00    34.78      100%  PASS
+people 0: rulers GUARDED (%)                         0.00 - Infinity    19.09     7.69    47.06      100%  PASS
+people 0: rulers PATIENT (%)                         0.00 - Infinity    18.99     5.88    43.75      100%  PASS
+people 0: rulers WRATHFUL (%)                        0.00 - Infinity    16.40     8.70    48.65      100%  PASS
+people 0: rulers TRUSTING (%)                        0.00 - Infinity    14.96     2.94    43.24      100%  PASS
+people 0: rulers SUSPICIOUS (%)                      0.00 - Infinity    19.38     4.76    44.00      100%  PASS
+people 0: rulers PROUD (%)                           0.00 - Infinity    24.23     9.38    38.71      100%  PASS
+people 0: rulers HUMBLE (%)                          0.00 - Infinity    11.45     2.63    26.09      100%  PASS
+people 0: rulers DEVOUT (%)                          0.00 - Infinity    20.95     9.68    37.50      100%  PASS
+people 0: rulers WORLDLY (%)                         0.00 - Infinity    16.93     0.00    32.00      100%  PASS
+people 0: rulers RESTLESS (%)                        0.00 - Infinity    19.38     2.50    38.10      100%  PASS
+people 0: rulers CONTENT (%)                         0.00 - Infinity    18.92     4.76    31.25      100%  PASS
+people 1: rulers BOLD (%)                            0.00 - Infinity    14.09     0.00    35.71      100%  PASS
+people 1: rulers CAUTIOUS (%)                        0.00 - Infinity    19.23     0.00    36.36      100%  PASS
+people 1: rulers OPEN_HANDED (%)                     0.00 - Infinity    16.44     0.00    35.71      100%  PASS
+people 1: rulers GRASPING (%)                        0.00 - Infinity    16.78     0.00    32.14      100%  PASS
+people 1: rulers PLAIN (%)                           0.00 - Infinity    21.64     0.00    43.18      100%  PASS
+people 1: rulers GUARDED (%)                         0.00 - Infinity    15.10     4.55    31.58      100%  PASS
+people 1: rulers PATIENT (%)                         0.00 - Infinity    14.29     0.00    46.15      100%  PASS
+people 1: rulers WRATHFUL (%)                        0.00 - Infinity    19.07     7.41    36.84      100%  PASS
+people 1: rulers TRUSTING (%)                        0.00 - Infinity    30.60    11.54    48.65      100%  PASS
+people 1: rulers SUSPICIOUS (%)                      0.00 - Infinity    11.43     0.00    62.50      100%  PASS
+people 1: rulers PROUD (%)                           0.00 - Infinity    15.59     7.69    50.00      100%  PASS
+people 1: rulers HUMBLE (%)                          0.00 - Infinity    17.79     0.00    30.77      100%  PASS
+people 1: rulers DEVOUT (%)                          0.00 - Infinity    21.68     0.00    38.10      100%  PASS
+people 1: rulers WORLDLY (%)                         0.00 - Infinity    20.71     4.76    42.11      100%  PASS
+people 1: rulers RESTLESS (%)                        0.00 - Infinity    14.09     5.26    53.85      100%  PASS
+people 1: rulers CONTENT (%)                         0.00 - Infinity    14.21     0.00    38.89      100%  PASS
+people 2: rulers BOLD (%)                            0.00 - Infinity    19.15     5.26    57.14      100%  PASS
+people 2: rulers CAUTIOUS (%)                        0.00 - Infinity    15.38     0.00    42.86      100%  PASS
+people 2: rulers OPEN_HANDED (%)                     0.00 - Infinity    12.02     0.00    47.06      100%  PASS
+people 2: rulers GRASPING (%)                        0.00 - Infinity    21.64     5.26    52.63      100%  PASS
+people 2: rulers PLAIN (%)                           0.00 - Infinity    17.91    10.53    31.25      100%  PASS
+people 2: rulers GUARDED (%)                         0.00 - Infinity    17.15     0.00    37.50      100%  PASS
+people 2: rulers PATIENT (%)                         0.00 - Infinity    20.53     0.00    42.11      100%  PASS
+people 2: rulers WRATHFUL (%)                        0.00 - Infinity    21.34     0.00    42.11      100%  PASS
+people 2: rulers TRUSTING (%)                        0.00 - Infinity    21.34     0.00    55.56      100%  PASS
+people 2: rulers SUSPICIOUS (%)                      0.00 - Infinity    14.84     0.00    34.62      100%  PASS
+people 2: rulers PROUD (%)                           0.00 - Infinity    22.65     0.00    37.50      100%  PASS
+people 2: rulers HUMBLE (%)                          0.00 - Infinity     8.82     0.00    28.57      100%  PASS
+people 2: rulers DEVOUT (%)                          0.00 - Infinity    14.71     0.00    38.46      100%  PASS
+people 2: rulers WORLDLY (%)                         0.00 - Infinity    23.08     0.00    43.75      100%  PASS
+people 2: rulers RESTLESS (%)                        0.00 - Infinity    16.23     0.00    42.86      100%  PASS
+people 2: rulers CONTENT (%)                         0.00 - Infinity    14.84     0.00    40.00      100%  PASS
+people 3: rulers BOLD (%)                            0.00 - Infinity    16.03     0.00    29.17      100%  PASS
+people 3: rulers CAUTIOUS (%)                        0.00 - Infinity    19.69     4.17    41.67      100%  PASS
+people 3: rulers OPEN_HANDED (%)                     0.00 - Infinity    13.94     0.00    37.50      100%  PASS
+people 3: rulers GRASPING (%)                        0.00 - Infinity    18.33     0.00    46.15      100%  PASS
+people 3: rulers PLAIN (%)                           0.00 - Infinity    17.42     4.35    38.10      100%  PASS
+people 3: rulers GUARDED (%)                         0.00 - Infinity    19.09     4.76    50.00      100%  PASS
+people 3: rulers PATIENT (%)                         0.00 - Infinity    17.42     0.00    38.46      100%  PASS
+people 3: rulers WRATHFUL (%)                        0.00 - Infinity    19.09     0.00    30.43      100%  PASS
+people 3: rulers TRUSTING (%)                        0.00 - Infinity    23.08     0.00    53.33      100%  PASS
+people 3: rulers SUSPICIOUS (%)                      0.00 - Infinity    16.03     0.00    41.67      100%  PASS
+people 3: rulers PROUD (%)                           0.00 - Infinity    17.79     0.00    33.33      100%  PASS
+people 3: rulers HUMBLE (%)                          0.00 - Infinity    16.67     0.00    34.78      100%  PASS
+people 3: rulers DEVOUT (%)                          0.00 - Infinity    17.03     0.00    50.00      100%  PASS
+people 3: rulers WORLDLY (%)                         0.00 - Infinity    23.08     0.00    50.00      100%  PASS
+people 3: rulers RESTLESS (%)                        0.00 - Infinity    17.03     8.33    40.00      100%  PASS
+people 3: rulers CONTENT (%)                         0.00 - Infinity    14.84     0.00    32.00      100%  PASS
 
-seed 1  9ff9ea7c2c7fb9721207ef5311d2ecc437ca788c7a65dbe3d36f8c55e4633c29
-seed 2  f12a8ab2601e97bd7b3ff7af33294ff2376292f9d3e3f62c553ec15b4e0c9106
-seed 3  f661ca93392ce18cd6cd8df96f753936c8834aae013bf5c96810ee777ec727f9
-seed 4  9d9c06470e54ccc3e37beec4634c7bd8527a92d698b8f95050de7e89bb1b2cbf
-seed 5  b0e336c5d2ed5f4d066b8bea0d6d251d55eb2ba600fd23494313295d5af58dfe
-seed 6  a7cec432d1650e636caa49f8b2792360c1abf6b4ba24ffb2c299812e79218b2d
-seed 7  a00170203225708ce8e73b6377e1bdb737f2103bc0984db0f3f145017e3fac1a
-seed 8  d70f7bb8c5faf326a6a982aa1fa11d9742fe2c4f23f970aeea3a36173e7f7adb
-seed 9  a50847fd33b2866887b694aa788bbf50361458cc8679dedb2ea0ded91240eb3d
-seed 10  c33eb46ae8bf1ce5d9026e76309a83ee0b18ac7bcdb7838708ccb3dfa7ecd229
-seed 11  80278ba94e1213456d278d0d641bfb03165eae85a6776a16ba96bbd7a75ebc2d
-seed 12  b684be9f8c926cc2e3bd043331256d3b914945fa32f09b4c951e83fd9024c77d
-seed 13  7d732806e86489aa0bab57943f82e7e16a09ba3cf44e0795bf6f8de12d0d4905
-seed 14  029d2c02641e4e7157195c3b7223b0254d7436370ba8143a79b84fc9b90b2179
-seed 15  3efcfa16a1f36b35ac90b78208bd8418a2c94dc8749239a2f82a8a2ab842997c
-seed 16  2f4e7eaebdaa0d0c99f667f3428596266cbeebcb97ac3d55ffa8b20a1826ec5d
-seed 17  43f4ceb0470d6bd99e0eee706976bb2a7fe8a6490aacab54b00e3ca8de0de530
-seed 18  75a082e504922feaed105c72c2f8a6d26d398970645619b20ac6d1043ab55108
-seed 19  8aafa3812f54a29dd789a2d71475f2e5c059ed4d96dd017e142b78a3872247b2
-seed 20  fde63bf952b4fddd2879f90d3d0f5e6030e27d1ea85c93ef3223ceef92310ea6
+seed 1  edd6bf9f2e68d8fedb26c0af711ddae5fba4a261fdd6c14a6ba4aa79b220b340
+seed 2  1667cf25c09264f0f40101f52ccb1272c73aa4ae5d717ad51bbaf7b4a9c480f6
+seed 3  c1b201bffd55bc177a34070d3eec12061b329f810fbc666c976a47d1f7e3ddda
+seed 4  5dc103544996652a0aa34219f68c1b1113d65389ea9dd00331ece49fca818caf
+seed 5  7c80601b4d5ce427efc27daf7c29fc7d636e327b5bcff2f9a5eaba202a2e2e58
+seed 6  d4dde149a97fee3c458def0e5d3095b73ea5875d41ff7d2d5faa70b6c9b83c28
+seed 7  963eccdb753106239ae714a9c077d9dcafe1dc6d6381832ef8b55cb70e8b5a7b
+seed 8  1ed646f45fcc7ccae1111e3b1f9e4182ca860fea0a41f72f819b17277f33e2ce
+seed 9  1566f9f82cb6c18f08122da154378b77e0e8656b7585507b9cceebed2a3794d1
+seed 10  9aeab33d4dbb5cd828640b353f048889d53c23ca3f0de1a04cb571705317ed8a
+seed 11  69e5e8b6d87020bcc1cd93e208f06ff2804794d58b44a3947495450bd723c9c6
+seed 12  ccec7a8a0ffa2cc83e6d2f80bdfcbde70173739ee65c18665c971e4fe5300b98
+seed 13  a52a0586250948c5c61239afc10751ea17b69e651193bd29b75ff167a8ab06fe
+seed 14  fb66ef6e4a109b9f1b12da2cc4722b0134b3ee4403b13c63adc500bdd9cd0a93
+seed 15  5956f0479716f9f52c941a1d185bd6ed5dcf360f24649935d8ea9685b9548c24
+seed 16  9b542cdbbf72278fc5198cf0c292eb5d5847c37f4297695cefffe1743e512e12
+seed 17  1fc21e0b1c6330b1534be1bb11b590bfb5eb50b6ff0de6d8d56bfb8740cfd39e
+seed 18  8e8517ac53a916a250c984e8cb12975c255e3f3fd96988ca6d3abf20389b8f6a
+seed 19  6794452a9a6f0dd0f352b6040f34604c5df14a9dd16fd633f384b3665f69aeac
+seed 20  9631c2d584514530fb039b1379773a0e32cdb70692f695c7b11ac54ef43bc477

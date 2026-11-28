@@ -84,7 +84,9 @@ class LoreWorkTest {
 
 			long cid = Ref.id(campaign, Ref.CAMPAIGN);
 			long clock = engine.db().read(tx -> GameTime.currentSeq(tx, cid));
-			long arrival = clock - clock % MINUTES_PER_DAY + k.days()[k.paid().id] * (long) MINUTES_PER_DAY;
+			// News arrives by the roads without the season.
+			long arrival = clock - clock % MINUTES_PER_DAY
+					+ Ground.days(w)[k.town().id][k.paid().id] * (long) MINUTES_PER_DAY;
 			engine.sessions().advanceTime(op(), campaign, (int) (arrival - clock - 1), "almost");
 			assertFalse(news(engine, campaign).contains(trace));
 			engine.sessions().advanceTime(op(), campaign, 1, "arrived");
@@ -187,7 +189,8 @@ class LoreWorkTest {
 	}
 
 	private static Work work(World w) {
-		int[][] roads = Ground.days(w);
+		// Leads and roads give this season's days.
+		int[][] roads = Worlds.roads(w);
 		for (Province t : w.provinces) {
 			int[] days = roads[t.id];
 			Realm owner = w.realm(t.owner);
@@ -198,9 +201,19 @@ class LoreWorkTest {
 			Place ruin = Arrays.stream(w.provinces).filter(p -> days[p.id] <= RANGE && quiet(w, p))
 					.flatMap(p -> Ground.places(w, p.id).stream()).filter(p -> p.kind() == PlaceKind.RUIN).findFirst()
 					.orElse(null);
-			Province far = Arrays.stream(w.provinces)
-					.filter(p -> !p.wild() && Ground.path(w, roads, t.id, p.id).size() == 2 && Ground
-							.path(w, roads, t.id, p.id).stream().anyMatch(q -> !Troubles.of(w.provinces[q]).isEmpty()))
+			Province far = Arrays
+					.stream(w.provinces).filter(
+							p -> !p.wild()
+									&& Ground.path(w, roads,
+											(a, b) -> w.provinces[a].terrain.roadDays(w.provinces[b].terrain,
+													w.season()),
+											t.id, p.id).size() == 2
+									&& Ground
+											.path(w, roads,
+													(a, b) -> w.provinces[a].terrain.roadDays(w.provinces[b].terrain,
+															w.season()),
+													t.id, p.id)
+											.stream().anyMatch(q -> !Troubles.of(w.provinces[q]).isEmpty()))
 					.findFirst().orElse(null);
 			if (!t.wild() && owner != null && owner.kind.landed() && paid != null && poor != null && ruin != null
 					&& far != null) {

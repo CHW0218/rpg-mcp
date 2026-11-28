@@ -64,10 +64,14 @@ record Holds(int coin, List<Thing> things, String inIt, int people, List<String>
 	}
 
 	/**
-	 * A thing in the site: what it is and whence, the office that buys it, its worth, and whose it
-	 * was (NONE).
+	 * A thing in the site: what it is and whence, the office that buys it, its worth, whose it was
+	 * (NONE), and what they give to have it back: twice its worth, or a relic's sum.
 	 */
-	record Thing(String what, String buyer, int worth, int claimant) {
+	record Thing(String what, String buyer, int worth, int claimant, int owed) {
+		Thing(String what, String buyer, int worth, int claimant) {
+			this(what, buyer, worth, claimant, 2 * worth);
+		}
+
 		@Override
 		public String toString() {
 			return what + "; the " + buyer + " buys such things";
@@ -151,6 +155,7 @@ record Holds(int coin, List<Thing> things, String inIt, int people, List<String>
 		}
 		default -> in = Places.strength(site.tier()) + " of beasts";
 		}
+		Relics.of(w, site).forEach(r -> things.add(r.thing()));
 		in = denning(w, p, site).orElse(in);
 		return new Holds(emptied ? 0 : figure * factor / FACTOR_DIVISOR, emptied ? List.of() : things, in, people,
 				rules);

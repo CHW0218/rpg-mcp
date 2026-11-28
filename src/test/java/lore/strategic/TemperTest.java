@@ -15,9 +15,11 @@ import lore.strategic.kernel.Registry;
 import lore.strategic.kernel.Schedule;
 import lore.strategic.model.Cause;
 import lore.strategic.model.Claim;
+import lore.strategic.model.Event;
 import lore.strategic.model.ModKind;
 import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
+import lore.strategic.model.Season;
 import lore.strategic.model.SeededDice;
 import lore.strategic.model.Trait;
 import lore.strategic.model.Value;
@@ -48,6 +50,28 @@ class TemperTest {
 		assertTrue(declares(Trait.CAUTIOUS, 0, 0.0059) && !declares(Trait.CAUTIOUS, 0, 0.006));
 		assertTrue(declares(Trait.PLAIN, 1000, 0) && !declares(Trait.CAUTIOUS, 1000, 0));
 		assertTrue(declares(Trait.BOLD, 1222, 0) && !declares(Trait.PLAIN, 1222, 0));
+	}
+
+	/** Design stage 10, section 4: the chance is x 0.25 in winter and x 1.5 in spring. */
+	@Test
+	void warIsRarerInWinterAndCommonerInSpring() {
+		int winter = WarTuning.OPENING_PEACE_MONTHS, spring = winter + 2;
+		assertTrue(declares(Trait.PLAIN, 0, 0.0024, winter) && !declares(Trait.PLAIN, 0, 0.0025, winter));
+		assertTrue(declares(Trait.PLAIN, 0, 0.0149, spring) && !declares(Trait.PLAIN, 0, 0.0151, spring));
+	}
+
+	/**
+	 * Over 200 years on five seeds, winter sees fewer than a third of the wars declared in spring.
+	 */
+	@Test
+	void winterSeesFewerThanAThirdOfTheWarsOfSpring() {
+		int[] wars = new int[Season.values().length];
+		for (long seed = 1; seed <= 5; seed++) {
+			Simulation.run(seed, 200, World.NONE).log.events().stream().filter(e -> e instanceof Event.WarDeclared)
+					.forEach(e -> wars[Season.of(Math.floorMod(e.month(), WorldTuning.MONTHS_PER_YEAR) + 1)
+							.ordinal()]++);
+		}
+		assertTrue(3 * wars[Season.WINTER.ordinal()] < wars[Season.SPRING.ordinal()], wars[0] + " to " + wars[1]);
 	}
 
 	/** A defender 33 behind yields at exhaustion 8, at 11 if proud, at 6 if humble. */
@@ -188,15 +212,21 @@ class TemperTest {
 		return w.stats.warsStarted;
 	}
 
-	/** At month 24, a kingdom at 9 with 1100 men and a claim on 10 faces a kingdom at 10. */
+	/**
+	 * At month 30, in summer, a kingdom at 9 with 1100 men and a claim on 10 faces a kingdom at 10.
+	 */
 	private static boolean declares(Trait t, int defenderArmy, double draw) {
+		return declares(t, defenderArmy, draw, WarTuning.OPENING_PEACE_MONTHS + Fixture.SUMMER);
+	}
+
+	private static boolean declares(Trait t, int defenderArmy, double draw, int month) {
 		Fixture f = new Fixture();
 		Realm attacker = ruledBy(f, f.kingdom(0, 9), t);
 		f.army(f.kingdom(0, 10), defenderArmy, 10);
 		attacker.claims.put(10, new Claim(Cause.CLAIM, World.NONE));
 		attacker.treasury = 1000;
 		f.army(attacker, 1100, 9);
-		f.w.month = WarTuning.OPENING_PEACE_MONTHS;
+		f.w.month = month;
 		f.dice.draws(draw);
 		act(new WarModule(), WarTuning.ACT_DECLARE_WAR).attempt(f.w, attacker);
 		return !f.w.wars.isEmpty();

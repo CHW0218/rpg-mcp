@@ -67,6 +67,33 @@ public final class Worlds {
 				.toList();
 	}
 
+	/**
+	 * A relic as its site holds it: its find's id, what it is, who would have it back, for how
+	 * much.
+	 */
+	public record Relic(lore.ground.Place site, String id, String what, int claimant, int owed) {
+	}
+
+	/** The relics of the world, site by site. */
+	public static List<Relic> relics(World w) {
+		return java.util.Arrays.stream(w.provinces).flatMap(p -> lore.ground.Ground.places(w, p.id).stream())
+				.filter(s -> s.cause() != World.NONE)
+				.flatMap(s -> Relics.of(w, s).stream().map(Relics.Relic::thing)
+						.map(t -> new Relic(s, "e" + s.cause() + "-" + (Holds.of(w, s, false).things().indexOf(t) + 1),
+								t.what(), t.claimant(), t.owed())))
+				.toList();
+	}
+
+	/** Road days between every two provinces this month, as leads and views give them. */
+	public static int[][] roads(World w) {
+		return Seasons.roads(w, lore.ground.Ground.days(w));
+	}
+
+	/** Where a person of the world stands. */
+	public static int where(World w, int person) {
+		return People.where(w, w.person(person));
+	}
+
 	/** The leads of the campaign's world as known at a town, within the road days. */
 	public static List<Map<String, Object>> leads(Database db, long cid, int town, int days) {
 		return db.read(tx -> Leads.of(Knowledge.of(tx, cid, town, World.NONE, null, true), WorldSync.bound(tx, cid),

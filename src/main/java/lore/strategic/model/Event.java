@@ -81,7 +81,7 @@ public sealed interface Event {
 
 	/** What ended a trouble. */
 	enum Ending {
-		FADED, ARMY, PARTY
+		FADED, ARMY, PARTY, COMPANY
 	}
 
 	/** Policy changes. */
@@ -375,7 +375,8 @@ public sealed interface Event {
 		}
 	}
 
-	record TroubleEnded(int month, int province, TroubleKind kind, Ending by) implements Event {
+	/** {@code company}: the company that ended it, or NONE. */
+	record TroubleEnded(int month, int province, TroubleKind kind, Ending by, int company) implements Event {
 		@Override
 		public boolean minor() {
 			return true;

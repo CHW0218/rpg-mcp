@@ -32,6 +32,8 @@ public final class WarTuning {
 	public static final double SUBJUGATE_MAX_OPINION = 0;
 	public static final double WAR_STRENGTH_RATIO = 1.0, WAR_WEIGHT_MAX_RATIO = 2.0;
 	public static final double WAR_CHANCE = 0.01, WAR_CHANCE_MIL_DIVISOR = 3.0;
+	// Design stage 10, section 4: by Season, from winter
+	public static final double[] WAR_CHANCE_SEASON = {0.25, 1.5, 1, 1};
 	// Design stage 9, 5.2: by side of the ruler's temper (the trait named, its pair, neither)
 	public static final double[] WAR_CHANCE_TEMPER = {1.5, 0.6, 1}, WAR_RATIO_TEMPER = {0.85, 1.2, 1}; // BOLD
 	// Stage 1 spec b.6: opportunism after a succession

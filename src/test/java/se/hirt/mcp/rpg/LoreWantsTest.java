@@ -43,7 +43,7 @@ class LoreWantsTest {
 	}
 
 	static final class Found {
-		static final LoreBridgeTest.Found<Reeves> IT = find("reeves of three tempers with troubles", 6, w -> {
+		static final LoreBridgeTest.Found<Reeves> IT = find("reeves of three tempers with troubles", 24, w -> {
 			Province s = town(w, 1, r -> r.contains(SUSPICIOUS) && !r.contains(TRUSTING)),
 					t = town(w, 1, r -> r.contains(TRUSTING) && !r.contains(SUSPICIOUS)),
 					p = town(w, 0, r -> r.contains(PROUD)), two = town(w, 2, r -> true);
@@ -56,7 +56,7 @@ class LoreWantsTest {
 		try (Engine engine = engine(tempDb("lore-wants-rules"))) {
 			String campaign = at(engine, Found.IT.it().suspicious());
 			World w = Found.IT.world();
-			int[][] days = Ground.days(w);
+			int[][] days = Worlds.roads(w);
 			for (Province p : w.provinces) {
 				Realm r = w.realm(p.owner);
 				if (p.wild() || r == null) {
@@ -206,6 +206,9 @@ class LoreWantsTest {
 			if (Realms.wasUneasy(r) || r.regency) {
 				out.put("standing" + at + "bargain", 3);
 			}
+			// A relic lying in its site that the ruler would have back (stage 10, section 6).
+			Worlds.relics(w).stream().filter(x -> x.claimant() == r.ruler)
+					.forEach(x -> out.put("standing" + at + "bring-" + x.id(), 2));
 		}
 		return out;
 	}

@@ -16,13 +16,17 @@ public final class WorldTuning {
 	public static final double PERCENT = 100.0;
 
 	// 1. Time
-	public static final int MONTHS_PER_YEAR = 12;
+	public static final int MONTHS_PER_YEAR = 12, MONTHS_PER_SEASON = 3;
 
 	// 2. The world. Terrain order: PLAINS, HILLS, FOREST, MARSH, MOUNTAINS.
 	public static final int PEOPLES = 5, WILD_PEOPLE = 4, SHARE_TOTAL = 100;
 	public static final int[] PROSPERITY_CAP = {10, 8, 7, 5, 5}; // by Terrain
 	public static final int[] DEFENCE_BONUS = {0, 1, 1, 1, 2}; // by Terrain
 	public static final int[] MOVE_MONTHS = {1, 1, 1, 2, 2}; // by Terrain
+	// Road days between neighbours (code design stage 2, section 2): the base, more if either end is rough
+	public static final int ROUTE_DAYS = 2, ROUGH_DAYS = 1, MOUNTAIN_DAYS = 2, WINTER_DAYS = 1,
+			WINTER_MOUNTAIN_DAYS = 2;
+	public static final boolean[] ROUGH_ROAD = {false, true, true, true, false}; // by Terrain
 	public static final int PROSPERITY_MIN = 1;
 	public static final int DEVASTATION_MAX = 100;
 	public static final int UNREST_MAX = 100;

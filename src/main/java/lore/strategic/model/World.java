@@ -58,6 +58,10 @@ public final class World {
 		return Math.floorMod(Math.max(month, 0), WorldTuning.MONTHS_PER_YEAR) + 1;
 	}
 
+	public Season season() {
+		return Season.of(monthOfYear());
+	}
+
 	/** The month used to date things made now; world generation counts as month 0. */
 	public int now() {
 		return Math.max(month, 0);

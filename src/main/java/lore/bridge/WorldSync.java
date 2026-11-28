@@ -12,7 +12,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 import lore.ground.Ground;
-import lore.ground.GroundTuning;
+import lore.strategic.model.WorldTuning;
 import lore.ground.Place;
 import lore.ground.PlaceKind;
 import lore.ground.Route;
@@ -40,12 +40,15 @@ final class WorldSync {
 	 * engine's 3 miles an hour), so road days and map distance roughly agree.
 	 */
 	static final int MILES_PER_ROAD_DAY = 24, FEET_PER_MILE = 5280,
-			FEET_PER_STEP = GroundTuning.ROUTE_DAYS * MILES_PER_ROAD_DAY * FEET_PER_MILE;
+			FEET_PER_STEP = WorldTuning.ROUTE_DAYS * MILES_PER_ROAD_DAY * FEET_PER_MILE;
 
 	private WorldSync() {
 	}
 
-	/** Regions, places and roads; the opening becomes its town or is placed where it lies. */
+	/**
+	 * Regions, places and roads at the season's days; the opening becomes its town or is placed
+	 * where it lies.
+	 */
 	static void setup(Tx tx, long cid, World w, Row opening, Map<String, Object> adventure) {
 		Map<String, Long> bound = bound(tx, cid);
 		places(tx, cid, w, bound, opening);
@@ -54,10 +57,7 @@ final class WorldSync {
 			tx.update("location", opening.id(),
 					Map.of("parent_id", end(bound, p), "revision", opening.lng("revision") + 1));
 		}
-		for (Route r : Ground.routes(w)) {
-			WorldService.connect(tx, cid, end(bound, r.from()), end(bound, r.to()), "ROAD", null,
-					r.days() * GameTime.MINUTES_PER_DAY, null, null);
-		}
+		Seasons.roads(tx, cid, w);
 	}
 
 	/** After months have run: new places as locations, every event not minor as a world event. */

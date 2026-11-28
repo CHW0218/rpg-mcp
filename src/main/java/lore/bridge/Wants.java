@@ -11,6 +11,7 @@ import lore.ground.Ground;
 import lore.strategic.model.CompanyState;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
+import lore.strategic.model.Season;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.Trait;
 import lore.strategic.model.TroubleKind;
@@ -32,7 +33,6 @@ final class Wants {
 	static final int MAX_WEIGHT = 5, UNREST = 30, RISING = 50, PROSPEROUS = 5, OTHERS_DAYS = 6, PURSE_SHARE = 3,
 			TOWN_SHARE = 2, MOST_KNOWN = 5, ASKS = 3;
 	static final double LESS = 0.8, OVER = 1.1, KNOWN_STEP = 0.1;
-	private static final Set<Integer> WINTER = Set.of(12, 1, 2);
 
 	/** A want's kind; DELVE is a site's lead, which no one asks for (section 2). */
 	enum Kind {
@@ -156,7 +156,7 @@ final class Wants {
 					Province to = at.w.provinces[n];
 					boolean danger = Stream.of(at.p, to).flatMap(p -> Troubles.of(p).stream())
 							.anyMatch(t -> t.kind() != TroubleKind.FEUD);
-					boolean winter = WINTER.contains(at.w.monthOfYear());
+					boolean winter = at.w.season() == Season.WINTER;
 					if (!to.wild() && Math.min(at.p.prosperity, to.prosperity) >= PROSPEROUS && at.owner != null) {
 						at.want(Kind.GAIN, End.ESCORT, new Holder(null, World.NONE, at.p.id), "p" + n,
 								danger || winter ? 2 : 1, to.name, "Merchants of " + at.p.name + " send goods to "
@@ -173,7 +173,7 @@ final class Wants {
 							.filter(e -> e != World.NONE && !court.has(e))
 							.forEach(e -> at.want(Kind.WORD, End.TELL, at.reeve(), "e" + e, 2,
 									at.w.provinces[r.capital].name, Dates.line(at.w, at.w.log.events().get(e)),
-									r.capital, at.k.days()[at.p.id][r.capital],
+									r.capital, Seasons.roads(at.w, at.k.days())[at.p.id][r.capital],
 									"it reaches the court by the road in its time, or never"));
 				}
 			}, at -> {
@@ -192,11 +192,10 @@ final class Wants {
 							at.p.id, 0, "pretenders");
 				}
 			},
-			at -> Finds.held(at.w, at.k.ledger()).stream()
-					.filter(f -> f.claimant() != World.NONE && People.where(at.w, at.w.person(f.claimant())) == at.p.id)
+			at -> Relics.sought(at.w, at.k.ledger()).stream()
+					.filter(f -> People.where(at.w, at.w.person(f.claimant())) == at.p.id)
 					.forEach(f -> at.want(Kind.STANDING, End.BRING, new Holder(null, f.claimant(), at.p.id), f.id(), 2,
-							f.what(), "The band carries " + f.what() + ".", at.p.id, f.worth(),
-							"it stays with the band")),
+							f.what(), f.lies(), at.p.id, f.owed(), "it stays where it is")),
 			at -> at.w.living(RealmKind.COMPANY).stream()
 					.filter(c -> c.company.state == CompanyState.IDLE && CompanyRoster.army(at.w, c) != null
 							&& CompanyRoster.army(at.w, c).province == at.p.id)
@@ -256,9 +255,9 @@ final class Wants {
 
 		/**
 		 * The want with what it gives (section 2): a base by kind and weight, {@code n} the days of
-		 * road or a find's worth; from the holder's purse (a third of the treasury at most; half
-		 * from the town where it is thin; merchants their own); then the holder's nature; then what
-		 * the band is known for here.
+		 * road or what a find's owner gives; from the holder's purse (a third of the treasury at
+		 * most; half from the town where it is thin; merchants their own); then the holder's
+		 * nature; then what the band is known for here.
 		 */
 		void want(
 			Kind kind, End end, Holder holder, String tag, int weight, String about, String cause, int where, int n,
@@ -268,7 +267,7 @@ final class Wants {
 					case SAFETY, ORDER -> GP_PER_WEIGHT * weight;
 					case GAIN -> CLAIM_GP_PER_WEIGHT * weight;
 					case WORD -> WORD_GP * n;
-					case STANDING -> end == End.BRING ? 2 * n : STANDING_GP;
+					case STANDING -> end == End.BRING ? n : STANDING_GP;
 					case ARMS, DELVE -> 0;
 					};
 			Realm payer = holder.realm(w);
@@ -285,11 +284,12 @@ final class Wants {
 			double x = dealing(holder.temper(w));
 			Knowledge here = new Knowledge(w, k.ledger(), k.days(), p.id, k.minute(), World.NONE, null, false);
 			x *= 1 + KNOWN_STEP * Math.min(MOST_KNOWN, Bargain.known(here, kind));
+			int[][] roads = Seasons.roads(w, k.days());
 			List<String> others = end != End.SETTLE && end != End.CLEAR ? List.of() : w.living(RealmKind.COMPANY)
 					.stream()
 					.filter(c -> c.company.state == CompanyState.IDLE && CompanyRoster.army(w, c) != null
-							&& k.days()[CompanyRoster.army(w, c).province][where] <= OTHERS_DAYS)
-					.map(c -> c.name + ", idle " + k.days()[CompanyRoster.army(w, c).province][where] + " days away")
+							&& roads[CompanyRoster.army(w, c).province][where] <= OTHERS_DAYS)
+					.map(c -> c.name + ", idle " + roads[CompanyRoster.army(w, c).province][where] + " days away")
 					.toList();
 			String id = new Leads.Id(kind, p.id,
 					end.name().toLowerCase() + (tag == null ? "" : "-" + tag.toLowerCase())).toString();

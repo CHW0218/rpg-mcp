@@ -105,7 +105,11 @@ public final class ChronicleText {
 		case BEASTS -> "Beasts came down on the farms of " + province(x.province()) + ".";
 		case FEUD -> "Two houses of " + province(x.province()) + " came to blows.";
 		};
-		case Event.TroubleEnded x -> switch (x.kind()) {
+		case Event.TroubleEnded x -> x.by() == Event.Ending.COMPANY ? realm(x.company()) + switch (x.kind()) {
+		case BANDITS -> " made the roads of " + province(x.province()) + " safe.";
+		case BEASTS -> " hunted out the beasts of " + province(x.province()) + ".";
+		case FEUD -> " settled the feud in " + province(x.province()) + ".";
+		} : switch (x.kind()) {
 		case BANDITS -> "The roads of " + province(x.province()) + " were made safe again.";
 		case BEASTS -> "The beasts of " + province(x.province()) + " were hunted out.";
 		case FEUD -> "The feud in " + province(x.province()) + " was settled.";

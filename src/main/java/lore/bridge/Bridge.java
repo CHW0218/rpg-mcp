@@ -287,6 +287,7 @@ public final class Bridge {
 		int first = WorldStore.advanceTo(tx, cid, WorldStore.month(minutes));
 		World w = WorldStore.world(tx, cid);
 		WorldSync.months(tx, cid, w, first);
+		Seasons.roads(tx, cid, w);
 		People.months(tx, cid, w, first);
 		if (Binds.decides(tx, cid)) {
 			People.factions(tx, cid, w);

@@ -253,7 +253,7 @@ class LoreAnswerTest {
 		return null;
 	}
 
-	/** Code design stage 6, section 2. */
+	/** Code design stage 6, section 2; food and lodging by the season (stage 10, section 4). */
 	private static double multiplier(World w, Province p, String category) {
 		boolean food = category.equals("food and lodging"), arms = category.equals("arms and armour");
 		boolean own = switch (p.good) {
@@ -262,7 +262,8 @@ class LoreAnswerTest {
 		case LIVESTOCK -> category.equals("mounts");
 		default -> category.equals("tools and goods");
 		};
-		double x = (1 + (food ? p.devastation / 100 : 0)) * (p.siege != null ? 1.5 : 1)
+		double x = (food ? (1 + p.devastation / 100) * new double[] {1.2, 1, 1, 0.9}[w.season().ordinal()] : 1)
+				* (p.siege != null ? 1.5 : 1)
 				* (arms && p.owner != World.NONE && Relations.inWar(w, p.owner) ? 1.25 : 1) * (own ? 0.8 : 1)
 				+ (p.prosperity < 4 ? 0.2 : 0);
 		return Math.clamp(Math.round(x * 100) / 100.0, 0.5, 3);

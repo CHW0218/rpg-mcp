@@ -41,9 +41,30 @@ class SiegeTest {
 		assertEquals(2500, Siege.sizeNeeded(3));
 	}
 
+	/** Design stage 10, section 4: a winter month counts for half. */
+	@Test
+	void aWinterMonthCountsForHalf() {
+		Fixture f = new Fixture();
+		Realm attacker = f.kingdom(0, 0);
+		Realm defender = f.kingdom(0, 47, TOWN);
+		f.war(attacker, defender);
+		Province town = f.province(TOWN);
+		town.fort = 1;
+		f.army(attacker, 2000, TOWN);
+		Sieges.step(f.w, town);
+		assertEquals(0, town.siege.months, "January: half a month");
+		f.w.month = 1;
+		Sieges.step(f.w, town);
+		assertEquals(1, town.siege.months, "February: the second half");
+		f.w.month = 2;
+		Sieges.step(f.w, town);
+		assertEquals(2, town.siege.months, "March: a whole month");
+	}
+
 	@Test
 	void progressRisesMonthlyAndResetsWhenTheBesiegerLeaves() {
 		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
 		Realm attacker = f.kingdom(0, 0);
 		Realm defender = f.kingdom(0, 47, TOWN);
 		f.war(attacker, defender);
@@ -66,6 +87,7 @@ class SiegeTest {
 	@Test
 	void aCompletedSiegeGivesControlAndRaisesDevastationAndUnrest() {
 		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
 		Realm attacker = f.kingdom(0, 0);
 		Realm defender = f.kingdom(0, 47, TOWN);
 		f.war(attacker, defender);
@@ -88,6 +110,7 @@ class SiegeTest {
 	@Test
 	void aSackThatLeavesAProsperousProvinceHalfDevastatedLeavesARuin() {
 		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
 		Realm attacker = f.kingdom(0, 0);
 		Realm defender = f.kingdom(0, 47, TOWN);
 		f.war(attacker, defender);
@@ -123,6 +146,7 @@ class SiegeTest {
 	@Test
 	void aThirdPartysSiegeHandsControlToTheOwner() {
 		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
 		Realm owner = f.kingdom(0, 47, TOWN);
 		Realm occupier = f.kingdom(0, 0);
 		Realm thirdParty = f.kingdom(0, 30);

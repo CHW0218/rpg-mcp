@@ -19,14 +19,14 @@ final class Traces {
 	static Event.Deed of(World w, Deeds.Deed d) {
 		String who = doer(d);
 		Province p = switch (d.kind()) {
-		case CLEAR_LAIR, STIR, SIEGE, SETTLE, CLAIM -> w.provinces[d.target()];
+		case CLEAR_LAIR, STIR, SIEGE, SETTLE, CLAIM, BROUGHT -> w.provinces[d.target()];
 		case SLAY -> People.where(w, w.person(d.target())) == World.NONE ? null
 				: w.provinces[People.where(w, w.person(d.target()))];
 		case EMPTY_SITE -> w.provinces[site(w, d.target()).province()];
 		case PAY, ROB, STANDING, TELL, ASKED, AGREED, SOLD -> null;
 		};
-		Realm r = d.kind() == Deeds.Kind.CLAIM && d.realm() != World.NONE ? w.realm(d.realm())
-				: p != null ? w.realm(p.owner)
+		Realm r = (d.kind() == Deeds.Kind.CLAIM || d.kind() == Deeds.Kind.BROUGHT) && d.realm() != World.NONE
+				? w.realm(d.realm()) : p != null ? w.realm(p.owner)
 						: d.kind() == Deeds.Kind.SLAY ? People.serving(w, w.person(d.target())) : w.realm(d.target());
 		String text = switch (d.kind()) {
 		case CLEAR_LAIR -> who + " cleared the lair in " + p.name + how(d);
@@ -43,6 +43,7 @@ final class Traces {
 		case BEASTS -> " hunted out the beasts of " + p.name;
 		case FEUD -> " settled the feud in " + p.name;
 		} + how(d);
+		case BROUGHT -> who + " brought " + d.reason() + ".";
 		case STANDING, TELL, ASKED, AGREED, SOLD -> throw new IllegalArgumentException(d.kind() + " leaves no trace.");
 		};
 		return new Event.Deed(w.month, d.day(), p == null ? World.NONE : p.id, r == null ? World.NONE : r.id,
@@ -67,6 +68,13 @@ final class Traces {
 		case ROB -> "The treasury of " + w.realm(d.target()).name + " was robbed of " + -d.amount() + " gp.";
 		default -> "Someone" + rest;
 		};
+	}
+
+	/** The deed's words without its doer and how it was done: " emptied the Vault of Dobamere". */
+	static String done(Deeds.Deed d, Event.Deed e) {
+		String text = e.text().substring(doer(d).length(), e.text().length() - 1);
+		return text.endsWith(" (" + d.reason() + ")") ? text.substring(0, text.length() - d.reason().length() - 3)
+				: text;
 	}
 
 	/**
@@ -107,7 +115,7 @@ final class Traces {
 		case CLAIM -> d.realm() == World.NONE ? null
 				: "was paid " + -d.amount() + " gp; " + Far.words(w.realm(d.realm())).getFirst();
 		case TELL -> "told: " + Dates.line(w, w.log.events().get(d.target()));
-		case SLAY, EMPTY_SITE, STANDING, SETTLE, ASKED, AGREED, SOLD -> null;
+		case SLAY, EMPTY_SITE, STANDING, SETTLE, ASKED, AGREED, SOLD, BROUGHT -> null;
 		});
 		m.put("events", w.log.events().subList(firstEvent, w.log.size()).stream().filter(WorldView::shown)
 				.map(e -> Dates.line(w, e)).toList());

@@ -88,17 +88,18 @@ final class Leads {
 	static List<Map<String, Object>> of(Knowledge k, Map<String, Long> bound, int range, int swords) {
 		World w = k.w();
 		int here = k.place();
+		int[][] roads = Seasons.roads(w, k.days());
 		Map<Ledger.Key, List<Ledger.Entry>> facts = k.facts();
 		Map<Integer, Integer> standing = Knowledge.regard(Knowledge.learned(k));
 		List<Integer> emptied = k.ledger().done.stream().filter(d -> d.deed().kind() == Deeds.Kind.EMPTY_SITE)
 				.map(d -> d.deed().target()).toList();
 		List<Lead> out = new ArrayList<>();
 		for (Province p : w.provinces) {
-			if (k.days()[here][p.id] > range) {
+			if (roads[here][p.id] > range) {
 				continue;
 			}
-			Wants.of(k, p.id).stream().filter(x -> x.end().lead() && reached(k, facts, x)).forEach(
-					x -> out.add(new Lead(k.days()[here][p.id], x.end(), lead(k, bound, standing, x, swords))));
+			Wants.of(k, p.id).stream().filter(x -> x.end().lead() && reached(k, facts, x))
+					.forEach(x -> out.add(new Lead(roads[here][p.id], x.end(), lead(k, bound, standing, x, swords))));
 			for (Place place : Ground.places(w, p.id)) {
 				if (DELVE.contains(place.kind()) && !emptied.contains(place.cause())
 						&& (p.id == here || k.has(place.cause()))) {
@@ -109,9 +110,9 @@ final class Leads {
 					m.put("ends_by", "delve");
 					m.put("where", p.name);
 					m.put("place", Ref.ofNullable(Ref.LOCATION, bound.get(place.key())));
-					m.put("days", k.days()[here][p.id]);
+					m.put("days", roads[here][p.id]);
 					m.put("holds", Holds.of(w, place, false).view());
-					out.add(new Lead(k.days()[here][p.id], Wants.End.DELVE, m));
+					out.add(new Lead(roads[here][p.id], Wants.End.DELVE, m));
 				}
 			}
 		}
@@ -130,7 +131,7 @@ final class Leads {
 		m.put("where", p.name);
 		m.put("place", Ref.ofNullable(Ref.LOCATION, x.end() == Wants.End.CLEAR
 				? bound.get("p" + p.id + "/site" + p.lair().causeEvent()) : Long.valueOf(WorldSync.end(bound, p.id))));
-		m.put("days", k.days()[k.place()][x.holder().province()]);
+		m.put("days", Seasons.roads(k.w(), k.days())[k.place()][x.holder().province()]);
 		Realm r = x.holder().realm(w);
 		if (r != null) {
 			m.put("standing", standing.getOrDefault(r.id, 0));

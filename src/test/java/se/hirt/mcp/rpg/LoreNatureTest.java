@@ -94,8 +94,8 @@ class LoreNatureTest {
 					assertEquals(List.of(line, line),
 							List.of(nature.get("mark"), lines(nature.get("lived_through")).getFirst()));
 				} else {
-					assertTrue(lines(nature.get("lived_through")).stream()
-							.noneMatch(l -> l.contains(ChronicleText.of(w, e))));
+					assertTrue(lines(nature.containsKey("lived_through") ? nature.get("lived_through") : List.of())
+							.stream().noneMatch(l -> l.contains(ChronicleText.of(w, e))));
 				}
 			}
 		}
@@ -237,9 +237,11 @@ class LoreNatureTest {
 			int birth = w.month - Worlds.age(w, p.id, "reeve") * YEAR;
 			for (int i = w.log.size() - 1; i >= 0; i--) {
 				Event e = w.log.events().get(i);
-				boolean adult = e.month() >= birth + CHILDHOOD;
-				if (kind.isInstance(e) && e.namedProvinces().contains(p.id) && adult == since) {
-					return new int[] {p.id, i};
+				if (kind.isInstance(e) && e.namedProvinces().contains(p.id)) { // the latest such event decides
+					if (e.month() >= birth + CHILDHOOD == since) {
+						return new int[] {p.id, i};
+					}
+					break;
 				}
 			}
 		}

@@ -14,6 +14,7 @@ import lore.ground.Ground;
 import lore.strategic.model.Person;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
+import lore.strategic.model.RealmKind;
 import lore.strategic.model.SeededDice;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
@@ -54,8 +55,13 @@ final class Panel {
 			closed.add("the treasury of " + r.name + " holds " + r.treasury + " gp");
 		}
 		int at = People.where(w, p);
-		return panel(tx, cid, w, who, Nature.of(w, p).view(), new Mind(at, r == null ? World.NONE : r.id,
-				"person:" + p.id, p.people, closed, new Wants.Holder(null, p.id, at)), r, about, since);
+		Map<String, Object> m = panel(tx, cid, w, who, Nature.of(w, p).view(), new Mind(at,
+				r == null ? World.NONE : r.id, "person:" + p.id, p.people, closed, new Wants.Holder(null, p.id, at)), r,
+				about, since);
+		if (about == null && r != null && r.kind == RealmKind.COMPANY && r.ruler == p.id) {
+			m.put("between_us", Rivals.between(tx, cid, w, r));
+		}
+		return m;
 	}
 
 	/**
@@ -128,6 +134,7 @@ final class Panel {
 		List<String> closed = new ArrayList<>(k == null ? List.of() : k.closed(TALK));
 		closed.addAll(mind.closed);
 		m.put("private", closed);
+		m.put("calls_you", k == null ? Name.STRANGERS : Name.of(k));
 		if (realm != null) {
 			m.put("regard", regard(tx, cid, w, realm));
 			int here = WorldSync.here(tx, cid);

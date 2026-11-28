@@ -40,11 +40,12 @@ final class Deeds {
 	/**
 	 * CLEAR_LAIR, EMPTY_SITE and SETTLE are made by resolving a lead, CLAIM by claiming its pay or
 	 * an advance (code design stage 5a, section 2), STANDING by a bounty dropped, ASKED and AGREED
-	 * by a proposal refused or agreed, SOLD by a find sold (code design wants); the others are the
-	 * game master's judgments.
+	 * by a proposal refused or agreed, SOLD by a find sold (code design wants), BROUGHT by a relic
+	 * sold to the one who would have it back (stage 10); the others are the game master's
+	 * judgments.
 	 */
 	enum Kind {
-		CLEAR_LAIR, SLAY, PAY, ROB, STIR, SIEGE, EMPTY_SITE, STANDING, SETTLE, CLAIM, TELL, ASKED, AGREED, SOLD
+		CLEAR_LAIR, SLAY, PAY, ROB, STIR, SIEGE, EMPTY_SITE, STANDING, SETTLE, CLAIM, TELL, ASKED, AGREED, SOLD, BROUGHT
 	}
 
 	/** Whether anyone who lived saw it done, and how the party was known (stage 8, section 5). */
@@ -198,8 +199,8 @@ final class Deeds {
 		case PAY, ROB -> w.realm(d.target).treasury += d.amount;
 		case STIR -> Changes.unrest(w, w.provinces[d.target], d.amount);
 		case SIEGE -> w.provinces[d.target].siege.months = Math.max(0, w.provinces[d.target].siege.months + d.amount);
-		case SETTLE -> Troubles.end(w, w.provinces[d.target], d.trouble, Event.Ending.PARTY);
-		case CLAIM, SOLD -> {
+		case SETTLE -> Troubles.end(w, w.provinces[d.target], d.trouble, Event.Ending.PARTY, World.NONE);
+		case CLAIM, SOLD, BROUGHT -> {
 			if (d.realm != World.NONE && d.amount < 0) {
 				w.realm(d.realm).treasury += d.amount;
 			}

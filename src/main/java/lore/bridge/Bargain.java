@@ -110,8 +110,8 @@ final class Bargain {
 		// A trouble or lair counts by its deed; wages and word, which no deed resolves, by their claim.
 		return k.ledger().done.stream()
 				.filter(d -> d.deed().want() != null && d.event() != World.NONE && d.deed().seen() == Deeds.Seen.NAMED
-						&& Leads.Id.parse(d.deed().want()).kind() == kind && k.has(d.event())
-						&& d.deed().kind() != Deeds.Kind.PAY
+						&& d.deed().kind() != Deeds.Kind.BROUGHT && Leads.Id.parse(d.deed().want()).kind() == kind
+						&& k.has(d.event()) && d.deed().kind() != Deeds.Kind.PAY
 						&& (d.deed().kind() != Deeds.Kind.CLAIM || Leads.Id.parse(d.deed().want()).end().daily()
 								|| Leads.Id.parse(d.deed().want()).end() == Wants.End.TELL))
 				.map(d -> d.deed().want()).distinct().count();

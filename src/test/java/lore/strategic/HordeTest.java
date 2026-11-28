@@ -36,6 +36,7 @@ class HordeTest {
 	@Test
 	void aHordeTakesOwnershipOnACompletedSiegeAndARealmWithACoreRetakesIt() {
 		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
 		Realm kingdom = f.kingdom(0, 40, TOWN);
 		Province town = f.province(TOWN);
 		Realm horde = Hordes.appear(f.w, f.province(WILDS), 3000, 5);
@@ -63,6 +64,7 @@ class HordeTest {
 	@Test
 	void aSackLeavesARuinInAProsperousProvince() {
 		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
 		f.kingdom(0, 40, TOWN);
 		Province town = f.province(TOWN);
 		town.devastation = 10;
@@ -81,6 +83,7 @@ class HordeTest {
 	@Test
 	void aRealmWithoutACoreTakingHordeLandGainsOne() {
 		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
 		Realm kingdom = f.kingdom(0, 40);
 		Realm horde = Hordes.appear(f.w, f.province(WILDS), 3000, 5);
 		f.w.moveArmy(f.w.armiesOf(horde.id).get(0), TOWN);
@@ -96,6 +99,7 @@ class HordeTest {
 	@Test
 	void aSackOfLandAlreadyHalfRuinedCostsNoProsperity() {
 		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
 		f.kingdom(0, 40, TOWN);
 		Province town = f.province(TOWN);
 		town.devastation = 50;
@@ -114,6 +118,7 @@ class HordeTest {
 	@Test
 	void retakenWildLandIsLeftUnowned() {
 		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
 		Realm kingdom = f.kingdom(0, 40);
 		Province wilds = wild(f);
 		Realm horde = Hordes.appear(f.w, wilds, 3000, 5);

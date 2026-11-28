@@ -104,9 +104,9 @@ class LoreSecondTest {
 			Map<String, Object> reeve = view(engine, campaign, Map.of("of", "who", "role", "reeve"));
 			assertEquals(reeve.get("known_as") + ", " + reeve.get("office"), lead.get("holder"));
 
-			Place site = sites(k.w(), k.town(), k.bandits()).stream()
-					.filter(p -> ((String) den.get("where")).startsWith(p.name() + " (location:")).findFirst()
-					.orElseThrow(() -> new AssertionError(den.toString()));
+			Place site = sites(k.w(), k.town(), k.bandits()).stream().filter(
+					p -> ((String) den.get("where")).startsWith(p.name() + " (" + ref(engine, campaign, p.key())))
+					.findFirst().orElseThrow(() -> new AssertionError(den.toString()));
 			String captain = ((String) den.get("led_by")).substring(0, ((String) den.get("led_by")).indexOf(" ("));
 			assertEquals(den.get("how_many") + " bandits under " + captain + ", denning here",
 					view(engine, campaign, Map.of("of", "place", "ref", ref(engine, campaign, site.key())))

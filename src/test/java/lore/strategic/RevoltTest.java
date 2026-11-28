@@ -83,6 +83,7 @@ class RevoltTest {
 	@Test
 	void rebelsBesiegeTheirProvinceWhateverTheirSize() {
 		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
 		Realm owner = f.kingdom(0, 40, TOWN);
 		Province town = f.province(TOWN);
 		town.prosperity = 1;
