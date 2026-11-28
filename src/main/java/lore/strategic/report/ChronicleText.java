@@ -1,0 +1,151 @@
+package lore.strategic.report;
+
+import java.util.List;
+import lore.strategic.kernel.Names;
+import lore.strategic.model.Event;
+import lore.strategic.model.World;
+
+/** The chronicle's templates, verbatim from spec 12 and 16. */
+final class ChronicleText {
+	private final World w;
+	/** The month of the event being rendered; realms are named as they were then. */
+	private final int month;
+
+	private ChronicleText(World w, int month) {
+		this.w = w;
+		this.month = month;
+	}
+
+	static String of(World w, Event e) {
+		return new ChronicleText(w, e.month()).text(e);
+	}
+
+	private String text(Event e) {
+		return switch (e) {
+		case Event.WarDeclared x ->
+			realm(x.attacker()) + " declared war on " + realm(x.defender()) + " " + cause(x) + ".";
+		case Event.AllyJoined x -> realm(x.ally()) + " joined the war on the side of " + realm(x.leader()) + ".";
+		case Event.CallRefused x ->
+			realm(x.ally()) + " refused " + realm(x.leader()) + "'s call to arms. Their alliance ended.";
+		case Event.Battle x -> battle(x);
+		case Event.LeaderKilled x ->
+			person(x.person()) + ", general of " + realm(x.realm()) + ", was killed at " + province(x.province()) + ".";
+		case Event.SiegeWon x -> province(x.province()) + " fell to " + realm(x.realm())
+				+ (x.sacked() ? " and was sacked." : " after " + x.months() + " months.");
+		case Event.Peace x -> peace(x);
+		case Event.Annexed x -> realm(x.winner()) + " annexed " + realm(x.loser()) + ".";
+		case Event.RealmFell x -> realm(x.realm()) + " ceased to exist after " + x.years() + " years.";
+		case Event.Revolt x -> province(x.province()) + " rose against " + realm(x.realm())
+				+ (x.people() == World.NONE ? "." : " over the treatment of the " + people(x.people()) + ".");
+		case Event.RevoltCrushed x -> realm(x.realm()) + " put down the revolt in " + province(x.province()) + ".";
+		case Event.Defected x -> province(x.province()) + " went over to " + realm(x.realm()) + ".";
+		case Event.RealmFounded x -> x.company() == World.NONE
+				? "The rebels of " + province(x.province()) + " founded " + realm(x.realm()) + " under "
+						+ person(x.ruler()) + "."
+				: realm(x.company()) + " held " + province(x.province()) + " for two years and founded "
+						+ realm(x.realm()) + ".";
+		case Event.Succession x -> person(x.ruler()) + " of " + realm(x.realm()) + " died aged " + x.age() + ". "
+				+ person(x.heir()) + " succeeded.";
+		case Event.Regency x -> person(x.ruler()) + " of " + realm(x.realm()) + " died aged " + x.age() + ". "
+				+ person(x.heir()) + ", aged " + x.heirAge() + ", succeeded under a regency.";
+		case Event.Disputed x -> person(x.ruler()) + " of " + realm(x.realm()) + " died aged " + x.age()
+				+ " without an heir. " + person(x.newRuler()) + " took the throne; the succession was disputed.";
+		case Event.Alliance x -> realm(x.a()) + " and " + realm(x.b()) + " made an alliance.";
+		case Event.ClaimPressed x -> realm(x.realm()) + " pressed a claim to " + province(x.province()) + ".";
+		case Event.Settled x -> realm(x.realm()) + " settled " + province(x.province()) + ".";
+		case Event.Fortified x -> realm(x.realm()) + " fortified " + province(x.province()) + ".";
+		case Event.Developed x -> realm(x.realm()) + " improved " + province(x.province()) + ".";
+		case Event.Recruited x -> realm(x.realm()) + " raised " + x.men() + " men.";
+		case Event.GoodYear x -> province(x.province()) + " had a good year.";
+		case Event.PolicyChanged x -> policy(x);
+		case Event.Expelled x -> "The last " + people(x.people()) + " left " + province(x.province()) + ".";
+		case Event.Plague x -> "Plague struck " + province(x.province()) + ".";
+		case Event.FailedHarvest x -> "The harvest failed in " + province(x.province()) + ".";
+		case Event.Incursion x -> realm(x.horde()) + " came out of " + province(x.province()) + ".";
+		case Event.HordeBroken x -> realm(x.horde()) + " was broken.";
+		case Event.CompanyRaised x -> realm(x.company()) + " was raised in " + province(x.province()) + ".";
+		case Event.Contract x -> realm(x.realm()) + " hired " + realm(x.company()) + (x.province() != World.NONE
+				? " to clear " + province(x.province()) + "." : " to fight " + realm(x.enemy()) + ".");
+		case Event.LairFormed x -> "Things moved into the wastes of " + province(x.province()) + ".";
+		case Event.LairCleared x -> realm(x.company()) + " cleared the lair in " + province(x.province()) + ".";
+		case Event.CompanyLost x -> realm(x.company()) + " was destroyed in " + province(x.province()) + ".";
+		case Event.Raid x -> "Raiders out of " + province(x.from()) + " struck " + province(x.province()) + ".";
+		case Event.Uncovered x -> "An old vault was uncovered in " + province(x.province()) + ".";
+		case Event.Bankrupt x -> realm(x.realm()) + " could not pay its debts.";
+		case Event.Declined x -> province(x.province()) + " declined.";
+		case Event.GreatIncursion x -> "Three hordes came down at once.";
+		case Event.LostToWild x -> province(x.province()) + " was lost to the wild.";
+		case Event.Coalition x -> realm(x.realm()) + " took the field against " + realm(x.aggressor()) + ".";
+		case Event.Crowned x -> w.realm(x.realm()).formerName + " took a crown as " + w.realm(x.realm()).name + ".";
+		};
+	}
+
+	private String cause(Event.WarDeclared x) {
+		return switch (x.cause()) {
+		case RECONQUEST -> "to retake " + province(x.province());
+		case UNIFY -> "to bring " + province(x.province()) + " under one crown";
+		case CLAIM -> "over its claim to " + province(x.province());
+		case LIBERATE -> "over the treatment of the " + people(x.people()) + " in " + province(x.province());
+		case SUBJUGATE -> "to make it pay tribute";
+		case THRONE -> "to press a claim to its throne";
+		};
+	}
+
+	private String battle(Event.Battle x) {
+		String fell = " at " + province(x.province()) + ". " + x.losses() + " fell.";
+		return switch (x.outcome()) {
+		case WIN -> realm(x.winner()) + " beat " + realm(x.loser()) + fell;
+		case ROUT -> realm(x.winner()) + " routed " + realm(x.loser()) + fell;
+		case STANDOFF -> realm(x.winner()) + " and " + realm(x.loser()) + " fought at " + province(x.province())
+				+ " without a decision. " + x.losses() + " fell.";
+		};
+	}
+
+	private String peace(Event.Peace x) {
+		String winner = realm(x.winner());
+		String loser = realm(x.loser());
+		return switch (x.terms()) {
+		case PROVINCES ->
+			winner + " and " + loser + " made peace. " + loser + " gave up " + provinces(x.provinces()) + ".";
+		case TRIBUTE -> loser + " agreed to pay tribute to " + winner + ".";
+		case PAID -> winner + " and " + loser + " made peace. " + loser + " paid " + x.coin() + " coin.";
+		case WHITE -> winner + " and " + loser + " made peace with nothing changed.";
+		};
+	}
+
+	private String policy(Event.PolicyChanged x) {
+		return switch (x.turn()) {
+		case OPPRESSED -> realm(x.realm()) + " turned against the " + people(x.people()) + ".";
+		case RELENTED -> realm(x.realm()) + " relented toward the " + people(x.people()) + ".";
+		case ACCEPTED -> realm(x.realm()) + " accepted the " + people(x.people()) + " as its own.";
+		};
+	}
+
+	/** "A", "A and B", "A, B and C". */
+	private String provinces(List<Integer> ids) {
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < ids.size(); i++) {
+			if (i > 0) {
+				sb.append(i == ids.size() - 1 ? " and " : ", ");
+			}
+			sb.append(province(ids.get(i)));
+		}
+		return sb.toString();
+	}
+
+	private String realm(int id) {
+		return w.realm(id) == null ? "nobody" : w.realm(id).nameAt(month);
+	}
+
+	private String province(int id) {
+		return id == World.NONE ? "nowhere" : w.provinces[id].name;
+	}
+
+	private String person(int id) {
+		return w.person(id) == null ? "nobody" : w.person(id).name;
+	}
+
+	private static String people(int id) {
+		return Names.people(id);
+	}
+}

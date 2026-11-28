@@ -1,0 +1,133 @@
+package lore.strategic.gen;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import lore.strategic.kernel.Economy;
+import lore.strategic.kernel.Persons;
+import lore.strategic.kernel.Realms;
+import lore.strategic.kernel.WorldTuning;
+import lore.strategic.model.Army;
+import lore.strategic.model.Grid;
+import lore.strategic.model.Province;
+import lore.strategic.model.Realm;
+import lore.strategic.model.RealmKind;
+import lore.strategic.model.Rounding;
+import lore.strategic.model.World;
+
+/** World generation steps 8 and 9 (spec 3): realms and their starting state. */
+final class RealmSetup {
+	private RealmSetup() {
+	}
+
+	static void found(World w) {
+		for (int people = 0; people < WorldTuning.WILD_PEOPLE; people++) {
+			placeRealms(w, people);
+		}
+		for (Realm r : w.landed()) {
+			startingState(w, r);
+		}
+	}
+
+	/** Step 8: splits a people's majority provinces among one to three realms. */
+	private static void placeRealms(World w, int people) {
+		List<Integer> land = new ArrayList<>();
+		for (Province p : w.provinces) {
+			if (p.majority() == people) {
+				land.add(p.id);
+			}
+		}
+		if (land.isEmpty()) {
+			return;
+		}
+		int count = (int) Math.clamp(Math.round((double) land.size() / WorldTuning.PROVINCES_PER_REALM),
+				WorldTuning.MIN_REALMS_PER_PEOPLE, WorldTuning.MAX_REALMS_PER_PEOPLE);
+		int richest = land.get(0);
+		for (int id : land) {
+			if (w.provinces[id].prosperity > w.provinces[richest].prosperity) {
+				richest = id;
+			}
+		}
+		int[] capitals = Sampling.farthestPoints(land, count, richest);
+		List<List<Integer>> shares = new ArrayList<>();
+		for (int i = 0; i < capitals.length; i++) {
+			shares.add(new ArrayList<>());
+		}
+		for (int id : land) {
+			int nearest = 0;
+			for (int i = 1; i < capitals.length; i++) {
+				if (Grid.distance(id, capitals[i]) < Grid.distance(id, capitals[nearest])) {
+					nearest = i;
+				}
+			}
+			shares.get(nearest).add(id);
+		}
+		for (int i = 0; i < capitals.length; i++) {
+			placeRealm(w, people, capitals[i], shares.get(i));
+		}
+	}
+
+	/** A realm keeps the six provinces nearest its capital; a realm of one province is a CITY. */
+	private static void placeRealm(World w, int people, int capital, List<Integer> share) {
+		share.sort(Comparator.<Integer> comparingInt(id -> Grid.distance(id, capital)).thenComparingInt(id -> id));
+		RealmKind kind = share.size() == WorldTuning.CITY_PROVINCES ? RealmKind.CITY : RealmKind.KINGDOM;
+		Realm r = w.newRealm(kind, people);
+		r.capital = capital;
+		for (int i = 0; i < share.size(); i++) {
+			Province p = w.provinces[share.get(i)];
+			if (i < WorldTuning.MAX_REALM_PROVINCES) {
+				p.owner = r.id;
+				p.controller = r.id;
+			} else {
+				p.devastation = WorldTuning.LEFTOVER_DEVASTATION;
+			}
+		}
+		if (kind == RealmKind.CITY) {
+			Province p = w.provinces[capital];
+			p.addProsperity(WorldTuning.CITY_PROSPERITY_BONUS);
+			p.fort = WorldTuning.CITY_FORT;
+		}
+	}
+
+	/** Step 9. */
+	private static void startingState(World w, Realm r) {
+		List<Province> land = Realms.owned(w, r.id);
+		Province capital = w.provinces[r.capital];
+		capital.fort = Math.max(capital.fort, WorldTuning.CAPITAL_FORT);
+		for (Province p : land) {
+			p.cores.add(r.id);
+			if (p != capital && bordersAnotherRealm(w, p) && w.dice.chance(WorldTuning.BORDER_FORT_CHANCE)) {
+				p.fort = WorldTuning.BORDER_FORT;
+			}
+		}
+		int rulerAge = WorldTuning.RULER_BASE_AGE + w.dice.d(WorldTuning.RULER_AGE_DIE);
+		Persons.enthrone(w, r, Persons.ruler(w, r.people, rulerAge));
+		if (w.dice.chance(WorldTuning.HEIR_CHANCE)) {
+			int heirAge = w.dice.d(WorldTuning.HEIR_AGE_DIE) - WorldTuning.HEIR_AGE_OFFSET;
+			r.heir = Persons.heir(w, r.people, heirAge).id;
+		}
+		if (r.kind == RealmKind.KINGDOM) {
+			r.generals.add(Persons.general(w, r.people).id);
+		}
+		r.stability = WorldTuning.START_STABILITY;
+		Economy.assess(w, r);
+		r.treasury = WorldTuning.START_TREASURY_MONTHS * r.income;
+		r.manpower = (int) (WorldTuning.START_MANPOWER_SHARE * r.maxManpower);
+		double share = r.kind == RealmKind.CITY ? WorldTuning.CITY_STANDING_SHARE : WorldTuning.STANDING_SHARE;
+		int size = Rounding.round250(share * r.maxManpower);
+		if (size >= WorldTuning.MIN_ARMY) {
+			Army army = w.addArmy(r.id, size, r.capital);
+			army.leader = r.generals.isEmpty() ? World.NONE : r.generals.get(0);
+		}
+	}
+
+	private static boolean bordersAnotherRealm(World w, Province p) {
+		for (int n : p.neighbors) {
+			int owner = w.provinces[n].owner;
+			if (owner != World.NONE && owner != p.owner) {
+				return true;
+			}
+		}
+		return false;
+	}
+}

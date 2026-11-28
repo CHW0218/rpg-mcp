@@ -1,0 +1,130 @@
+package lore.strategic.war;
+
+import java.util.ArrayList;
+import java.util.List;
+import lore.strategic.kernel.Borders;
+import lore.strategic.kernel.Economy;
+import lore.strategic.kernel.Opinion;
+import lore.strategic.kernel.Relations;
+import lore.strategic.kernel.Wars;
+import lore.strategic.model.Event;
+import lore.strategic.model.ModKind;
+import lore.strategic.model.Person;
+import lore.strategic.model.Realm;
+import lore.strategic.model.War;
+import lore.strategic.model.World;
+
+/**
+ * Act 3 (spec 7.2 as revised by 16 and 17.7, 17.8): declaring war, calling allies, and coalitions.
+ */
+public final class WarDeclaration {
+	private WarDeclaration() {
+	}
+
+	/**
+	 * If the realm is fit for war and has any valid (target, cause) pair, it declares with chance
+	 * 0.005 x (1 + mil/3) and picks the pair at random by weight.
+	 */
+	static boolean attempt(World w, Realm r) {
+		List<WarTarget> options = fit(w, r) ? CasusBelli.options(w, r) : List.of();
+		if (options.isEmpty() || !w.dice.chance(chance(w, r))) {
+			return false;
+		}
+		declare(w, r, pick(w, options));
+		return true;
+	}
+
+	/**
+	 * The requirements to declare: past the opening peace, not in regency, stability at least 0,
+	 * exhaustion below 3, treasury at least 3 x upkeep, not already in a war, and no horde to face.
+	 */
+	static boolean fit(World w, Realm r) {
+		return w.month >= WarTuning.OPENING_PEACE_MONTHS && !r.regency && r.stability >= WarTuning.WAR_MIN_STABILITY
+				&& r.exhaustion < WarTuning.WAR_MAX_EXHAUSTION
+				&& r.treasury >= WarTuning.WAR_UPKEEP_MONTHS * Economy.upkeep(w, r) && !Relations.inWar(w, r.id)
+				&& !Relations.facesHorde(w, r);
+	}
+
+	/** 0.005 x (1 + mil/3) per month. */
+	static double chance(World w, Realm r) {
+		Person ruler = w.person(r.ruler);
+		int mil = ruler == null ? 0 : ruler.mil;
+		return WarTuning.WAR_CHANCE * (1 + mil / WarTuning.WAR_CHANCE_MIL_DIVISOR);
+	}
+
+	/** A choice among the options with probability in proportion to weight, by one uniform draw. */
+	static WarTarget pick(World w, List<WarTarget> options) {
+		double total = 0;
+		for (WarTarget option : options) {
+			total += option.weight();
+		}
+		double draw = w.dice.uniform() * total;
+		for (WarTarget option : options) {
+			draw -= option.weight();
+			if (draw < 0) {
+				return option;
+			}
+		}
+		return options.get(options.size() - 1);
+	}
+
+	/**
+	 * Opens the war, calls both leaders' allies, and lets those who fear the attacker join against
+	 * it.
+	 */
+	public static War declare(World w, Realm attacker, WarTarget target) {
+		Realm defender = w.realm(target.realm());
+		List<Integer> attackerAllies = new ArrayList<>(attacker.alliances);
+		List<Integer> defenderAllies = new ArrayList<>(defender.alliances);
+		War war = w.newWar(attacker.id, defender.id, target.cause(), target.provinces());
+		w.stats.warsStarted++;
+		int province = target.provinces().isEmpty() ? World.NONE : target.provinces().get(0);
+		w.log(new Event.WarDeclared(w.now(), attacker.id, defender.id, target.cause(), province, attacker.people));
+		for (int ally : defenderAllies) {
+			if (Opinion.of(w, ally, defender.id) >= WarTuning.DEFENDER_ALLY_MIN_OPINION) {
+				Wars.join(w, war, ally, false);
+				w.log(new Event.AllyJoined(w.now(), ally, defender.id));
+			}
+		}
+		for (int ally : attackerAllies) {
+			callAttackerAlly(w, war, attacker, defender, w.realm(ally));
+		}
+		coalition(w, war, attacker);
+		return war;
+	}
+
+	/**
+	 * An ally of the attacker joins if its opinion of the attacker is at least 20 and it has no
+	 * truce or alliance with the defender; otherwise the alliance ends and the attacker resents the
+	 * refusal.
+	 */
+	private static void callAttackerAlly(World w, War war, Realm attacker, Realm defender, Realm ally) {
+		boolean joins = !war.involves(ally.id)
+				&& Opinion.of(w, ally.id, attacker.id) >= WarTuning.ATTACKER_ALLY_MIN_OPINION
+				&& !ally.underTruce(defender.id, w.month) && !ally.alliances.contains(defender.id);
+		if (joins) {
+			Wars.join(w, war, ally.id, true);
+			w.log(new Event.AllyJoined(w.now(), ally.id, attacker.id));
+		} else {
+			Wars.endAlliance(w, attacker.id, ally.id);
+			attacker.addModifier(ally.id, ModKind.REFUSED_CALL);
+			w.log(new Event.CallRefused(w.now(), ally.id, attacker.id));
+		}
+	}
+
+	/**
+	 * Each KINGDOM or CITY bordering the attacker, not allied to it, not under truce with it, and
+	 * whose opinion of it is -50 or lower, joins the defender with chance 0.5.
+	 */
+	private static void coalition(World w, War war, Realm attacker) {
+		for (Realm r : w.landed()) {
+			boolean free = !war.involves(r.id) && !r.alliances.contains(attacker.id)
+					&& !r.underTruce(attacker.id, w.month) && Borders.adjacent(w, r.id, attacker.id);
+			if (free && Opinion.of(w, r.id, attacker.id) <= WarTuning.COALITION_MAX_OPINION
+					&& w.dice.chance(WarTuning.COALITION_CHANCE)) {
+				Wars.join(w, war, r.id, false);
+				w.log(new Event.Coalition(w.now(), r.id, attacker.id));
+			}
+		}
+	}
+}
