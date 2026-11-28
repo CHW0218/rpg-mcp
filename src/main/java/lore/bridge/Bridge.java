@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.function.Predicate;
 import lore.ground.Place;
 import lore.strategic.model.Event;
@@ -156,6 +157,17 @@ public final class Bridge {
 	 */
 	public static Optional<Map<String, Object>> now(Tx tx, long cid) {
 		return Now.of(tx, cid);
+	}
+
+	/**
+	 * The market's multiplier for an item type where the party is; empty if the campaign has no
+	 * world or the party is outside it (code design stage 7, B2).
+	 */
+	public static OptionalDouble price(Tx tx, long cid, String itemType) {
+		World w = WorldStore.world(tx, cid);
+		int here = w == null ? World.NONE : WorldSync.here(tx, cid);
+		return here == World.NONE ? OptionalDouble.empty()
+				: OptionalDouble.of(Market.multiplier(w, w.provinces[here], Market.Category.of(itemType)));
 	}
 
 	/** Empty if the campaign has no world or the party is outside it. */

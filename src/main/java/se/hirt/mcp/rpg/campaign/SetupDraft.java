@@ -58,6 +58,9 @@ public final class SetupDraft {
 	public static final List<String> FANTASY_STYLES = Described.names(FantasyStyle.class);
 	public static final Set<String> SECTIONS = Set.of("title", "player_age", "content_profile", "experience", "rules",
 			"continuation", "party", "adventure", "player_character");
+	/** The experience fields the engine reads (DESIGN.md; code design stage 7, B7). */
+	public static final Set<String> EXPERIENCE_KEYS = Set.of("authorship", "fantasy_style", "tone", "themes",
+			"excluded_themes", "relationship_focus");
 	public static final Set<String> RULE_KEYS = Set.of("ability_generation", "progression", "gm_override_policy",
 			"allow_reroll", "starting_wealth", "hp_progression", "xp_policy", "companion_level_up");
 	public static final Set<String> ADVENTURE_KEYS = Set.of("premise", "background_truth", "opening_location",

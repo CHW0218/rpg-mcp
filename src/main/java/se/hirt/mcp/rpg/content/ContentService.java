@@ -254,24 +254,9 @@ public final class ContentService {
 		List<String> needles = terms;
 		return db.read(tx -> {
 			Row campaign = campaignRef == null || campaignRef.isBlank() ? null : Harness.campaign(tx, campaignRef);
-			var hits = new ArrayList<Map<String, Object>>();
-			for (RulesData.Definition d : rules.all()) {
-				if (k != null && !k.equals(d.kind())) {
-					continue;
-				}
-				scoreOne(d.id(), d.kind(), d.name(), d.payload(), needles).ifPresent(hits::add);
-			}
-			if (campaign != null) {
-				for (Row row : tx.query("SELECT * FROM custom_content WHERE campaign_id = ? ORDER BY id",
-						campaign.id())) {
-					if (k != null && !k.equals(row.str("kind"))) {
-						continue;
-					}
-					Item item = fromCustomRow(row);
-					scoreOne(item.contentRef(), row.str("kind"), item.name(), item.payload(), needles)
-							.ifPresent(hits::add);
-				}
-			}
+			// Entries holding every word; failing that, any of them (code design stage 7, B4).
+			List<Map<String, Object>> all = hits(tx, campaign, k, needles, true);
+			List<Map<String, Object>> hits = all.isEmpty() ? hits(tx, campaign, k, needles, false) : all;
 			hits.sort((a, b) -> Integer.compare((Integer) b.get("score"), (Integer) a.get("score")));
 			var result = new LinkedHashMap<String, Object>();
 			result.put("query", query);
@@ -288,21 +273,44 @@ public final class ContentService {
 		});
 	}
 
+	private List<Map<String, Object>> hits(Tx tx, Row campaign, String k, List<String> needles, boolean all) {
+		var hits = new ArrayList<Map<String, Object>>();
+		for (RulesData.Definition d : rules.all()) {
+			if (k == null || k.equals(d.kind())) {
+				scoreOne(d.id(), d.kind(), d.name(), d.payload(), needles, all).ifPresent(hits::add);
+			}
+		}
+		if (campaign != null) {
+			for (Row row : tx.query("SELECT * FROM custom_content WHERE campaign_id = ? ORDER BY id", campaign.id())) {
+				if (k == null || k.equals(row.str("kind"))) {
+					Item item = fromCustomRow(row);
+					scoreOne(item.contentRef(), row.str("kind"), item.name(), item.payload(), needles, all)
+							.ifPresent(hits::add);
+				}
+			}
+		}
+		return hits;
+	}
+
 	/**
 	 * Scores one definition against the search terms and builds its hit, or nothing when it does
-	 * not match.
+	 * not hold all of them ({@code all}) or none of them.
 	 */
 	private Optional<Map<String, Object>> scoreOne(
-		String id, String kind, String name, Map<String, Object> payload, List<String> terms) {
+		String id, String kind, String name, Map<String, Object> payload, List<String> terms, boolean all) {
 		String lowerName = name.toLowerCase();
 		String text = String.valueOf(payload.getOrDefault("text", ""));
 		String summary = String.valueOf(payload.getOrDefault("summary", ""));
 		String haystack = (lowerName + " " + summary + " " + text + " " + payload).toLowerCase();
-		int score = 0;
+		int score = 0, held = 0;
 		for (String t : terms) {
 			if (!haystack.contains(t)) {
-				return Optional.empty();
+				if (all) {
+					return Optional.empty();
+				}
+				continue;
 			}
+			held++;
 			if (lowerName.equals(t)) {
 				score += 100;
 			} else if (lowerName.startsWith(t)) {
@@ -314,6 +322,9 @@ public final class ContentService {
 				score += 5;
 			}
 			score += Math.min(10, countOf(text.toLowerCase(), t));
+		}
+		if (held == 0) {
+			return Optional.empty();
 		}
 		if ("RULE".equals(kind)) {
 			score += 3;

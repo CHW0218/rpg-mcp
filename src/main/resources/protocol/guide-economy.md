@@ -6,7 +6,8 @@
   define local campaign items or custom backgrounds with `rules:DEFINE` (for `kind: BACKGROUND`, pass `properties:
   {ability_scores: [3 abilities], feat: <Origin feat>, skills: [2 skills], tool: {item}|{choice: ARTISANS_TOOLS|
   GAMING_SET|MUSICAL_INSTRUMENT|TOOL}, feat_choices?, starting_equipment?}`).
-- `inventory:TRADE` (`BUY` / `SELL`; `negotiated_price` requires `reason`), `inventory:TRANSFER_ITEM`,
+- `inventory:TRADE` (`BUY` / `SELL`; in a world, the list price times the local market's multiplier unless a
+  `negotiated_price` is given, which requires `reason`), `inventory:TRANSFER_ITEM`,
   `inventory:GIVE_MONEY` (character-to-character coin — tips, wages, debts — one shared ledger event), and
   `inventory:EQUIP` (enforces slots and SRD 5.2.1 3-item attunement limit; +N bonuses and Ring of Protection apply
   while equipped, other magic items play from `magic_items` text on the sheet).
@@ -34,7 +35,7 @@
 - **Upkeep is not automatic.** When a companion is hired, define their wage as a cash flow (`from` the payer, `to`
   the companion, `schedule: {kind: WEEKLY}`). For a party living in a town, define one `DAILY` flow `to: 'WORLD'`
   at the per-day rate of the lifestyle chosen (`rules:SEARCH` "Lifestyle Expenses") times the heads it feeds.
-  When a companion leaves or dies, stop their wage: `economy:UPDATE_CASH_FLOW {changes: {active: false}}`.
+  A wage to a companion who has died or left the party stops at its next due date, and the result says so.
 - `economy:SET_CALENDAR` anchors Day 1 (`year`, `month`, `day`; 365-day year, no leap years, Monday-based weeks,
   four seasons) driving dates and seasonal cash flows.
 
@@ -50,6 +51,8 @@
   authored_at_fraction?, opposition, terrain?, story?, severity?}`). Connection-scoped `authored_at_fraction` is a
   fixed road point measured from the regional feature's `from_location_ref` or connection's first endpoint — partial
   and reverse trips retain it and starting at/past it never retriggers.
+- In a world, a road check with no hooks and no authored risk does not stop the journey; each road day whose night
+  passes uninterrupted is a Long Rest. A member who cannot walk is carried by the others at half speed.
 - `world_travel:MOVE_PARTY` and `world_travel:CONTINUE_JOURNEY` stop at actual contacts or interrupting events;
   inspect `world_travel:TRAVEL_STATE` (never rolls or creates encounters). During travel, bootstrap's location has
   kind `JOURNEY` (`location: null`, `departure_location` as provenance). Party location and `with_party` follow the

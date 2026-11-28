@@ -17,6 +17,7 @@ import se.hirt.mcp.rpg.session.GameTime;
 import se.hirt.mcp.rpg.maps.GridCombat;
 import se.hirt.mcp.rpg.rules.Combat;
 import se.hirt.mcp.rpg.rules.Exhaustion;
+import se.hirt.mcp.rpg.rules.RestService;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -28,6 +29,8 @@ import java.util.Objects;
 
 /** Continuous graph journeys with saved risk checks and DM-directed encounter opportunities. */
 public final class TravelJourneyService {
+	/** A road day, and the eight hours of a Long Rest (SRD 5.2.1 "Long Rest"). */
+	private static final long DAY = 86400, LONG_REST_SECONDS = 8 * 3600;
 
 	private final Database db;
 	private final RollService roller;
@@ -369,21 +372,24 @@ public final class TravelJourneyService {
 
 	/** Read-only gate, before any clock, exposure, random roll or journey mutation. */
 	static void requireTravelReady(Tx tx, RulesData rules, List<Row> movers) {
-		requireTravelReady(tx, rules, movers, false);
+		requireTravelReady(tx, rules, movers, null);
 	}
 
-	private static void requireTravelReady(Tx tx, RulesData rules, List<Row> movers, boolean savedJourney) {
+	private static void requireTravelReady(Tx tx, RulesData rules, List<Row> movers, Row journey) {
+		// A journey may set out carrying a living traveler who cannot walk (code design stage 7, B6).
+		boolean carriers = (journey == null || journey.map("policy_json").containsKey("carried"))
+				&& movers.stream().anyMatch(c -> walks(tx, rules, c));
 		for (Row character : movers) {
 			var conditions = Combat.conditionsOf(tx, character);
 			int speed = Exhaustion.speed(tx, rules, character);
-			if (!"ACTIVE".equals(character.str("lifecycle")) || !"ALIVE".equals(character.str("life_state"))
-					|| character.intOr("current_hp", 0) <= 0 || speed <= 0
-					|| Combat.hasAny(conditions, Combat.INCAPACITATING_CONDITIONS)
-					|| Combat.hasAny(conditions, Combat.SPEED_ZERO_CONDITIONS)) {
+			if (!walks(tx, rules, character) && !(carriers && "ACTIVE".equals(character.str("lifecycle"))
+					&& !"DEAD".equals(character.str("life_state")))) {
+				boolean stable = Boolean.TRUE.equals(character.map("death_saves_json").get("stable"));
 				throw RpgException.notAllowed(character.str("name") + " (" + Ref.of(Ref.CHARACTER, character.id())
-						+ ") cannot travel unaided while " + character.str("life_state")
-						+ ", incapacitated or unable to move. "
-						+ (savedJourney
+						+ ") cannot travel unaided while " + (stable ? "STABLE" : character.str("life_state"))
+						+ ", incapacitated or unable to move"
+						+ (carriers ? ". " : ", and nobody sets out to carry them. ")
+						+ (journey != null
 								? "Resolve healing, recovery or the condition preventing movement, or explicitly select the other saved travelers with world_travel:MOVE_PARTY characters to leave this traveler behind. "
 								: "Resolve healing, recovery or the condition preventing movement before departure, or use world_travel:MOVE_PARTY characters to select the travelers who can depart from their shared location. ")
 						+ "No time or journey progress was spent.")
@@ -393,6 +399,14 @@ public final class TravelJourneyService {
 						.withDetail("speed_ft", speed);
 			}
 		}
+	}
+
+	private static boolean walks(Tx tx, RulesData rules, Row c) {
+		var conditions = Combat.conditionsOf(tx, c);
+		return "ACTIVE".equals(c.str("lifecycle")) && "ALIVE".equals(c.str("life_state"))
+				&& c.intOr("current_hp", 0) > 0 && Exhaustion.speed(tx, rules, c) > 0
+				&& !Combat.hasAny(conditions, Combat.INCAPACITATING_CONDITIONS)
+				&& !Combat.hasAny(conditions, Combat.SPEED_ZERO_CONDITIONS);
 	}
 
 	/**
@@ -538,7 +552,11 @@ public final class TravelJourneyService {
 		if (seconds <= 0 || seconds > WorldTimeline.MAX_ADVANCE_SECONDS)
 			throw RpgException.invalidArgument("Journey duration must be positive and no longer than one year.");
 		long cid = campaign.id();
-		Map<String, Object> policy = policy(tx, cid, path, destination);
+		List<String> carried = movers.stream().filter(c -> !walks(tx, rules, c)).map(c -> c.str("name")).toList();
+		seconds *= carried.isEmpty() ? 1 : 2;
+		var policy = new LinkedHashMap<>(policy(tx, cid, path, destination));
+		if (!carried.isEmpty())
+			policy.put("carried", carried);
 		long frequency = WorldTimeline.number(policy, "frequency_seconds", 14400);
 		var columns = new LinkedHashMap<String, Object>();
 		columns.put("campaign_id", cid);
@@ -552,7 +570,12 @@ public final class TravelJourneyService {
 		Row exposure = exposure(tx, cid, String.valueOf(policy.getOrDefault("_scope_ref", "DEFAULT")));
 		columns.put("exposure_origin_seconds", exposure.lng("exposure_seconds"));
 		long id = tx.insert("travel_journey", columns);
-		return progress(tx, campaign, tx.get("travel_journey", id), WorldTimeline.MAX_ADVANCE_SECONDS, rules, roller);
+		var result = new LinkedHashMap<>(
+				progress(tx, campaign, tx.get("travel_journey", id), WorldTimeline.MAX_ADVANCE_SECONDS, rules, roller));
+		if (!carried.isEmpty())
+			result.put("carried",
+					String.join(", ", carried) + " carried by the others: the journey goes at half speed.");
+		return result;
 	}
 
 	/** A derived contact remains a point on its authored road, rather than a new graph junction. */
@@ -676,7 +699,7 @@ public final class TravelJourneyService {
 		try {
 			requireTravelReady(tx, rules,
 					roster.movers().stream().map(ref -> CharacterService.character(tx, campaign.id(), ref)).toList(),
-					true);
+					journey);
 		} catch (RpgException refusal) {
 			throw refusal.withDetail("removed_travelers", removals).withDetail("saved_travelers", roster.movers());
 		}
@@ -777,6 +800,7 @@ public final class TravelJourneyService {
 		if (!preparationRequired.isEmpty())
 			interrupted = true;
 		boolean arrived = elapsed >= total && !interrupted;
+		int nights = nightsRested(tx, cid, journey, start, elapsed, rules);
 		Row freshExposure = tx.get("travel_exposure", exposure.id());
 		tx.update("travel_exposure", exposure.id(),
 				Map.of("exposure_seconds", freshExposure.lng("exposure_seconds") + (elapsed - start), "revision",
@@ -846,6 +870,8 @@ public final class TravelJourneyService {
 								: consequence)
 						.toList());
 		result.put("expired_effects", expired);
+		if (nights > 0)
+			result.put("nights_rested", nights);
 		result.put("moved", journey.list("movers_json"));
 		result.put("current_location",
 				Ref.ofNullable(Ref.LOCATION, tx.get("campaign", cid).lng("current_location_id")));
@@ -878,6 +904,24 @@ public final class TravelJourneyService {
 										+ " is only a semantic node; materialize its detail on approach.")
 								: List.of()));
 		return result;
+	}
+
+	/**
+	 * A road day whose last eight hours ran in this stretch is a Long Rest (code design stage 7,
+	 * B1).
+	 */
+	private static int nightsRested(Tx tx, long cid, Row journey, long start, long elapsed, RulesData rules) {
+		int nights = 0;
+		for (long end = Math.ceilDiv(start + LONG_REST_SECONDS, DAY) * DAY; end <= elapsed; end += DAY) {
+			long seq = (GameTime.currentSeconds(tx, cid) - (elapsed - end)) / 60;
+			for (Object ref : journey.list("movers_json")) {
+				Row c = CharacterService.character(tx, cid, String.valueOf(ref));
+				if (RestService.refusal(c, "LONG", seq) == null)
+					RestService.longRest(tx, rules, c, seq);
+			}
+			nights++;
+		}
+		return nights;
 	}
 
 	private static boolean followsMovers(Tx tx, long campaignId, List<String> movers) {
@@ -947,6 +991,10 @@ public final class TravelJourneyService {
 					.orElse(Map.of("from", to, "to", to));
 			hooks.addAll(lore.bridge.Bridge.road(tx, cid, Ref.id(leg.get("from").toString(), Ref.LOCATION),
 					Ref.id(leg.get("to").toString(), Ref.LOCATION)));
+			// In a world, the engine's own terrain risk stops a journey only for something to tell (stage 7, B1).
+			if (hooks.isEmpty() && String.valueOf(policy.get("_scope_ref")).startsWith("TERRAIN:")
+					&& lore.bridge.Bridge.context(tx, cid).isPresent())
+				return Map.of("encounter", false, "at_seconds", Math.min(total, block + frequency));
 			result.put("hooks", hooks);
 		}
 		return result;

@@ -425,7 +425,8 @@ public class RpgTools {
 	@Tool(name = "encounter", description = "Tactical grid encounters, turn resolution, reactions and post-combat digests (see get_instructions topic COMBAT). Actions: "
 			+ "START (mut) {sides, stances?, zones?, environment?, objectives?, location?, options?}; "
 			+ "STATE (read) {encounter?, log_limit?, audience?: PLAYER|GM}; "
-			+ "ACTION (mut) {actor, action: {kind: ATTACK|CAST|DODGE|DASH|MOVE|STAND|DISENGAGE|HELP|USE_ITEM|INTERACT|OTHER_RULES_ACTION|END_TURN, ...}, encounter?, end_turn?}; "
+			+ "ACTION (mut) {actor, action: {kind: ATTACK|CAST|DODGE|DASH|MOVE|STAND|DISENGAGE|HELP|USE_ITEM|INTERACT|OTHER_RULES_ACTION|END_TURN, ...} "
+			+ "or steps: [action, ...] for a creature's whole turn in one call, encounter?, end_turn?}; "
 			+ "RESOLVE_CHOICE (mut) {transaction, choice: {option: TAKE|DECLINE|CAST_SHIELD, weapon?, nonlethal?}}; "
 			+ "END (mut) {outcome: PARTY_VICTORY|PARTY_DEFEAT|PARTY_FLED|ENEMIES_FLED|NEGOTIATED|OTHER, encounter?, summary?, narrative?}; "
 			+ "ANNOTATE (mut) {encounter, narrations}; " + "ADD_PARTICIPANTS (mut) {encounter, sides}; "
@@ -459,10 +460,14 @@ public class RpgTools {
 			}
 			case "ACTION" -> {
 				String op = ToolArgs.reqOp("encounter", act, operation_id);
-				ToolArgs a = ToolArgs.of("encounter", act, "COMBAT", params, "actor, action, encounter?, end_turn?",
-						"actor", "action", "encounter", "end_turn");
-				yield engine.encounters().perform(op, c, a.optStr("encounter"), a.reqStr("actor"), a.reqMap("action"),
-						a.optBool("end_turn"));
+				ToolArgs a = ToolArgs.of("encounter", act, "COMBAT", params,
+						"actor, action | steps, encounter?, end_turn?", "actor", "action", "steps", "encounter",
+						"end_turn");
+				yield a.optMapList("steps") != null
+						? engine.encounters().turn(op, c, a.optStr("encounter"), a.reqStr("actor"),
+								a.optMapList("steps"), a.optBool("end_turn"))
+						: engine.encounters().perform(op, c, a.optStr("encounter"), a.reqStr("actor"),
+								a.reqMap("action"), a.optBool("end_turn"));
 			}
 			case "RESOLVE_CHOICE" -> {
 				String op = ToolArgs.reqOp("encounter", act, operation_id);

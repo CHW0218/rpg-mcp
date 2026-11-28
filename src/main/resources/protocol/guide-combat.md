@@ -16,6 +16,10 @@
    - `STAND` (costs half Speed, movement not Action; refused at Speed 0)
    - `DODGE`, `DISENGAGE`, `HELP`, `USE_ITEM` `{item, target?}` (potions cost Bonus Action), `INTERACT` /
      `OTHER_RULES_ACTION` `{description}`, `END_TURN`
+   - A creature's whole turn may be one call: `steps: [action, ...]` in place of `action`, such as
+     `steps: [{kind: MOVE, x_ft: 5, y_ft: 0}, {kind: ATTACK, target, attack}]`; it stops at a pending choice.
+   - A move may pass an ally's, an Incapacitated, a Tiny or a two-sizes-different creature's square (the latter two
+     non-allies as Difficult Terrain) but not end there.
    - `HIDE` returns `CAPABILITY_UNAVAILABLE` (automatic concealment is not implemented); adjudicate Stealth via
      `roll_check:CHECK` and explicit GM handling instead of claiming an engine-hidden actor.
 4. **Turn economy:** Each turn has one Action; only remaining attacks within that Attack action or a separately paid

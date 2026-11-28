@@ -15,7 +15,9 @@ session:STATE → session:CREATE
   `character_draft:CHOICES` with a draft) carries `decisions` in interview order.
 - Ask **`decisions[0]` only** — one question per turn — listing **every** option numbered with its description,
   plus a custom answer where `allow_custom` is true; record the answer at the decision's `tool`, `action` and
-  `path`; then read the list again. Never invent or prune options, and never batch questions.
+  `path`; then read the list again. Never invent or prune options, and never batch questions. A
+  `campaign_setup:UPDATE` result gives `decisions[0]` in full and the later ones by `id` and `question` only;
+  `campaign_setup:GET` gives every one in full.
 - For nearly every creative question, **"surprise me"** is valid (store `SURPRISE_ME`).
 - Ask the player's age early and pass it at `params.changes.player_age` — only the derived content cap is stored,
   never the age.

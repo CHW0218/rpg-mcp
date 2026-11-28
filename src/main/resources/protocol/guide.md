@@ -9,7 +9,8 @@ everything from the server.
 ## Tool Call Convention
 
 Domain tools share one uniform call shape:
-`tool(action, campaign, operation_id?, params?)`.
+`tool(action, campaign, operation_id?, params?)`, for example
+`campaign_setup(action: "UPDATE", campaign: "campaign:1", operation_id: "op-7", params: {changes: {player_age: 34}})`.
 `meta.allowed_operations` lists legal operations as `tool:ACTION` (or bare `tool` for single-action tools:
 `get_instructions`, `render_map`, `apply_gm_override`). It comes on `session:BOOTSTRAP`, `session:STATE`,
 `OPERATION_NOT_ALLOWED` errors and whenever a call changes `harness_state`; otherwise the last list still holds. Every mutating action requires a client-generated

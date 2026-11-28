@@ -177,7 +177,12 @@ public final class Scheduler {
 			}
 			payload.put("money_cp", amountCp);
 			payload.put("basis", computed.basis());
-			if (capCp != null && remaining <= 0) {
+			String gone = gone(tx, campaignId, to);
+			if (gone != null) {
+				status = "SKIPPED";
+				note = toName + gone + ": the payment stops";
+				cleared = true;
+			} else if (capCp != null && remaining <= 0) {
 				status = "SKIPPED";
 				note = "cleared: " + Money.format(paidBefore) + " of " + Money.format(capCp) + " already paid";
 				cleared = true;
@@ -267,6 +272,20 @@ public final class Scheduler {
 		return tx.queryOne(
 				"SELECT COALESCE(SUM(amount_cp), 0) AS s FROM cash_flow_run WHERE cash_flow_id = ? AND status = 'PAID'",
 				flowId).map(r -> r.lng("s")).orElse(0L);
+	}
+
+	/** Why a payment to a character ends: they died or left the party (code design stage 7, B3). */
+	private static String gone(Tx tx, long campaignId, MoneyRef to) {
+		if (to.kind() != MoneyRef.Kind.CHARACTER) {
+			return null;
+		}
+		if ("DEAD".equals(tx.get("character", to.id()).str("life_state"))) {
+			return " is dead";
+		}
+		return tx.queryOne(
+				"SELECT state FROM party_membership WHERE campaign_id = ? AND character_id = ? ORDER BY id DESC LIMIT 1",
+				campaignId, to.id()).filter(m -> Set.of("LEFT", "DISMISSED").contains(m.str("state")))
+				.map(m -> " has left the party").orElse(null);
 	}
 
 	private static String conditionBlocks(Tx tx, Row flow) {

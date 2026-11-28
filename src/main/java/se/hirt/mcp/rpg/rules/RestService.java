@@ -205,7 +205,7 @@ public final class RestService {
 										: noLongerEligible));
 					else
 						results.add(k.equals("SHORT") ? shortRest(tx, campaignId, current, hitDice)
-								: longRest(tx, campaignId, current, newSeq));
+								: longRest(tx, rules, current, newSeq));
 				}
 			}
 			// A skipped Stable creature can recover naturally while the others rest; report its current HP.
@@ -256,7 +256,7 @@ public final class RestService {
 	 * least 1 Hit Point", "To start a Long Rest, you must have at least 1 Hit Point" and "After you
 	 * finish a Long Rest, you must wait at least 16 hours before starting another one" (SRD 5.2.1).
 	 */
-	static String refusal(Row c, String kind, long nowSeq) {
+	public static String refusal(Row c, String kind, long nowSeq) {
 		String rest = kind.equals("SHORT") ? "Short Rest" : "Long Rest";
 		if (c.intOr("current_hp", 0) < 1) {
 			String care = "DYING".equals(c.str("life_state"))
@@ -356,7 +356,8 @@ public final class RestService {
 		return m;
 	}
 
-	private Map<String, Object> longRest(Tx tx, long campaignId, Row c, long finishSeq) {
+	/** A Long Rest's benefits, also given for a night on the road (code design stage 7, B1). */
+	public static Map<String, Object> longRest(Tx tx, RulesData rules, Row c, long finishSeq) {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("character", Ref.of(Ref.CHARACTER, c.id()));
 		m.put("name", c.str("name"));
