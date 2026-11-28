@@ -1,7 +1,7 @@
 {
   "kind": "CLASS",
   "citation": "SRD 5.2.1, Classes - Core Class Traits tables; Character Creation - Starting Equipment (Option B gold)",
-  "verify": "Checked against the SRD 5.2.1 PDF text (CC-BY-4.0) by scripted diff on 2026-09-01: hit die, saving throws, skill choices, starting equipment and gold, ASI levels, proficiency column, cantrips known, prepared spells and spell slots per level for all 12 classes. Still unverified: class features beyond the tables (subclasses, feature text).",
+  "verify": "Checked against the SRD 5.2.1 PDF text (CC-BY-4.0) by scripted diff on 2026-09-01: hit die, saving throws, skill choices, starting equipment and gold, ASI levels, proficiency column, cantrips known, prepared spells and spell slots per level for all 12 classes. Class features of levels 1-3 read from the SRD 5.2.1 PDF text on 2026-11-28 (feature text condensed, text_is_paraphrase). Still unverified: class features above level 3 other than Extra Attack and the Sorcerer's, subclasses.",
   "entries": [
     {
       "id": "srd5e:class/barbarian",
@@ -9,6 +9,13 @@
       "payload": {
         "summary": "A primal warrior who rages for strength and toughness; d12 hit die, the most hit points of any class.",
         "features": [
+          {"name": "Rage", "level": 1, "enforcement": "MIXED", "summary": "Bonus Action, not in Heavy armor: Resistance to Bludgeoning, Piercing and Slashing damage; +2 Rage Damage on Strength weapon or Unarmed Strike damage (Rage Damage column); Advantage on Strength checks and saving throws; no Concentration and no spells. Lasts until the end of your next turn, extended by attacking an enemy, forcing an enemy's save or a Bonus Action; up to 10 minutes; ends early in Heavy armor or when Incapacitated. Uses 2 (3 at level 3): one back on a Short Rest, all on a Long Rest (tracked: rage).", "resource": {"ref": "rage", "max": {"1": 2, "3": 3, "6": 4, "12": 5, "17": 6}, "recharge": "SHORT_REST_ONE"}},
+          {"name": "Unarmored Defense", "level": 1, "enforcement": "ENGINE", "summary": "While you aren't wearing any armor, your base Armor Class equals 10 plus your Dexterity and Constitution modifiers. You can use a Shield and still gain this benefit.", "mechanic": {"kind": "UNARMORED_DEFENSE", "ability": "CON", "shield_allowed": true}},
+          {"name": "Weapon Mastery", "level": 1, "enforcement": "MIXED", "summary": "Use the mastery properties of two kinds of Simple or Martial Melee weapons, chosen at creation (character_draft weapon_mastery); Graze and Topple are applied by the engine, the other properties by the GM. After a Long Rest the choice may change (GM-adjudicated).", "mechanic": {"kind": "WEAPON_MASTERY", "count": {"1": 2, "4": 3, "10": 4}, "melee_only": true}},
+          {"name": "Danger Sense", "level": 2, "enforcement": "GM", "summary": "You have Advantage on Dexterity saving throws unless you have the Incapacitated condition."},
+          {"name": "Reckless Attack", "level": 2, "enforcement": "GM", "summary": "When you make your first attack roll on your turn, you can attack recklessly: Advantage on attack rolls using Strength until the start of your next turn, but attack rolls against you have Advantage during that time."},
+          {"name": "Barbarian Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Barbarian subclass (Path of the Berserker in the SRD); its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Barbarian subclass of your choice. The Path of the Berserker subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Barbarian levels. For the rest of your career, you gain each of your subclass's features that are of your Barbarian level or lower."},
+          {"name": "Primal Knowledge", "level": 3, "enforcement": "GM", "summary": "Gain proficiency in another skill from the Barbarian skill list. While your Rage is active, you can make an Acrobatics, Intimidation, Perception, Stealth or Survival check as a Strength check."},
           {"name": "Extra Attack", "level": 5, "enforcement": "ENGINE", "summary": "Make two attacks as part of one Attack action on your turn.", "mechanic": {"kind": "EXTRA_ATTACK", "attacks": 2}}
         ],
         "hit_die": 12,
@@ -175,7 +182,14 @@
             21,
             22
           ]
-        }
+        },
+        "features": [
+          {"name": "Bardic Inspiration", "level": 1, "enforcement": "MIXED", "summary": "Bonus Action: a creature within 60 feet who can see or hear you gains a Bardic Inspiration die (d6; d8 at level 5, d10 at 10, d12 at 15). Once within the next hour, when it fails a D20 Test, it can roll the die and add it, potentially turning the failure into a success. One die per creature at a time. Uses equal to your Charisma modifier (minimum once), all back on a Long Rest (tracked: bardic_inspiration).", "resource": {"ref": "bardic_inspiration", "max": "ABILITY_MODIFIER", "recharge": "LONG_REST", "ability": "CHA"}},
+          {"name": "Spellcasting", "level": 1, "enforcement": "ENGINE", "summary": "Cast Bard spells with Charisma; cantrips, prepared spells and spell slots follow the Bard Features table (the sheet's spellcasting block). Spellcasting Focus: a Musical Instrument."},
+          {"name": "Expertise", "level": 2, "enforcement": "GM", "summary": "You gain Expertise in two of your skill proficiencies of your choice (two more at Bard level 9). Performance and Persuasion are recommended."},
+          {"name": "Jack of All Trades", "level": 2, "enforcement": "GM", "summary": "You can add half your Proficiency Bonus (round down) to any ability check you make that uses a skill proficiency you lack and that doesn't otherwise use your Proficiency Bonus."},
+          {"name": "Bard Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Bard subclass (College of Lore in the SRD); its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Bard subclass of your choice. The College of Lore subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Bard levels. For the rest of your career, you gain each of your subclass's features that are of your Bard level or lower."}
+        ]
       }
     },
     {
@@ -295,7 +309,13 @@
             21,
             22
           ]
-        }
+        },
+        "features": [
+          {"name": "Spellcasting", "level": 1, "enforcement": "ENGINE", "summary": "Cast Cleric spells with Wisdom; cantrips, prepared spells and spell slots follow the Cleric Features table (the sheet's spellcasting block). Spellcasting Focus: a Holy Symbol."},
+          {"name": "Divine Order", "level": 1, "enforcement": "GM", "summary": "Choose a sacred role. Protector: proficiency with Martial weapons and training with Heavy armor. Thaumaturge: one extra Cleric cantrip, and a bonus to Intelligence (Arcana or Religion) checks equal to your Wisdom modifier (minimum of +1)."},
+          {"name": "Channel Divinity", "level": 2, "enforcement": "MIXED", "summary": "Two uses (3 at level 6, 4 at 18): one back on a Short Rest, all on a Long Rest (tracked: channel_divinity). Saves use your spell save DC. Divine Spark (Magic action, Holy Symbol, a creature within 30 feet): roll 1d8 + Wisdom modifier and restore that many Hit Points, or deal it as Necrotic or Radiant damage on a failed Constitution save (half on a success); 2d8 at level 7. Turn Undead (Magic action): each Undead of your choice within 30 feet makes a Wisdom save or has the Frightened and Incapacitated conditions for 1 minute, fleeing; it ends early if the creature takes damage, you are Incapacitated or you die.", "resource": {"ref": "channel_divinity", "max": {"2": 2, "6": 3, "18": 4}, "recharge": "SHORT_REST_ONE"}},
+          {"name": "Cleric Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Cleric subclass (Life Domain in the SRD); its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Cleric subclass of your choice. The Life Domain subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Cleric levels. For the rest of your career, you gain each of your subclass's features that are of your Cleric level or lower."}
+        ]
       }
     },
     {
@@ -420,7 +440,15 @@
             21,
             22
           ]
-        }
+        },
+        "features": [
+          {"name": "Spellcasting", "level": 1, "enforcement": "ENGINE", "summary": "Cast Druid spells with Wisdom; cantrips, prepared spells and spell slots follow the Druid Features table (the sheet's spellcasting block). Spellcasting Focus: a Druidic Focus."},
+          {"name": "Druidic", "level": 1, "enforcement": "GM", "summary": "You know Druidic, the secret language of Druids, and always have the Speak with Animals spell prepared. Others spot a hidden Druidic message with a DC 15 Intelligence (Investigation) check but can't decipher it without magic."},
+          {"name": "Primal Order", "level": 1, "enforcement": "GM", "summary": "Choose a sacred role. Magician: one extra Druid cantrip, and a bonus to Intelligence (Arcana or Nature) checks equal to your Wisdom modifier (minimum bonus of +1). Warden: proficiency with Martial weapons and training with Medium armor."},
+          {"name": "Wild Shape", "level": 2, "enforcement": "MIXED", "summary": "Bonus Action: shape-shift into a known Beast form (four known forms, Challenge Rating 1/4 or lower, no Fly Speed) for hours equal to half your Druid level; leave early as a Bonus Action. On assuming a form you gain Temporary Hit Points equal to your Druid level; you keep your Hit Points, Intelligence, Wisdom and Charisma, class features, feats and proficiencies, and can't cast spells. Two uses (3 at level 6, 4 at 17): one back on a Short Rest, all on a Long Rest (tracked: wild_shape).", "resource": {"ref": "wild_shape", "max": {"2": 2, "6": 3, "17": 4}, "recharge": "SHORT_REST_ONE"}},
+          {"name": "Wild Companion", "level": 2, "enforcement": "GM", "summary": "As a Magic action, expend a spell slot or a use of Wild Shape to cast Find Familiar without Material components; the familiar is Fey and disappears when you finish a Long Rest."},
+          {"name": "Druid Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Druid subclass (Circle of the Land in the SRD); its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Druid subclass of your choice. The Circle of the Land subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Druid levels. For the rest of your career, you gain each of your subclass's features that are of your Druid level or lower."}
+        ]
       }
     },
     {
@@ -429,6 +457,12 @@
       "payload": {
         "summary": "A master of weapons and armour: the most attacks, the widest gear, straightforward and durable.",
         "features": [
+          {"name": "Fighting Style", "level": 1, "enforcement": "MIXED", "summary": "Gain a Fighting Style feat of your choice (fighting_style at creation or level-up). Whenever you gain a Fighter level, you can replace it with a different Fighting Style feat. Defense is recommended.", "mechanic": {"kind": "FIGHTING_STYLE", "replace_on_level_up": true}},
+          {"name": "Second Wind", "level": 1, "enforcement": "ENGINE", "summary": "Bonus Action: regain Hit Points equal to 1d10 plus your Fighter level. Two uses (3 at level 4, 4 at 10): one back on a Short Rest, all on a Long Rest. Use it with character:RUNTIME_CHANGE USE_RESOURCE second_wind; the engine rolls and heals.", "mechanic": {"kind": "SECOND_WIND", "dice": "1d10"}, "resource": {"ref": "second_wind", "max": {"1": 2, "4": 3, "10": 4}, "recharge": "SHORT_REST_ONE"}},
+          {"name": "Weapon Mastery", "level": 1, "enforcement": "MIXED", "summary": "Use the mastery properties of three kinds of Simple or Martial weapons, chosen at creation (character_draft weapon_mastery); Graze and Topple are applied by the engine, the other properties by the GM. After a Long Rest the choice may change (GM-adjudicated).", "mechanic": {"kind": "WEAPON_MASTERY", "count": {"1": 3, "4": 4, "10": 5, "16": 6}}},
+          {"name": "Action Surge", "level": 2, "enforcement": "MIXED", "summary": "On your turn, you can take one additional action, except the Magic action. Once used, not again until you finish a Short or Long Rest (two uses before a rest from level 17, only once on a turn) (tracked: action_surge).", "resource": {"ref": "action_surge", "max": {"2": 1, "17": 2}, "recharge": "SHORT_REST"}},
+          {"name": "Tactical Mind", "level": 2, "enforcement": "GM", "summary": "When you fail an ability check, you can expend a use of Second Wind: instead of regaining Hit Points, roll 1d10 and add it to the check. If the check still fails, the use isn't expended. (Spend it with USE_RESOURCE second_wind and heal: false.)"},
+          {"name": "Fighter Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Fighter subclass (Champion in the SRD); its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Fighter subclass of your choice. The Champion subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Fighter levels. For the rest of your career, you gain each of your subclass's features that are of your Fighter level or lower."},
           {"name": "Extra Attack", "level": 5, "enforcement": "ENGINE", "summary": "Make two attacks as part of one Attack action on your turn.", "mechanic": {"kind": "EXTRA_ATTACK", "attacks": 2}},
           {"name": "Two Extra Attacks", "level": 11, "enforcement": "ENGINE", "summary": "Make three attacks as part of one Attack action on your turn.", "mechanic": {"kind": "EXTRA_ATTACK", "attacks": 3}},
           {"name": "Three Extra Attacks", "level": 20, "enforcement": "ENGINE", "summary": "Make four attacks as part of one Attack action on your turn.", "mechanic": {"kind": "EXTRA_ATTACK", "attacks": 4}}
@@ -546,6 +580,13 @@
       "payload": {
         "summary": "A disciplined martial artist: unarmed strikes, extraordinary speed and mobility, no armour needed.",
         "features": [
+          {"name": "Martial Arts", "level": 1, "enforcement": "GM", "summary": "While unarmed or wielding only Monk weapons (Simple Melee weapons and Martial Melee weapons with the Light property) and wearing no armor or Shield: make an Unarmed Strike as a Bonus Action; roll the Martial Arts die (1d6) in place of the normal damage; use Dexterity instead of Strength for attack and damage rolls and for the Grapple and Shove save DC."},
+          {"name": "Unarmored Defense", "level": 1, "enforcement": "ENGINE", "summary": "While you aren't wearing armor or wielding a Shield, your base Armor Class equals 10 plus your Dexterity and Wisdom modifiers.", "mechanic": {"kind": "UNARMORED_DEFENSE", "ability": "WIS", "shield_allowed": false}},
+          {"name": "Monk's Focus", "level": 2, "enforcement": "MIXED", "summary": "Focus Points equal to your Monk level, all back on a Short or Long Rest (tracked: focus_points); save DC 8 + Wisdom modifier + Proficiency Bonus. Flurry of Blows: 1 point, two Unarmed Strikes as a Bonus Action. Patient Defense: Disengage as a Bonus Action, or 1 point for Disengage and Dodge. Step of the Wind: Dash as a Bonus Action, or 1 point for Disengage and Dash with doubled jump distance.", "resource": {"ref": "focus_points", "max": "CLASS_LEVEL", "recharge": "SHORT_REST"}},
+          {"name": "Unarmored Movement", "level": 2, "enforcement": "GM", "summary": "Your Speed increases by 10 feet while you aren't wearing armor or wielding a Shield; the bonus increases at higher Monk levels."},
+          {"name": "Uncanny Metabolism", "level": 2, "enforcement": "MIXED", "summary": "When you roll Initiative, you can regain all expended Focus Points and regain Hit Points equal to your Monk level plus a roll of your Martial Arts die. Once per Long Rest (tracked: uncanny_metabolism).", "resource": {"ref": "uncanny_metabolism", "max": 1, "recharge": "LONG_REST"}},
+          {"name": "Deflect Attacks", "level": 3, "enforcement": "GM", "summary": "When an attack roll hits you and its damage includes Bludgeoning, Piercing or Slashing damage, take a Reaction to reduce the attack's total damage by 1d10 plus your Dexterity modifier and Monk level. If you reduce it to 0, you can expend 1 Focus Point to redirect it: a creature within 5 feet (melee) or 60 feet (ranged) makes a Dexterity save or takes two rolls of your Martial Arts die plus your Dexterity modifier, of the attack's type."},
+          {"name": "Monk Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Monk subclass (Warrior of the Open Hand in the SRD); its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Monk subclass of your choice. The Warrior of the Open Hand subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Monk levels. For the rest of your career, you gain each of your subclass's features that are of your Monk level or lower."},
           {"name": "Extra Attack", "level": 5, "enforcement": "ENGINE", "summary": "Make two attacks as part of one Attack action on your turn.", "mechanic": {"kind": "EXTRA_ATTACK", "attacks": 2}}
         ],
         "hit_die": 8,
@@ -615,6 +656,13 @@
       "payload": {
         "summary": "A holy warrior bound by an oath: smites, a healing touch, auras and heavy armour.",
         "features": [
+          {"name": "Lay On Hands", "level": 1, "enforcement": "MIXED", "summary": "A pool of healing equal to five times your Paladin level, refilled on a Long Rest (tracked: lay_on_hands). Bonus Action: touch a creature (possibly yourself) and restore Hit Points from the pool, or expend 5 points to remove the Poisoned condition (those points restore no Hit Points). Spend with USE_RESOURCE lay_on_hands amount N, then HEAL N.", "resource": {"ref": "lay_on_hands", "max": "CLASS_LEVEL", "recharge": "LONG_REST", "multiplier": 5}},
+          {"name": "Spellcasting", "level": 1, "enforcement": "ENGINE", "summary": "Cast Paladin spells with Charisma; cantrips, prepared spells and spell slots follow the Paladin Features table (the sheet's spellcasting block). Spellcasting Focus: a Holy Symbol."},
+          {"name": "Weapon Mastery", "level": 1, "enforcement": "MIXED", "summary": "Use the mastery properties of two kinds of weapons you are proficient with, chosen at creation (character_draft weapon_mastery); Graze and Topple are applied by the engine, the other properties by the GM. After a Long Rest the choice may change (GM-adjudicated).", "mechanic": {"kind": "WEAPON_MASTERY", "count": {"1": 2}}},
+          {"name": "Fighting Style", "level": 2, "enforcement": "MIXED", "summary": "Gain a Fighting Style feat of your choice (fighting_style at creation or level-up). Instead of a feat, you can choose Blessed Warrior (two Cleric cantrips, Charisma; GM-adjudicated, not selectable here).", "mechanic": {"kind": "FIGHTING_STYLE"}},
+          {"name": "Paladin's Smite", "level": 2, "enforcement": "MIXED", "summary": "You always have the Divine Smite spell prepared, and you can cast it once without expending a spell slot, regaining that use on a Long Rest (tracked: paladins_smite).", "resource": {"ref": "paladins_smite", "max": 1, "recharge": "LONG_REST"}},
+          {"name": "Channel Divinity", "level": 3, "enforcement": "MIXED", "summary": "Two uses (3 at level 11): one back on a Short Rest, all on a Long Rest (tracked: channel_divinity). Saves use your spell save DC. Divine Sense (Bonus Action): for 10 minutes or until Incapacitated, you know the location and type of any Celestial, Fiend or Undead within 60 feet, and detect consecrated or desecrated places and objects, as with Hallow.", "resource": {"ref": "channel_divinity", "max": {"3": 2, "11": 3}, "recharge": "SHORT_REST_ONE"}},
+          {"name": "Paladin Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Paladin subclass (Oath of Devotion in the SRD); its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Paladin subclass of your choice. The Oath of Devotion subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Paladin levels. For the rest of your career, you gain each of your subclass's features that are of your Paladin level or lower."},
           {"name": "Extra Attack", "level": 5, "enforcement": "ENGINE", "summary": "Make two attacks as part of one Attack action on your turn.", "mechanic": {"kind": "EXTRA_ATTACK", "attacks": 2}}
         ],
         "hit_die": 10,
@@ -746,6 +794,12 @@
       "payload": {
         "summary": "A wilderness hunter and tracker: bow or blades, nature magic, at home in hostile terrain.",
         "features": [
+          {"name": "Spellcasting", "level": 1, "enforcement": "ENGINE", "summary": "Cast Ranger spells with Wisdom; cantrips, prepared spells and spell slots follow the Ranger Features table (the sheet's spellcasting block). Spellcasting Focus: a Druidic Focus."},
+          {"name": "Favored Enemy", "level": 1, "enforcement": "MIXED", "summary": "You always have the Hunter's Mark spell prepared and can cast it twice without a spell slot (more at higher levels, Favored Enemy column), all uses back on a Long Rest (tracked: favored_enemy).", "resource": {"ref": "favored_enemy", "max": {"1": 2, "5": 3, "9": 4, "13": 5, "17": 6}, "recharge": "LONG_REST"}},
+          {"name": "Weapon Mastery", "level": 1, "enforcement": "MIXED", "summary": "Use the mastery properties of two kinds of weapons you are proficient with, chosen at creation (character_draft weapon_mastery); Graze and Topple are applied by the engine, the other properties by the GM. After a Long Rest the choice may change (GM-adjudicated).", "mechanic": {"kind": "WEAPON_MASTERY", "count": {"1": 2}}},
+          {"name": "Deft Explorer", "level": 2, "enforcement": "GM", "summary": "Expertise in one of your skill proficiencies that lacks it, and two languages of your choice from the language tables."},
+          {"name": "Fighting Style", "level": 2, "enforcement": "MIXED", "summary": "Gain a Fighting Style feat of your choice (fighting_style at creation or level-up). Instead of a feat, you can choose Druidic Warrior (two Druid cantrips, Wisdom; GM-adjudicated, not selectable here).", "mechanic": {"kind": "FIGHTING_STYLE"}},
+          {"name": "Ranger Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Ranger subclass (Hunter in the SRD); its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Ranger subclass of your choice. The Hunter subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Ranger levels. For the rest of your career, you gain each of your subclass's features that are of your Ranger level or lower."},
           {"name": "Extra Attack", "level": 5, "enforcement": "ENGINE", "summary": "Make two attacks as part of one Attack action on your turn.", "mechanic": {"kind": "EXTRA_ATTACK", "attacks": 2}}
         ],
         "hit_die": 10,
@@ -966,24 +1020,13 @@
           16
         ],
         "features": [
-          {
-            "name": "Sneak Attack",
-            "level": 1,
-            "enforcement": "ENGINE",
-            "summary": "Once per turn, deal extra damage to one creature you hit with an attack roll if you have Advantage, or if an ally is within 5 feet of the target and you don't have Disadvantage. The attack must use a Finesse or Ranged weapon.",
-            "text": "Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack roll if you have Advantage on the roll and the attack uses a Finesse or a Ranged weapon. You don't need Advantage if another of your allies is within 5 feet of the target, the ally doesn't have the Incapacitated condition, and you don't have Disadvantage on the attack roll. The extra damage increases as you gain Rogue levels.",
-            "text_is_paraphrase": true,
-            "mechanic": {
-              "kind": "SNEAK_ATTACK",
-              "die": "d6",
-              "dice_per_levels": 2,
-              "requires_weapon": [
-                "finesse",
-                "ranged"
-              ],
-              "once_per_turn": true
-            }
-          }
+          {"name": "Expertise", "level": 1, "enforcement": "GM", "summary": "You gain Expertise in two of your skill proficiencies of your choice (two more at Rogue level 6). Sleight of Hand and Stealth are recommended."},
+          {"name": "Sneak Attack", "level": 1, "enforcement": "ENGINE", "summary": "Once per turn, deal extra damage to one creature you hit with an attack roll if you have Advantage, or if an ally is within 5 feet of the target and you don't have Disadvantage. The attack must use a Finesse or Ranged weapon.", "text": "Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack roll if you have Advantage on the roll and the attack uses a Finesse or a Ranged weapon. You don't need Advantage if another of your allies is within 5 feet of the target, the ally doesn't have the Incapacitated condition, and you don't have Disadvantage on the attack roll. The extra damage increases as you gain Rogue levels.", "text_is_paraphrase": true, "mechanic": {"kind": "SNEAK_ATTACK", "die": "d6", "dice_per_levels": 2, "requires_weapon": ["finesse", "ranged"], "once_per_turn": true}},
+          {"name": "Thieves' Cant", "level": 1, "enforcement": "GM", "summary": "You know Thieves' Cant and one other language of your choice from the language tables."},
+          {"name": "Weapon Mastery", "level": 1, "enforcement": "MIXED", "summary": "Use the mastery properties of two kinds of weapons you are proficient with, chosen at creation (character_draft weapon_mastery); Graze and Topple are applied by the engine, the other properties by the GM. After a Long Rest the choice may change (GM-adjudicated).", "mechanic": {"kind": "WEAPON_MASTERY", "count": {"1": 2}}},
+          {"name": "Cunning Action", "level": 2, "enforcement": "GM", "summary": "On your turn, you can take one of the following actions as a Bonus Action: Dash, Disengage, or Hide."},
+          {"name": "Rogue Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Rogue subclass (Thief in the SRD); its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Rogue subclass of your choice. The Thief subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Rogue levels. For the rest of your career, you gain each of your subclass's features that are of your Rogue level or lower."},
+          {"name": "Steady Aim", "level": 3, "enforcement": "GM", "summary": "As a Bonus Action, you give yourself Advantage on your next attack roll on the current turn. You can use it only if you haven't moved during this turn, and afterwards your Speed is 0 until the end of the current turn."}
         ]
       }
     },
@@ -1098,155 +1141,13 @@
           ]
         },
         "features": [
-          {
-            "name": "Innate Sorcery",
-            "level": 1,
-            "enforcement": "MIXED",
-            "summary": "Bonus Action: for 1 minute your Sorcerer spells' save DC is 1 higher and you have Advantage on their attack rolls. Two uses per Long Rest (tracked: innate_sorcery).",
-            "text": "As a Bonus Action, you can unleash the magic within you for 1 minute. For the duration, the spell save DC of your Sorcerer spells increases by 1, and you have Advantage on the attack rolls of Sorcerer spells you cast. You can use this feature twice, and you regain all expended uses when you finish a Long Rest.",
-            "text_is_paraphrase": true,
-            "resource": {
-              "ref": "innate_sorcery",
-              "max": 2,
-              "recharge": "LONG_REST"
-            }
-          },
-          {
-            "name": "Font of Magic",
-            "level": 2,
-            "enforcement": "ENGINE",
-            "summary": "Sorcery points equal to your Sorcerer level, back on a Long Rest; creating a spell slot (level 1-5 at 2/3/5/6/7 points) costs a Bonus Action. Converting a slot into points equal to its level requires no action.",
-            "text": "You can tap into the wellspring of magic within you. This wellspring takes the form of Sorcery Points, which allow you to create a variety of magical effects. You have a number of Sorcery Points equal to your Sorcerer level, and you regain all expended points when you finish a Long Rest. Converting Spell Slots to Sorcery Points: expend a spell slot to recover points equal to its level, without spending an action. Creating Spell Slots: as a Bonus Action, you can transform unexpended Sorcery Points into one spell slot of level 1 (2 points), 2 (3), 3 (5), 4 (6) or 5 (7). A slot created this way vanishes when you finish a Long Rest.",
-            "text_is_paraphrase": true,
-            "mechanic": {
-              "kind": "FONT_OF_MAGIC",
-              "slot_costs": {
-                "1": 2,
-                "2": 3,
-                "3": 5,
-                "4": 6,
-                "5": 7
-              }
-            },
-            "resource": {
-              "ref": "sorcery_points",
-              "max": "CLASS_LEVEL",
-              "recharge": "LONG_REST"
-            }
-          },
-          {
-            "name": "Metamagic",
-            "level": 2,
-            "enforcement": "ENGINE",
-            "summary": "Shape a spell as you cast it by spending sorcery points: two options at level 2, two more at 10 and two more at 17. One option per spell, plus Empowered and Seeking.",
-            "text": "Because your magic flows from within, you can alter your spells to suit your needs; you gain two Metamagic options of your choice from the list below; you gain two more options at Sorcerer level 10 and two more at Sorcerer level 17. Each time you gain a Sorcerer level, you can replace one of your Metamagic options with another. You can use only one Metamagic option on a spell when you cast it, unless the option says otherwise.",
-            "text_is_paraphrase": true,
-            "mechanic": {
-              "kind": "METAMAGIC",
-              "options_known": {
-                "2": 2,
-                "10": 4,
-                "17": 6
-              },
-              "options": [
-                {
-                  "id": "careful",
-                  "name": "Careful Spell",
-                  "cost": 1,
-                  "summary": "When you cast a spell that forces others to make a saving throw, choose up to your Charisma modifier (minimum 1) of those creatures: they automatically succeed and take no damage if they would normally take half on a success."
-                },
-                {
-                  "id": "distant",
-                  "name": "Distant Spell",
-                  "cost": 1,
-                  "summary": "A spell with a range of 5+ feet has its range doubled; a spell with a range of Touch reaches 30 feet."
-                },
-                {
-                  "id": "empowered",
-                  "name": "Empowered Spell",
-                  "cost": 1,
-                  "summary": "Reroll up to your Charisma modifier (minimum 1) of the spell's damage dice and use the new rolls. Can be used with another Metamagic option."
-                },
-                {
-                  "id": "extended",
-                  "name": "Extended Spell",
-                  "cost": 1,
-                  "summary": "A duration of 1 minute or longer is doubled, to a maximum of 24 hours, and you have Advantage on saving throws to maintain Concentration on the spell."
-                },
-                {
-                  "id": "heightened",
-                  "name": "Heightened Spell",
-                  "cost": 2,
-                  "summary": "One target of the spell has Disadvantage on saving throws made against it."
-                },
-                {
-                  "id": "quickened",
-                  "name": "Quickened Spell",
-                  "cost": 2,
-                  "summary": "A spell with a casting time of 1 action is cast as a Bonus Action instead; you still cast only one spell with a spell slot on the turn."
-                },
-                {
-                  "id": "seeking",
-                  "name": "Seeking Spell",
-                  "cost": 1,
-                  "summary": "If you miss with a spell's attack roll, reroll the d20 and use the new roll. Can be used with another Metamagic option."
-                },
-                {
-                  "id": "subtle",
-                  "name": "Subtle Spell",
-                  "cost": 1,
-                  "summary": "The spell needs no Verbal or Somatic components, nor a Material component unless it is consumed or has a cost; it cannot be identified as being cast."
-                },
-                {
-                  "id": "transmuted",
-                  "name": "Transmuted Spell",
-                  "cost": 1,
-                  "summary": "Change the spell's damage type from acid, cold, fire, lightning, poison or thunder to another of those types."
-                },
-                {
-                  "id": "twinned",
-                  "name": "Twinned Spell",
-                  "cost": 1,
-                  "summary": "A spell that targets one more creature when cast with a higher-level slot (Charm Person, Hold Person, ...) gains that extra target: its effective level is one higher for the target count only."
-                }
-              ]
-            }
-          },
-          {
-            "name": "Sorcerer Subclass",
-            "level": 3,
-            "enforcement": "GM",
-            "summary": "Choose a Sorcerer subclass; its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).",
-            "text": "You gain a Sorcerer subclass of your choice. A subclass is a specialization that grants you features at certain Sorcerer levels.",
-            "text_is_paraphrase": true
-          },
-          {
-            "name": "Sorcerous Restoration",
-            "level": 5,
-            "enforcement": "ENGINE",
-            "summary": "When you finish a Short Rest, regain expended sorcery points up to half your Sorcerer level; once per Long Rest.",
-            "text": "When you finish a Short Rest, you can regain expended Sorcery Points, but no more than a number equal to half your Sorcerer level (round down). Once you use this feature, you can't do so again until you finish a Long Rest.",
-            "text_is_paraphrase": true,
-            "mechanic": {
-              "kind": "SORCEROUS_RESTORATION"
-            },
-            "resource": {
-              "ref": "sorcerous_restoration",
-              "max": 1,
-              "recharge": "LONG_REST"
-            }
-          },
-          {
-            "name": "Sorcery Incarnate",
-            "level": 7,
-            "enforcement": "MIXED",
-            "summary": "With no Innate Sorcery uses left, spend 2 sorcery points to activate it; while it is active you may use up to two Metamagic options on each spell (pass options.sorcery_incarnate: true when casting).",
-            "text": "If you have no uses of Innate Sorcery left, you can use it if you spend 2 Sorcery Points when you take the Bonus Action to activate it. In addition, while your Innate Sorcery feature is active, you can use up to two of your Metamagic options on each spell you cast.",
-            "text_is_paraphrase": true,
-            "mechanic": {
-              "kind": "SORCERY_INCARNATE"
-            }
-          }
+          {"name": "Spellcasting", "level": 1, "enforcement": "ENGINE", "summary": "Cast Sorcerer spells with Charisma; cantrips, prepared spells and spell slots follow the Sorcerer Features table (the sheet's spellcasting block). Spellcasting Focus: an Arcane Focus."},
+          {"name": "Innate Sorcery", "level": 1, "enforcement": "MIXED", "summary": "Bonus Action: for 1 minute your Sorcerer spells' save DC is 1 higher and you have Advantage on their attack rolls. Two uses per Long Rest (tracked: innate_sorcery).", "text": "As a Bonus Action, you can unleash the magic within you for 1 minute. For the duration, the spell save DC of your Sorcerer spells increases by 1, and you have Advantage on the attack rolls of Sorcerer spells you cast. You can use this feature twice, and you regain all expended uses when you finish a Long Rest.", "text_is_paraphrase": true, "resource": {"ref": "innate_sorcery", "max": 2, "recharge": "LONG_REST"}},
+          {"name": "Font of Magic", "level": 2, "enforcement": "ENGINE", "summary": "Sorcery points equal to your Sorcerer level, back on a Long Rest; creating a spell slot (level 1-5 at 2/3/5/6/7 points) costs a Bonus Action. Converting a slot into points equal to its level requires no action.", "text": "You can tap into the wellspring of magic within you. This wellspring takes the form of Sorcery Points, which allow you to create a variety of magical effects. You have a number of Sorcery Points equal to your Sorcerer level, and you regain all expended points when you finish a Long Rest. Converting Spell Slots to Sorcery Points: expend a spell slot to recover points equal to its level, without spending an action. Creating Spell Slots: as a Bonus Action, you can transform unexpended Sorcery Points into one spell slot of level 1 (2 points), 2 (3), 3 (5), 4 (6) or 5 (7). A slot created this way vanishes when you finish a Long Rest.", "text_is_paraphrase": true, "mechanic": {"kind": "FONT_OF_MAGIC", "slot_costs": {"1": 2, "2": 3, "3": 5, "4": 6, "5": 7}}, "resource": {"ref": "sorcery_points", "max": "CLASS_LEVEL", "recharge": "LONG_REST"}},
+          {"name": "Metamagic", "level": 2, "enforcement": "ENGINE", "summary": "Shape a spell as you cast it by spending sorcery points: two options at level 2, two more at 10 and two more at 17. One option per spell, plus Empowered and Seeking.", "text": "Because your magic flows from within, you can alter your spells to suit your needs; you gain two Metamagic options of your choice from the list below; you gain two more options at Sorcerer level 10 and two more at Sorcerer level 17. Each time you gain a Sorcerer level, you can replace one of your Metamagic options with another. You can use only one Metamagic option on a spell when you cast it, unless the option says otherwise.", "text_is_paraphrase": true, "mechanic": {"kind": "METAMAGIC", "options_known": {"2": 2, "10": 4, "17": 6}, "options": [{"id": "careful", "name": "Careful Spell", "cost": 1, "summary": "When you cast a spell that forces others to make a saving throw, choose up to your Charisma modifier (minimum 1) of those creatures: they automatically succeed and take no damage if they would normally take half on a success."}, {"id": "distant", "name": "Distant Spell", "cost": 1, "summary": "A spell with a range of 5+ feet has its range doubled; a spell with a range of Touch reaches 30 feet."}, {"id": "empowered", "name": "Empowered Spell", "cost": 1, "summary": "Reroll up to your Charisma modifier (minimum 1) of the spell's damage dice and use the new rolls. Can be used with another Metamagic option."}, {"id": "extended", "name": "Extended Spell", "cost": 1, "summary": "A duration of 1 minute or longer is doubled, to a maximum of 24 hours, and you have Advantage on saving throws to maintain Concentration on the spell."}, {"id": "heightened", "name": "Heightened Spell", "cost": 2, "summary": "One target of the spell has Disadvantage on saving throws made against it."}, {"id": "quickened", "name": "Quickened Spell", "cost": 2, "summary": "A spell with a casting time of 1 action is cast as a Bonus Action instead; you still cast only one spell with a spell slot on the turn."}, {"id": "seeking", "name": "Seeking Spell", "cost": 1, "summary": "If you miss with a spell's attack roll, reroll the d20 and use the new roll. Can be used with another Metamagic option."}, {"id": "subtle", "name": "Subtle Spell", "cost": 1, "summary": "The spell needs no Verbal or Somatic components, nor a Material component unless it is consumed or has a cost; it cannot be identified as being cast."}, {"id": "transmuted", "name": "Transmuted Spell", "cost": 1, "summary": "Change the spell's damage type from acid, cold, fire, lightning, poison or thunder to another of those types."}, {"id": "twinned", "name": "Twinned Spell", "cost": 1, "summary": "A spell that targets one more creature when cast with a higher-level slot (Charm Person, Hold Person, ...) gains that extra target: its effective level is one higher for the target count only."}]}},
+          {"name": "Sorcerer Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Sorcerer subclass; its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Sorcerer subclass of your choice. A subclass is a specialization that grants you features at certain Sorcerer levels.", "text_is_paraphrase": true},
+          {"name": "Sorcerous Restoration", "level": 5, "enforcement": "ENGINE", "summary": "When you finish a Short Rest, regain expended sorcery points up to half your Sorcerer level; once per Long Rest.", "text": "When you finish a Short Rest, you can regain expended Sorcery Points, but no more than a number equal to half your Sorcerer level (round down). Once you use this feature, you can't do so again until you finish a Long Rest.", "text_is_paraphrase": true, "mechanic": {"kind": "SORCEROUS_RESTORATION"}, "resource": {"ref": "sorcerous_restoration", "max": 1, "recharge": "LONG_REST"}},
+          {"name": "Sorcery Incarnate", "level": 7, "enforcement": "MIXED", "summary": "With no Innate Sorcery uses left, spend 2 sorcery points to activate it; while it is active you may use up to two Metamagic options on each spell (pass options.sorcery_incarnate: true when casting).", "text": "If you have no uses of Innate Sorcery left, you can use it if you spend 2 Sorcery Points when you take the Bonus Action to activate it. In addition, while your Innate Sorcery feature is active, you can use up to two of your Metamagic options on each spell you cast.", "text_is_paraphrase": true, "mechanic": {"kind": "SORCERY_INCARNATE"}}
         ]
       }
     },
@@ -1370,7 +1271,13 @@
             15,
             15
           ]
-        }
+        },
+        "features": [
+          {"name": "Eldritch Invocations", "level": 1, "enforcement": "GM", "summary": "Gain one invocation of your choice (three at level 2, more per the Invocations column), meeting its prerequisites; on gaining a Warlock level you can replace one. Invocations are GM-adjudicated."},
+          {"name": "Pact Magic", "level": 1, "enforcement": "ENGINE", "summary": "Cast Warlock spells with Charisma; cantrips, prepared spells and Pact Magic slots (all of the same level) follow the Warlock Features table, and all expended slots return on a Short or Long Rest. Spellcasting Focus: an Arcane Focus."},
+          {"name": "Magical Cunning", "level": 2, "enforcement": "MIXED", "summary": "Perform an esoteric rite for 1 minute to regain expended Pact Magic spell slots, no more than half your maximum (round up). Once per Long Rest (tracked: magical_cunning; restore the slot with RESTORE_RESOURCE pact_slot).", "resource": {"ref": "magical_cunning", "max": 1, "recharge": "LONG_REST"}},
+          {"name": "Warlock Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Warlock subclass (Fiend Patron in the SRD); its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Warlock subclass of your choice. The Fiend Patron subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Warlock levels. For the rest of your career, you gain each of your subclass's features that are of your Warlock level or lower."}
+        ]
       }
     },
     {
@@ -1487,7 +1394,14 @@
             24,
             25
           ]
-        }
+        },
+        "features": [
+          {"name": "Spellcasting", "level": 1, "enforcement": "ENGINE", "summary": "Cast Wizard spells with Intelligence; cantrips, prepared spells and spell slots follow the Wizard Features table (the sheet's spellcasting block). Spellcasting Focus: an Arcane Focus or your spellbook."},
+          {"name": "Ritual Adept", "level": 1, "enforcement": "GM", "summary": "You can cast any spell as a Ritual if that spell has the Ritual tag and the spell is in your spellbook. You needn't have the spell prepared, but you must read from the book to cast a spell in this way."},
+          {"name": "Arcane Recovery", "level": 1, "enforcement": "MIXED", "summary": "When you finish a Short Rest, recover expended spell slots with a combined level of no more than half your Wizard level (round up), none of level 6 or higher. Once per Long Rest (tracked: arcane_recovery; restore slots with RESTORE_RESOURCE spell_slot:N).", "resource": {"ref": "arcane_recovery", "max": 1, "recharge": "LONG_REST"}},
+          {"name": "Scholar", "level": 2, "enforcement": "GM", "summary": "Choose one skill in which you have proficiency: Arcana, History, Investigation, Medicine, Nature or Religion. You have Expertise in the chosen skill."},
+          {"name": "Wizard Subclass", "level": 3, "enforcement": "GM", "summary": "Choose a Wizard subclass (Evoker in the SRD); its features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY (subclasses are not yet data-driven).", "text": "You gain a Wizard subclass of your choice. The Evoker subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Wizard levels. For the rest of your career, you gain each of your subclass's features that are of your Wizard level or lower."}
+        ]
       }
     }
   ]

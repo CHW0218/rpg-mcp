@@ -438,6 +438,10 @@ public final class RuntimeService {
 				tx.update("character", c.id(), Map.of("revision", c.lng("revision") + 1));
 				result.put("resource",
 						Map.of("ref", ref, "current", current, "max", max, "recharge", res.str("recharge")));
+				if (kind.equals("USE_RESOURCE") && !Boolean.FALSE.equals(change.get("heal"))) {
+					se.hirt.mcp.rpg.progression.MartialFeatures.secondWind(tx, rules, roller, campaignId, c, ref, n)
+							.ifPresent(healed -> result.put("second_wind", healed));
+				}
 			}
 			case "CREATE_SPELL_SLOT", "CONVERT_SPELL_SLOT" ->
 				// Font of Magic (Sorcerer): sorcery points into a slot, or a slot into points; a Bonus Action.

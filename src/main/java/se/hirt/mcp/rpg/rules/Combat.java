@@ -409,11 +409,7 @@ public final class Combat {
 		List<Object> props = payload.get("properties") instanceof List<?> l ? (List<Object>) l : List.of();
 		boolean rangedCategory = String.valueOf(payload.get("category")).endsWith("RANGED");
 		boolean finesse = props.contains("finesse");
-		int str = Rules.modifier(character.intOr("str_score", 10));
-		int dex = Rules.modifier(character.intOr("dex_score", 10));
-		// Melee weapons use Strength; ranged weapons use Dexterity; finesse lets you pick the better one.
-		int abilityMod = abilityModOverride != null ? abilityModOverride
-				: rangedCategory ? dex : finesse ? Math.max(str, dex) : str;
+		int abilityMod = abilityModOverride != null ? abilityModOverride : weaponAbilityModifier(character, payload);
 		Map<String, Object> damage = (Map<String, Object>) payload.get("damage");
 		String dice = String.valueOf(damage.get("dice"));
 		if (twoHanded && payload.get("versatile") != null) {
@@ -441,6 +437,17 @@ public final class Combat {
 		range.put("reach", props.contains("reach") ? 10 : 5);
 		return new AttackProfile(name, rangedCategory, abilityMod + proficiencyBonus + magic, parts, ammo,
 				ammo ? String.valueOf(payload.get("ammunition")) : null, range, "weapon", finesse);
+	}
+
+	/**
+	 * Melee weapons use Strength; ranged weapons use Dexterity; finesse lets you pick the better
+	 * one.
+	 */
+	public static int weaponAbilityModifier(Row character, Map<String, Object> payload) {
+		int str = Rules.modifier(character.intOr("str_score", 10));
+		int dex = Rules.modifier(character.intOr("dex_score", 10));
+		boolean finesse = payload.get("properties") instanceof List<?> l && l.contains("finesse");
+		return String.valueOf(payload.get("category")).endsWith("RANGED") ? dex : finesse ? Math.max(str, dex) : str;
 	}
 
 	/**

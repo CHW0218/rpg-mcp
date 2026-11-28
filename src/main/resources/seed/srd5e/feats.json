@@ -117,8 +117,8 @@
         "prerequisite": "Fighting Style Feature",
         "summary": "+2 to attack rolls with Ranged weapons.",
         "text": "You gain a +2 bonus to attack rolls you make with Ranged weapons.",
-        "enforcement": "GM",
-        "gm_note": "Fighting Style features are not yet wired into the attack pipeline; the GM applies the bonus via apply_gm_override until that milestone."
+        "enforcement": "ENGINE",
+        "ranged_attack_bonus": 2
       }
     },
     {
@@ -129,8 +129,8 @@
         "prerequisite": "Fighting Style Feature",
         "summary": "+1 AC while wearing Light, Medium or Heavy armor.",
         "text": "While you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class.",
-        "enforcement": "GM",
-        "gm_note": "Fighting Style features are not yet wired into the AC computation; the GM applies the bonus via apply_gm_override until that milestone."
+        "enforcement": "ENGINE",
+        "armored_ac_bonus": 1
       }
     },
     {
@@ -142,7 +142,7 @@
         "summary": "Treat 1s and 2s on damage dice as 3s with two-handed melee weapons.",
         "text": "When you roll damage for an attack you make with a Melee weapon that you are holding with two hands, you can treat any 1 or 2 on a damage die as a 3. The weapon must have the Two-Handed or Versatile property to gain this benefit.",
         "enforcement": "GM",
-        "gm_note": "Fighting Style features are not yet wired into the damage pipeline; the GM adjusts via apply_gm_override until that milestone."
+        "gm_note": "The damage pipeline does not rewrite dice; the GM adjusts the damage via apply_gm_override."
       }
     },
     {

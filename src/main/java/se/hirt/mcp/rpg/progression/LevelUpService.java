@@ -413,6 +413,12 @@ public final class LevelUpService {
 			result.put("pending_feat_choices", pendingFeats);
 		}
 		metamagicChoice(tx, payload, c).ifPresent(choice -> result.put("metamagic_choice", choice));
+		int newLevel = ((Number) payload.get("to_level")).intValue();
+		rules.find(String.valueOf(payload.get("class_ref")))
+				.filter(cls -> ClassFeatures.mechanicAt(cls, newLevel, "FIGHTING_STYLE").isPresent()
+						&& MartialFeatures.styleOpen(tx, c, cls, newLevel))
+				.ifPresent(cls -> result.put("fighting_style_choice",
+						"choices.fighting_style = a FIGHTING_STYLE feat (character_draft:CHOICES scope FEAT)."));
 		result.put("automatic", Map.of("proficiency_bonus",
 				rules.proficiencyBonus(((Number) payload.get("to_level")).intValue()), "note",
 				"Spell slots resize and ENGINE class features (Sneak Attack, Font of Magic, Metamagic) apply at commit; subclass choices and GM-adjudicated features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY."));
@@ -451,9 +457,9 @@ public final class LevelUpService {
 	@SuppressWarnings("unchecked")
 	private void validateFeatPrerequisites(Tx tx, Row c, RulesData.Definition feat, int toLevel) {
 		String category = String.valueOf(feat.payload().get("category"));
-		if ("FIGHTING_STYLE".equals(category)) {
-			throw RpgException.validation(List.of(new Violation("feat", "PREREQUISITE", feat.name()
-					+ " requires the Fighting Style class feature, which is not yet data-driven; choose another feat.")));
+		if ("FIGHTING_STYLE".equals(category) && ClassFeatures.mechanic(tx, rules, c, "FIGHTING_STYLE").isEmpty()) {
+			throw RpgException.validation(List.of(new Violation("feat", "PREREQUISITE",
+					feat.name() + " requires the Fighting Style class feature.")));
 		}
 		if (feat.payload().get("prerequisite_level") instanceof Number lvl && toLevel < lvl.intValue()) {
 			throw RpgException.validation(List.of(new Violation("feat", "PREREQUISITE",
@@ -647,6 +653,23 @@ public final class LevelUpService {
 							((Number) choice.get("allowed_at_level")).intValue(),
 							se.hirt.mcp.rpg.magic.Metamagic.known(tx, c.id()), e.getValue(), true);
 					chosen.put("metamagic", ids);
+				}
+				case "fighting_style", "weapon_mastery" -> {
+					// Fighting Style and Weapon Mastery where the class grants them (SRD 5.2.1 "Classes"); a Fighter
+					// may replace the style at each level-up. Applied at commit.
+					RulesData.Definition cls = rules.require((String) payload.get("class_ref"), "CLASS");
+					int toLevel = ((Number) payload.get("to_level")).intValue();
+					if (e.getKey().equals("weapon_mastery")) {
+						chosen.put("weapon_mastery",
+								MartialFeatures.masteryChoice(tx, rules, c, cls, toLevel, e.getValue(), true));
+					} else if (!MartialFeatures.styleOpen(tx, c, cls, toLevel)) {
+						throw RpgException
+								.validation(List.of(new Violation("fighting_style", "ALREADY_CHOSEN", c.str("name")
+										+ " already has a Fighting Style; " + cls.name() + " does not replace it.")));
+					} else {
+						chosen.put("fighting_style", MartialFeatures
+								.fightingStyle(rules, cls, toLevel, e.getValue(), "fighting_style").id());
+					}
 				}
 				case "class" -> {
 					if (!Boolean.TRUE.equals(payload.get("class_required"))) {
@@ -906,6 +929,13 @@ public final class LevelUpService {
 					// Completing a feat's outstanding choices (Magic Initiate's spells) at a later level.
 					se.hirt.mcp.rpg.character.Origins.applyFeatChoices(tx, rules, c, chosen.get("feat_choices"));
 				}
+			}
+			if (chosen.get("fighting_style") != null) {
+				MartialFeatures.grantFightingStyle(tx, rules, tx.get("character", c.id()),
+						rules.require(String.valueOf(chosen.get("fighting_style")), "FEAT"));
+			}
+			if (chosen.get("weapon_mastery") instanceof List<?> weapons) {
+				MartialFeatures.setMasteries(tx, c, weapons.stream().map(String::valueOf).toList());
 			}
 			// Metamagic options chosen at this level become METAMAGIC traits (SRD 5.2.1 "Sorcerer").
 			var metamagicNames = new ArrayList<String>();

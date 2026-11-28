@@ -322,8 +322,10 @@ negative ability modifiers, magic and other damage bonuses remain. Eligibility a
 participant, including misses and attacks awaiting a Shield choice. Bonus-action spells, Quickened Spell, Font of
 Magic slot creation and drinking a potion share that Bonus Action: `USE_ITEM` on an item of type `POTION` inside an
 encounter spends it and reports `action_cost: "BONUS_ACTION"`, refused with `OPERATION_NOT_ALLOWED` once it is spent
-(SRD 5.2.1 "Potions"); converting a slot to sorcery points takes no action. Weapon mastery (including Nick) and
-acquiring Fighting Style feats remain under GM adjudication; an already-recorded Two-Weapon Fighting feat is honored.
+(SRD 5.2.1 "Potions"); converting a slot to sorcery points takes no action. Weapon Mastery: the Graze and Topple properties apply to
+weapon kinds the character has chosen (`use_mastery: false` declines); Cleave, Nick, Push, Sap, Slow and Vex remain
+under GM adjudication. Fighting Style feats: Archery and Defense apply, Two-Weapon Fighting is honored, Great Weapon
+Fighting is GM-adjudicated.
 
 **One Spell with a Spell Slot per Turn** (SRD 5.2.1 "Casting Spells") is engine-enforced inside an encounter on the
 caster's own turn: a second cast that would expend a spell slot is refused with `OPERATION_NOT_ALLOWED` before
@@ -408,8 +410,13 @@ default unless the entry says so:
    is data. Mechanic kinds: `SNEAK_ATTACK` (`die`, `dice_per_levels`, `requires_weapon`, `once_per_turn`),
    `FONT_OF_MAGIC` (`slot_costs`), `METAMAGIC` (`options_known` by class level, `options` with `id`, `name`, `cost`,
    `summary`), `SORCEROUS_RESTORATION`, `SORCERY_INCARNATE` (marker: two options on one spell while Innate Sorcery is
-   active). A feature may carry a `resource` block (`ref`, `max` as a number or `CLASS_LEVEL` / `HALF_CLASS_LEVEL` /
-   `PROFICIENCY_BONUS`, `recharge`) that becomes a tracked pool. A new feature of a known kind is a seed edit; a new
+   active), `FIGHTING_STYLE` (`replace_on_level_up`: chosen as `fighting_style` at creation or level-up),
+   `WEAPON_MASTERY` (`count` by level, `melee_only`: chosen as `weapon_mastery`), `UNARMORED_DEFENSE` (`ability`,
+   `shield_allowed`) and `SECOND_WIND` (`dice` + class level healed per use spent with USE_RESOURCE; `heal: false`
+   spends it for Tactical Mind). A feature may carry a `resource` block (`ref`, `max` as a number, `CLASS_LEVEL` /
+   `HALF_CLASS_LEVEL` / `PROFICIENCY_BONUS` / `ABILITY_MODIFIER` of `ability` (minimum 1), or a class-table column
+   `{"from level": n}`; an optional `multiplier`; `recharge` `LONG_REST`, `SHORT_REST` or `SHORT_REST_ONE`, one use
+   back per Short Rest) that becomes a tracked pool. Levels 1-3 of all twelve classes are seeded. A new feature of a known kind is a seed edit; a new
    kind needs Java. Features appear on the sheet under `class_features` with their adjudication.
 
    **Metamagic** (`magic.Metamagic`): known options are `FEATURE` traits (`metamagic:<id>`), chosen at the level-up
@@ -512,8 +519,8 @@ and `feats.json` carry the data with per-trait `enforcement` markers.
 - **Feats (engine):** Alert (initiative proficiency), Skilled (three skill/tool proficiencies), Magic Initiate
   (cantrips + a level 1 spell with one free cast per Long Rest, cast with the chosen ability), Savage Attacker (first
   weapon hit per turn rolls damage dice twice, higher kept, both recorded). At ASI levels a feat may replace the
-  improvement; prerequisites (category, level, ability minimums, repeatability) are validated. Fighting Style feats
-  and Epic Boons are seeded but GM-adjudicated until their milestones.
+  improvement; prerequisites (category, level, ability minimums, repeatability) are validated. A Fighting Style
+  feat needs the Fighting Style feature; Epic Boons are seeded but GM-adjudicated.
 - **Duplicate proficiencies are re-chosen:** background skills are fixed; class/species/feat pickers exclude held
   skills and reject duplicates.
 - **Campaign backgrounds (engine):** `define_content` kind `BACKGROUND` stores a background in the seeded shape,

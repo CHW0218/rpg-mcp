@@ -36,6 +36,7 @@ import se.hirt.mcp.rpg.ledger.LedgerService;
 import se.hirt.mcp.rpg.persistence.Database;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
+import se.hirt.mcp.rpg.progression.MartialFeatures;
 import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.protocol.RpgException;
@@ -138,9 +139,30 @@ public final class InventoryService {
 			}
 			return m;
 		}
-		return Derived.armorClass(character.integer("dex_score"), equippedPayloads(tx, rules, character.id()),
-				mods.acBase, mods.acBonus, mods.acFloor,
+		List<Map<String, Object>> equipped = equippedPayloads(tx, rules, character.id());
+		boolean shield = equipped.stream().anyMatch(
+				i -> i.get("armor") instanceof Map<?, ?> a && "SHIELD".equals(String.valueOf(a.get("category"))));
+		boolean armored = equipped.stream().anyMatch(
+				i -> i.get("armor") instanceof Map<?, ?> a && !"SHIELD".equals(String.valueOf(a.get("category"))));
+		// Unarmored Defense competes with an effect's base (Mage Armor): the better one counts.
+		Integer unarmored = MartialFeatures.unarmoredBase(tx, rules, character, shield);
+		Integer base = unarmored == null || mods.acBase != null && mods.acBase > unarmored ? mods.acBase : unarmored;
+		int defense = armored ? MartialFeatures.featBonus(tx, rules, character, "armored_ac_bonus") : 0;
+		Map<String, Object> ac = Derived.armorClass(character.integer("dex_score"), equipped, base,
+				mods.acBonus + defense, mods.acFloor,
 				se.hirt.mcp.rpg.rules.Training.shieldTrained(tx, rules, character));
+		if (!armored && unarmored != null && unarmored.equals(base)) {
+			ac.put("basis", "Unarmored Defense (" + unarmored + " + DEX)");
+		}
+		if (defense != 0) {
+			ac.put("fighting_style_bonus", defense);
+			if (mods.acBonus == 0) {
+				ac.remove("effect_bonus");
+			} else {
+				ac.put("effect_bonus", mods.acBonus);
+			}
+		}
+		return ac;
 	}
 
 	public static Map<String, Object> carrying(Tx tx, RulesData rules, Row character) {
