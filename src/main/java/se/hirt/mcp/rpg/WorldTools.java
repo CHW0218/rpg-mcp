@@ -56,7 +56,7 @@ public class WorldTools {
 	String operation_id, @ToolArg(description = "Action parameters (see description)", required = false)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "world", () -> {
-			String act = ToolArgs.action("world", action, List.of("GENERATE", "VIEW", "ACT"));
+			String act = ToolArgs.action("world", action, campaign, params, List.of("GENERATE", "VIEW", "ACT"));
 			String c = ToolArgs.reqCampaign("world", act, campaign);
 			return switch (act) {
 			case "GENERATE" -> {

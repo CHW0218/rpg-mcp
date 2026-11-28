@@ -64,9 +64,16 @@ public class RpgTools {
 			+ "Returns the core GM guide (default topic CORE) or a focused manual on demand: SETUP, COMBAT, MAPS, CHARACTERS, DIRECTOR, ECONOMY, WORLD, or ALL.", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false))
 	ToolResponse getInstructions(
 		@ToolArg(description = "CORE (default), SETUP, COMBAT, MAPS, CHARACTERS, DIRECTOR, ECONOMY, WORLD or ALL", required = false)
-		String topic) {
+		String topic, @ToolArg(description = "GET_INSTRUCTIONS (optional)", required = false)
+		String action, @ToolArg(description = "Or {topic} as params", required = false)
+		Map<String, Object> params) {
 		return ToolSupport.run(engine, "get_instructions", () -> {
-			String resolved = ProtocolGuide.resolveTopic(topic);
+			if (action != null) {
+				ToolArgs.action("get_instructions", action, null, params, List.of("GET_INSTRUCTIONS"));
+			}
+			String resolved = ProtocolGuide.resolveTopic(params == null ? topic
+					: ToolArgs.of("get_instructions", "GET_INSTRUCTIONS", "CORE", params, "topic?", "topic")
+							.optStr("topic", topic));
 			var out = new LinkedHashMap<String, Object>();
 			out.put("topic", resolved);
 			out.put("available_topics", ProtocolGuide.TOPICS);
@@ -88,7 +95,7 @@ public class RpgTools {
 	String operation_id, @ToolArg(description = PARAMS, required = false)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "session", () -> {
-			String act = ToolArgs.action("session", action,
+			String act = ToolArgs.action("session", action, campaign, params,
 					List.of("STATE", "CREATE", "OPEN", "BOOTSTRAP", "SUSPEND", "COMPLETE"));
 			return switch (act) {
 			case "STATE" -> {
@@ -149,7 +156,7 @@ public class RpgTools {
 	String operation_id, @ToolArg(description = PARAMS, required = false)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "campaign_setup", () -> {
-			String act = ToolArgs.action("campaign_setup", action,
+			String act = ToolArgs.action("campaign_setup", action, campaign, params,
 					List.of("GET", "UPDATE", "VALIDATE", "COMMIT", "PARTY_DESIGN", "HOUSE_RULES"));
 			String c = ToolArgs.reqCampaign("campaign_setup", act, campaign);
 			return switch (act) {
@@ -204,7 +211,7 @@ public class RpgTools {
 		String operation_id, @ToolArg(description = PARAMS, required = false)
 		Map<String, Object> params) {
 		return ToolSupport.run(engine, "character_draft", () -> {
-			String act = ToolArgs.action("character_draft", action,
+			String act = ToolArgs.action("character_draft", action, campaign, params,
 					List.of("CREATE", "CHOICES", "GENERATE_ABILITIES", "UPDATE", "VALIDATE", "COMMIT"));
 			String c = ToolArgs.reqCampaign("character_draft", act, campaign);
 			return switch (act) {
@@ -260,7 +267,7 @@ public class RpgTools {
 	String operation_id, @ToolArg(description = PARAMS, required = false)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "level_up", () -> {
-			String act = ToolArgs.action("level_up", action,
+			String act = ToolArgs.action("level_up", action, campaign, params,
 					List.of("BEGIN", "CHOICES", "UPDATE", "VALIDATE", "COMMIT", "ABANDON"));
 			String c = ToolArgs.reqCampaign("level_up", act, campaign);
 			return switch (act) {
@@ -320,8 +327,8 @@ public class RpgTools {
 		String operation_id, @ToolArg(description = PARAMS, required = false)
 		Map<String, Object> params) {
 		return ToolSupport.run(engine, "character", () -> {
-			String act = ToolArgs.action("character", action, List.of("SHEET", "PARTY", "UPDATE", "MATERIALIZE",
-					"RUNTIME_CHANGE", "AWARD_XP", "MEMBERSHIP", "TACTICAL_CONTROL", "TRANSFER_CONTROL"));
+			String act = ToolArgs.action("character", action, campaign, params, List.of("SHEET", "PARTY", "UPDATE",
+					"MATERIALIZE", "RUNTIME_CHANGE", "AWARD_XP", "MEMBERSHIP", "TACTICAL_CONTROL", "TRANSFER_CONTROL"));
 			String c = ToolArgs.reqCampaign("character", act, campaign);
 			return switch (act) {
 			case "SHEET" -> {
@@ -398,7 +405,7 @@ public class RpgTools {
 	String operation_id, @ToolArg(description = PARAMS)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "roll_check", () -> {
-			String act = ToolArgs.action("roll_check", action, List.of("CHECK", "DICE"));
+			String act = ToolArgs.action("roll_check", action, campaign, params, List.of("CHECK", "DICE"));
 			String c = ToolArgs.reqCampaign("roll_check", act, campaign);
 			String op = ToolArgs.reqOp("roll_check", act, operation_id);
 			return switch (act) {
@@ -439,8 +446,8 @@ public class RpgTools {
 		String operation_id, @ToolArg(description = PARAMS, required = false)
 		Map<String, Object> params) {
 		return ToolSupport.run(engine, "encounter", () -> {
-			String act = ToolArgs.action("encounter", action, List.of("START", "STATE", "ACTION", "RESOLVE_CHOICE",
-					"END", "ANNOTATE", "ADD_PARTICIPANTS", "RECOVER_AMMO", "CONVERT_TO_GRID"));
+			String act = ToolArgs.action("encounter", action, campaign, params, List.of("START", "STATE", "ACTION",
+					"RESOLVE_CHOICE", "END", "ANNOTATE", "ADD_PARTICIPANTS", "RECOVER_AMMO", "CONVERT_TO_GRID"));
 			String c = ToolArgs.reqCampaign("encounter", act, campaign);
 			return switch (act) {
 			case "START" -> {
@@ -534,7 +541,7 @@ public class RpgTools {
 	String operation_id, @ToolArg(description = PARAMS)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "spellcasting", () -> {
-			String act = ToolArgs.action("spellcasting", action, List.of("PREPARE", "CAST"));
+			String act = ToolArgs.action("spellcasting", action, campaign, params, List.of("PREPARE", "CAST"));
 			String c = ToolArgs.reqCampaign("spellcasting", act, campaign);
 			String op = ToolArgs.reqOp("spellcasting", act, operation_id);
 			return switch (act) {
@@ -569,7 +576,8 @@ public class RpgTools {
 	String operation_id, @ToolArg(description = PARAMS)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "rest_time", () -> {
-			String act = ToolArgs.action("rest_time", action, List.of("REST", "ADVANCE", "TIMED_ACTION"));
+			String act = ToolArgs.action("rest_time", action, campaign, params,
+					List.of("REST", "ADVANCE", "TIMED_ACTION"));
 			String c = ToolArgs.reqCampaign("rest_time", act, campaign);
 			String op = ToolArgs.reqOp("rest_time", act, operation_id);
 			return switch (act) {
@@ -607,7 +615,7 @@ public class RpgTools {
 	String operation_id, @ToolArg(description = PARAMS)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "inventory", () -> {
-			String act = ToolArgs.action("inventory", action,
+			String act = ToolArgs.action("inventory", action, campaign, params,
 					List.of("TRANSFER_ITEM", "EQUIP", "GIVE_MONEY", "TRADE", "GRANT_LOOT"));
 			String c = ToolArgs.reqCampaign("inventory", act, campaign);
 			String op = ToolArgs.reqOp("inventory", act, operation_id);
@@ -664,7 +672,7 @@ public class RpgTools {
 		String operation_id, @ToolArg(description = PARAMS, required = false)
 		Map<String, Object> params) {
 		return ToolSupport.run(engine, "narrative", () -> {
-			String act = ToolArgs.action("narrative", action, List.of("CONTEXT", "UPSERT", "DIEGETIC",
+			String act = ToolArgs.action("narrative", action, campaign, params, List.of("CONTEXT", "UPSERT", "DIEGETIC",
 					"DIRECTOR_CONTEXT", "COMMIT_DIRECTOR", "GET_RELATIONSHIP", "UPDATE_RELATIONSHIP"));
 			String c = ToolArgs.reqCampaign("narrative", act, campaign);
 			return switch (act) {
@@ -732,7 +740,7 @@ public class RpgTools {
 		String operation_id, @ToolArg(description = PARAMS, required = false)
 		Map<String, Object> params) {
 		return ToolSupport.run(engine, "chronicle", () -> {
-			String act = ToolArgs.action("chronicle", action,
+			String act = ToolArgs.action("chronicle", action, campaign, params,
 					List.of("RECORD_MEMORY", "QUERY_MEMORIES", "QUERY_TIMELINE", "FIND", "GET_MATERIAL", "WRITE"));
 			String c = ToolArgs.reqCampaign("chronicle", act, campaign);
 			return switch (act) {
@@ -794,7 +802,8 @@ public class RpgTools {
 	String operation_id, @ToolArg(description = PARAMS, required = false)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "checkpoints", () -> {
-			String act = ToolArgs.action("checkpoints", action, List.of("CREATE", "OPTIONS", "RESTORE"));
+			String act = ToolArgs.action("checkpoints", action, campaign, params,
+					List.of("CREATE", "OPTIONS", "RESTORE"));
 			String c = ToolArgs.reqCampaign("checkpoints", act, campaign);
 			return switch (act) {
 			case "CREATE" -> {
@@ -829,7 +838,7 @@ public class RpgTools {
 	String operation_id, @ToolArg(description = PARAMS, required = false)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "rules", () -> {
-			String act = ToolArgs.action("rules", action, List.of("SEARCH", "DEFINITIONS", "DEFINE"));
+			String act = ToolArgs.action("rules", action, campaign, params, List.of("SEARCH", "DEFINITIONS", "DEFINE"));
 			return switch (act) {
 			case "SEARCH" -> {
 				ToolArgs a = ToolArgs.of("rules", act, "CORE", params, "query, kind?, limit?", "query", "kind",
@@ -868,13 +877,29 @@ public class RpgTools {
 			+ "Requires reason; writes an immutable audit record and must be disclosed as a GM call, never a roll.", annotations = @Tool.Annotations(destructiveHint = true, openWorldHint = false))
 	ToolResponse applyGmOverride(@ToolArg(description = "Idempotency key")
 	String operation_id, @ToolArg(description = CAMP)
-	String campaign, @ToolArg(description = "Override kind")
+	String campaign, @ToolArg(description = "Override kind", required = false)
 	String kind, @ToolArg(description = "character:N or location:N (omit for SET_CAMPAIGN_RULE)", required = false)
 	String target, @ToolArg(description = "Override effect fields", required = false)
-	Map<String, Object> effect, @ToolArg(description = "Human-readable reason")
+	Map<String, Object> effect, @ToolArg(description = "Human-readable reason", required = false)
 	String reason, @ToolArg(description = "Target revision last read", required = false)
-	Optional<Long> expected_revision) {
-		return ToolSupport.run(engine, "apply_gm_override", () -> engine.rest().override(operation_id, campaign, kind,
-				target, effect, reason, expected_revision.orElse(null)));
+	Optional<Long> expected_revision, @ToolArg(description = "APPLY_GM_OVERRIDE (optional)", required = false)
+	String action, @ToolArg(description = "Or the arguments above as params", required = false)
+	Map<String, Object> params) {
+		return ToolSupport.run(engine, "apply_gm_override", () -> {
+			if (action != null) {
+				ToolArgs.action("apply_gm_override", action, campaign, params, List.of("APPLY_GM_OVERRIDE"));
+			}
+			var merged = new LinkedHashMap<String, Object>(params == null ? Map.of() : params);
+			merged.putIfAbsent("kind", kind);
+			merged.putIfAbsent("target", target);
+			merged.putIfAbsent("effect", effect);
+			merged.putIfAbsent("reason", reason);
+			merged.putIfAbsent("expected_revision", expected_revision.orElse(null));
+			ToolArgs a = ToolArgs.of("apply_gm_override", "APPLY_GM_OVERRIDE", "CORE", merged,
+					"kind, target?, effect?, reason, expected_revision?", "kind", "target", "effect", "reason",
+					"expected_revision");
+			return engine.rest().override(operation_id, campaign, a.optStr("kind"), a.optStr("target"),
+					a.optMap("effect"), a.optStr("reason"), a.optLong("expected_revision"));
+		});
 	}
 }

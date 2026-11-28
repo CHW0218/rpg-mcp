@@ -28,15 +28,20 @@
  */
 package se.hirt.mcp.rpg;
 
+import se.hirt.mcp.rpg.persistence.Preview;
+import se.hirt.mcp.rpg.protocol.ErrorCode;
 import se.hirt.mcp.rpg.protocol.RpgException;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -60,18 +65,41 @@ final class ToolArgs {
 		this.expectedParams = expectedParams;
 	}
 
+	/** A name this many letters from a known one is offered in its place. */
+	private static final int MAX_EDITS = 3;
+
+	/**
+	 * What has been parsed of the current call, for a refusal that teaches (Lore "ask first" §3).
+	 */
+	private static final class Call {
+		String tool, action, campaign, operationId, expected;
+		Map<String, Object> params;
+		List<String> legal, didYouMean = List.of();
+	}
+
+	private static final ThreadLocal<Call> CALL = ThreadLocal.withInitial(Call::new);
+
 	/** Normalizes and validates {@code action} against the legal actions for {@code tool}. */
-	static String action(String tool, String raw, List<String> legalActions) {
+	static String action(
+		String tool, String raw, String campaign, Map<String, Object> params, List<String> legalActions) {
+		Call call = CALL.get();
+		call.tool = tool;
+		call.campaign = campaign;
+		call.params = params == null ? Map.of() : params;
+		call.legal = legalActions;
 		if (raw == null || raw.isBlank()) {
 			throw RpgException.invalidArgument("Missing 'action' for " + tool + ". Legal actions: " + legalActions)
 					.withDetail("tool", tool).withDetail("legal_actions", legalActions);
 		}
 		String normalized = raw.trim().toUpperCase(Locale.ROOT);
 		if (!legalActions.contains(normalized)) {
+			call.didYouMean = nearest(normalized, legalActions);
+			call.action = call.didYouMean.isEmpty() ? null : call.didYouMean.get(0);
 			throw RpgException
 					.invalidArgument("Unknown action '" + raw + "' for " + tool + ". Legal actions: " + legalActions)
 					.withDetail("tool", tool).withDetail("legal_actions", legalActions);
 		}
+		call.action = normalized;
 		return normalized;
 	}
 
@@ -79,15 +107,29 @@ final class ToolArgs {
 	static ToolArgs of(
 		String tool, String action, String helpTopic, Map<String, Object> params, String expectedParams,
 		String ... allowedKeys) {
-		Map<String, Object> safe = params == null ? Map.of() : params;
+		var safe = new LinkedHashMap<String, Object>(params == null ? Map.of() : params);
+		Object preview = safe.remove("preview");
+		Object token = safe.remove("token");
+		if (preview != null || token != null) {
+			Preview.ask(new Preview.Ask(Boolean.TRUE.equals(preview),
+					token instanceof Number n ? Long.valueOf(n.longValue()) : null));
+		}
+		Call call = CALL.get();
+		call.tool = tool;
+		call.action = action;
+		call.params = safe;
+		call.expected = expectedParams;
 		Set<String> allowed = Set.of(allowedKeys);
 		var unknown = new ArrayList<String>();
+		var near = new ArrayList<String>();
 		for (String key : safe.keySet()) {
 			if (!allowed.contains(key)) {
 				unknown.add(key);
+				near.addAll(nearest(key, allowed));
 			}
 		}
 		if (!unknown.isEmpty()) {
+			call.didYouMean = near;
 			var err = RpgException
 					.invalidArgument("Unknown parameter(s) " + unknown + " for " + tool + ":" + action
 							+ ". Expected params: " + expectedParams)
@@ -103,6 +145,7 @@ final class ToolArgs {
 
 	/** Requires a non-blank {@code campaign} argument. */
 	static String reqCampaign(String tool, String action, String campaign) {
+		CALL.get().campaign = campaign;
 		if (campaign == null || campaign.isBlank()) {
 			throw RpgException.invalidArgument("Missing required 'campaign' for " + tool + ":" + action)
 					.withDetail("tool", tool).withDetail("action", action);
@@ -112,12 +155,68 @@ final class ToolArgs {
 
 	/** Requires a non-blank {@code operation_id} argument for mutating actions. */
 	static String reqOp(String tool, String action, String operationId) {
+		CALL.get().operationId = operationId == null || operationId.isBlank() ? "<new operation id>" : operationId;
 		if (operationId == null || operationId.isBlank()) {
 			throw RpgException
 					.invalidArgument("Missing required 'operation_id' for mutating action " + tool + ":" + action)
 					.withDetail("tool", tool).withDetail("action", action);
 		}
 		return operationId;
+	}
+
+	/** Ends the call: what it asked and what was parsed of it are dropped. */
+	static void done() {
+		CALL.remove();
+		Preview.ask(null);
+	}
+
+	/**
+	 * A refusal of the call's arguments carries what the action takes, the call as it should have
+	 * been sent (the parameters it takes, a placeholder for each missing one), and the nearest
+	 * names when a name was wrong.
+	 */
+	static void teach(RpgException e) {
+		Call call = CALL.get();
+		if (call.tool == null || e.code() != ErrorCode.INVALID_ARGUMENT && e.code() != ErrorCode.VALIDATION_FAILED) {
+			return;
+		}
+		e.withDetail("expected", call.expected != null ? call.expected : call.legal);
+		if (!call.didYouMean.isEmpty()) {
+			e.withDetail("did_you_mean", call.didYouMean);
+		}
+		// Before the action's parameters are known, the call's own are kept.
+		var params = new LinkedHashMap<String, Object>(call.expected == null ? call.params : Map.of());
+		for (String name : call.expected == null ? new String[0] : call.expected.split(",\\s*")) {
+			String key = name.replace("?", "");
+			if (call.params.get(key) != null || !name.endsWith("?") && !name.startsWith("(")) {
+				params.put(key, call.params.getOrDefault(key, "<" + key + ">"));
+			}
+		}
+		var example = new LinkedHashMap<String, Object>();
+		example.put("tool", call.tool);
+		example.put("action", call.action);
+		example.put("campaign", call.campaign);
+		example.put("operation_id", call.operationId);
+		example.put("params", params);
+		example.values().removeIf(Objects::isNull);
+		e.withDetail("example", example);
+	}
+
+	/** The candidates that contain the name or it them, or that differ from it in a few letters. */
+	private static List<String> nearest(String name, Collection<String> candidates) {
+		return candidates.stream().filter(c -> distance(name, c) <= MAX_EDITS)
+				.sorted(Comparator.comparingInt((String c) -> distance(name, c)).thenComparing(c -> c)).toList();
+	}
+
+	/**
+	 * Letters one name has and the other lacks, counted both ways: a typo or a swap costs little.
+	 */
+	private static int distance(String name, String candidate) {
+		String a = name.toUpperCase(Locale.ROOT), b = candidate.toUpperCase(Locale.ROOT);
+		int[] count = new int[Character.MAX_VALUE + 1];
+		a.chars().forEach(c -> count[c]++);
+		b.chars().forEach(c -> count[c]--);
+		return a.contains(b) || b.contains(a) ? 0 : java.util.Arrays.stream(count).map(Math::abs).sum();
 	}
 
 	private RpgException bad(String message) {

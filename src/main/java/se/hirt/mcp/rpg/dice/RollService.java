@@ -38,6 +38,26 @@ import java.util.List;
  */
 public abstract class RollService {
 
+	/** Set while a mutation is previewed: no die is drawn (Lore "ask first", section 2). */
+	private static final ThreadLocal<Boolean> PREVIEWING = ThreadLocal.withInitial(() -> false);
+
+	/**
+	 * The dice a previewed act would roll, thrown at its first roll: nothing that depends on it
+	 * runs.
+	 */
+	public static final class Unrolled extends RuntimeException {
+		public final String dice;
+
+		Unrolled(String dice) {
+			super(dice, null, false, false);
+			this.dice = dice;
+		}
+	}
+
+	public static void previewing(boolean on) {
+		PREVIEWING.set(on);
+	}
+
 	/** Returns a uniformly distributed value in {@code [1, sides]}. */
 	protected abstract int rollDie(int sides);
 
@@ -46,6 +66,9 @@ public abstract class RollService {
 	}
 
 	public Roll roll(DiceExpression expression) {
+		if (PREVIEWING.get()) {
+			throw new Unrolled(render(expression));
+		}
 		var kept = new ArrayList<Integer>();
 		var dropped = new ArrayList<Integer>();
 		int total = 0;

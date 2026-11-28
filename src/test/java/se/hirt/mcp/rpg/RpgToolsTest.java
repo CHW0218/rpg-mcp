@@ -106,7 +106,7 @@ class RpgToolsTest {
 
 	@Test
 	void instructionsAreAvailableWithoutReadingAResource() {
-		ToolResponse response = tools.getInstructions(null);
+		ToolResponse response = tools.getInstructions(null, null, null);
 		assertFalse(response.isError());
 		@SuppressWarnings("unchecked")
 		Map<String, Object> result = (Map<String, Object>) json(response).get("result");
@@ -116,16 +116,16 @@ class RpgToolsTest {
 		assertTrue(guide.contains("engine owns the truth"));
 		assertEquals(text(resources.guide()), guide);
 
-		ToolResponse mapsTopic = tools.getInstructions("MAPS");
+		ToolResponse mapsTopic = tools.getInstructions("MAPS", null, null);
 		assertFalse(mapsTopic.isError());
 		String mapsGuide = (String) ((Map<?, ?>) json(mapsTopic).get("result")).get("guide");
 		assertTrue(mapsGuide.contains("Final graphics & mood pass"));
 
-		ToolResponse allTopics = tools.getInstructions("ALL");
+		ToolResponse allTopics = tools.getInstructions("ALL", null, null);
 		assertFalse(allTopics.isError());
 		assertEquals(text(resources.fullGuide()), ((Map<?, ?>) json(allTopics).get("result")).get("guide"));
 
-		ToolResponse badTopic = tools.getInstructions("NONEXISTENT");
+		ToolResponse badTopic = tools.getInstructions("NONEXISTENT", null, null);
 		assertTrue(badTopic.isError());
 		assertEquals("INVALID_ARGUMENT", ((Map<?, ?>) json(badTopic).get("error")).get("code"));
 	}

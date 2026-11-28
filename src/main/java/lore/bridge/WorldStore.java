@@ -164,6 +164,11 @@ final class WorldStore {
 		CACHE.put(cid, c.with(c.months, hash, revision));
 	}
 
+	/** Drops the campaign's world; the next use rebuilds it from its rows. */
+	static void forget(long cid) {
+		CACHE.remove(cid);
+	}
+
 	private static Row row(Tx tx, long cid) {
 		return tx.queryOne("SELECT * FROM lore_world WHERE campaign_id = ?", cid).orElse(null);
 	}

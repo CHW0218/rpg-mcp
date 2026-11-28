@@ -397,12 +397,34 @@ public final class WorldService {
 	}
 
 	public static Row location(Tx tx, long campaignId, String ref) {
-		Row l = tx.find("location", Ref.id(ref, Ref.LOCATION))
+		Row l = tx.find("location", Ref.id(named(tx, campaignId, ref), Ref.LOCATION))
 				.orElseThrow(() -> RpgException.notFound("Location " + ref));
 		if (l.lng("campaign_id") != campaignId) {
 			throw RpgException.invalidArgument(ref + " belongs to another campaign.");
 		}
 		return l;
+	}
+
+	/**
+	 * A place given by name is the one place of the campaign that bears it; else the refusal lists
+	 * the places whose names hold it (Lore code design "ask first", section 3).
+	 */
+	private static String named(Tx tx, long campaignId, String ref) {
+		if (ref == null || ref.trim().matches("[a-z_]+:[0-9]+")) {
+			return ref;
+		}
+		List<Row> near = tx
+				.query("SELECT id, name FROM location WHERE campaign_id = ? AND instr(lower(name), lower(?)) > 0"
+						+ " ORDER BY id", campaignId, ref.trim());
+		List<Row> named = near.stream().filter(r -> r.str("name").equalsIgnoreCase(ref.trim())).toList();
+		if (named.size() == 1) {
+			return Ref.of(Ref.LOCATION, named.get(0).id());
+		}
+		throw RpgException
+				.invalidArgument("No one place is named '" + ref + "'; give its location:N: world:VIEW {of: province}"
+						+ " lists each place with its location:N, and world_travel:MATERIALIZE_LOCATION makes one.")
+				.withDetail("candidates", (named.isEmpty() ? near : named).stream()
+						.map(r -> Ref.of(Ref.LOCATION, r.id()) + " " + r.str("name")).toList());
 	}
 
 	public static Map<String, Object> summary(Row l) {
@@ -481,11 +503,6 @@ public final class WorldService {
 		args.put("reason", reason);
 		return db.mutate(Database.Mutation.of("move_party", campaignId, operationId, "GM", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "move_party");
-			if (!toRef.startsWith(Ref.LOCATION + ":")) {
-				throw RpgException.invalidArgument("'to' takes a location:N ref, not a name ('" + toRef
-						+ "'): world:VIEW {of: province} lists each place with its location:N, and"
-						+ " world_travel:MATERIALIZE_LOCATION makes a place that has none.");
-			}
 			Row destination = location(tx, campaignId, toRef);
 			Map<String, Object> resumed = TravelJourneyService.resumeInTx(tx, campaign, destination, characterRefs,
 					rules, roller);

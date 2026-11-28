@@ -60,6 +60,16 @@ public final class Bridge {
 	}
 
 	/**
+	 * Drops the campaign's world held in memory: nothing a rolled-back preview did to it survives.
+	 */
+	public static void forget(Database db, long cid) {
+		db.read(tx -> {
+			WorldStore.forget(cid);
+			return null;
+		});
+	}
+
+	/**
 	 * Setup draws the region map from a world generated before commit, unless a map was authored.
 	 */
 	public static boolean drawsMap(Tx tx, long cid, Map<String, Object> adventure) {
