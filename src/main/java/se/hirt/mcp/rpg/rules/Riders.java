@@ -70,8 +70,12 @@ public final class Riders {
 	private Riders() {
 	}
 
-	/** Fires the records of these sources for the event; a once-per-turn record is spent here. */
-	public static List<Fired> fire(Situation s, Strike k, RollService roller, List<Source> sources, Event event) {
+	/**
+	 * Fires the records of these sources for the event; a once-per-turn record is spent here. A
+	 * record whose condition cannot be told here goes to {@code untold} with its text and why.
+	 */
+	public static List<Fired> fire(
+		Situation s, Strike k, RollService roller, List<Source> sources, Event event, List<String> untold) {
 		var out = new ArrayList<Fired>();
 		for (Source src : sources) {
 			for (Rec r : src.records()) {
@@ -79,6 +83,9 @@ public final class Riders {
 					continue;
 				}
 				Interpreter.Test t = Interpreter.test(on.when(), s);
+				if (t.untold() != null) {
+					untold.add(s.self().str("name") + ", " + src.name() + ": " + src.text() + " (" + t.untold() + ")");
+				}
 				if (!t.holds() || on.oncePerTurn() && !spend(s, src.name())) {
 					continue;
 				}
@@ -101,12 +108,23 @@ public final class Riders {
 		return out;
 	}
 
-	/** Lands what a fired record does after its damage: saving throws and conditions. */
-	public static void land(Fired f, Situation s, Strike k, RollService roller) {
+	/**
+	 * Lands what a fired record does after its damage: saving throws, conditions, and a status when
+	 * the hit dealt damage (SRD 5.2.1 "Slow": "If you hit a creature ... and deal damage").
+	 */
+	public static void land(Fired f, Situation s, Strike k, RollService roller, boolean dealt) {
 		for (Effect e : f.rest()) {
 			switch (e) {
 			case Save sv -> save(sv, f, s, k, roller);
 			case Condition c -> condition(c, f, s, k);
+			case Status st when !dealt -> f.effects().add("no damage dealt, no " + st.name());
+			case Status st -> {
+				// One of a name at a time: a second Slow replaces the first (SRD 5.2.1 "Slow").
+				Effects.add(s.tx(), k.campaignId(), s.other().id(), s.self().id(), null,
+						s.self().str("name") + "'s " + f.source().name(), null, Map.of("speed_bonus", st.speed()),
+						untilSourceTurn(s), null, st.name(), "MECHANICAL_CONSEQUENCE");
+				f.effects().add("Speed " + st.speed() + " ft until the start of " + s.self().str("name") + "'s turn");
+			}
 			case Damage d -> throw new IllegalStateException("damage is rolled when the record fires");
 			}
 		}
@@ -157,7 +175,7 @@ public final class Riders {
 		Row target = s.other();
 		int dc = sv.dc() != null ? sv.dc()
 				: 8 + k.abilityModifier() + RuntimeService.proficiencyBonus(tx, s.rules(), s.self());
-		Combat.D20Factors factors = Combat.d20TestFactors(tx, s.rules(), target, true, sv.ability().name());
+		Combat.D20Factors factors = Combat.d20TestFactors(tx, s.rules(), target, true, sv.ability().name(), false);
 		boolean saved = false;
 		if (!factors.autoFail()) {
 			Effects.Modifiers mods = Effects.modifiers(tx, s.rules(), target.id());
@@ -196,12 +214,20 @@ public final class Riders {
 		f.report().put("applied", refused.isEmpty());
 		refused.ifPresent(r -> f.report().put("reason", r));
 		if (refused.isEmpty()) {
-			RuntimeService.addCondition(s.tx(), k.campaignId(), target.id(), c.name(), null,
+			RuntimeService.addCondition(s.tx(), k.campaignId(), target.id(), c.name(),
+					c.untilSourceTurn() ? untilSourceTurn(s) : null,
 					s.self().str("name") + "'s " + f.source().name()
 							+ (c.escapeDc() == null ? "" : " (escape DC " + c.escapeDc() + ")"),
 					"MECHANICAL_CONSEQUENCE", s.self().id());
 		}
 		f.effects().add(c.name().toLowerCase() + (refused.isEmpty() ? "" : " refused: " + refused.get()));
+	}
+
+	/** A duration that ends at the start of the source's next turn (Effects.expireAtTurnStart). */
+	private static Map<String, Object> untilSourceTurn(Situation s) {
+		return Map.of("kind", "UNTIL", "until", "START_OF_TURN", "encounter", s.encounterId(), "participant",
+				Interpreter.participant(s.tx(), s.encounterId(), s.self().id()).id(), "label",
+				"until the start of " + s.self().str("name") + "'s next turn");
 	}
 
 	/** Spends a once-per-turn source for this turn; false when it is already spent (design §2). */

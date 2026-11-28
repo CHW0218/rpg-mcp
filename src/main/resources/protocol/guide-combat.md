@@ -14,6 +14,8 @@
      A stat block's attack with no `attack` named is the next one of its Multiattack (a bear bites, then claws).
      The result's `because` lists each rule that applied (Pack Tactics, Prone, a rider) and why; `unmodelled` quotes
      every trait or rider of the two creatures the engine does not apply: rule on those yourself.
+     A charge rider (boar, goat) holds when the creature's last act this round was a MOVE of the stated distance
+     straight toward the target, so declare the MOVE first, then the ATTACK.
    - `CAST` `{spell, targets|target?, slot_level?, center_ft?|direction_ft?, metamagic?, heightened_target?, careful?, damage_type?}`
    - `MOVE` / `DASH` `{x_ft, y_ft, path_ft?}` or `{portal: key}` for transitions under initiative (Prone crawls)
    - `STAND` (costs half Speed, movement not Action; refused at Speed 0)

@@ -1503,7 +1503,7 @@ public final class SpellService {
 		}
 		// The target's records on its saving throw (Restrained on Dexterity, Paralyzed failing Strength and Dexterity).
 		Combat.D20Factors factors = automatic ? null
-				: Combat.d20TestFactors(tx, rules, target, true, Ability.parse(saveAbility).name());
+				: Combat.d20TestFactors(tx, rules, target, true, Ability.parse(saveAbility).name(), true);
 		if (factors != null && !factors.reasons().isEmpty()) {
 			t.put("save_reasons", factors.reasons());
 		}
@@ -1604,7 +1604,8 @@ public final class SpellService {
 					t.putAll(Exhaustion.gain(tx, rules, target, def.name()));
 					continue;
 				}
-				if (Effects.modifiers(tx, rules, target.id()).immuneConditions.contains(cond)) {
+				// The stat block's immunities too, as for riders and ADD_CONDITION (RuntimeService.conditionImmunity).
+				if (RuntimeService.conditionImmunity(tx, rules, target, cond).isPresent()) {
 					t.put("immune", cond);
 					continue;
 				}

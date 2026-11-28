@@ -81,6 +81,7 @@ final class BuildCreatures {
 	 */
 	private static final Set<String> HAND_SEEDED = Set.of("Bandit", "Bandit Captain", "Commoner", "Cultist",
 			"Giant Rat", "Goblin Warrior", "Guard", "Ogre", "Scout", "Skeleton", "Wolf", "Zombie");
+	private static final Pattern GROUP_HEADING = Pattern.compile("^[A-Z][a-z]+(?:[ -][A-Z][a-z]+)*$");
 	private static final Set<String> CONDS = Set.of("blinded", "charmed", "deafened", "exhaustion", "frightened",
 			"grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained",
 			"stunned", "unconscious");
@@ -647,13 +648,19 @@ final class BuildCreatures {
 		}
 	}
 
+	/**
+	 * Every attack the first sentence names, up to an alternative (", or it makes ..."): "makes one
+	 * Bite attack and one Claw attack" is 2, not 1.
+	 */
 	private static int multiattackCount(String text) {
-		Matcher m = search(Pattern.compile("makes (one|two|three|four|five|six|seven|eight|\\d+) "), text);
-		if (m == null) {
-			return 2;
+		String first = text.split("\\. ")[0].split(", or ")[0];
+		Matcher m = Pattern.compile("\\b(one|two|three|four|five|six|seven|eight)\\b(?= [\\w ]*?attacks?\\b)")
+				.matcher(first);
+		int count = 0;
+		while (m.find()) {
+			count += COUNT_WORDS.get(m.group(1));
 		}
-		String w = m.group(1);
-		return COUNT_WORDS.containsKey(w) ? COUNT_WORDS.get(w) : Integer.parseInt(w);
+		return count == 0 ? 2 : count;
 	}
 
 	/**
@@ -692,6 +699,9 @@ final class BuildCreatures {
 				}
 				name = m.group(1);
 				body = new StringBuilder(rest != null ? rest : "");
+			} else if (name != null && prev.endsWith(".") && GROUP_HEADING.matcher(l).matches()) {
+				// A group heading of the next page ("Black Dragons", "Azer") is page furniture, not the entry's text.
+				continue;
 			} else if (name != null) {
 				body.append(' ').append(l);
 			} else {
