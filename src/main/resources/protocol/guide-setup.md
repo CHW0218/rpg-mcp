@@ -23,11 +23,13 @@ session:STATE → session:CREATE
   default; omitted fields remain unanswered. An empty `experience: {}` or `rules: {}` object accepts that
   section's remaining optional defaults without replacing explicit choices.
 - Mention that the default experience is a **Baldur's Gate-style fantasy epic** (`fantasy_style: EPIC`), written
-  for PEGI 18 (recommended for adult players); skipping or "surprise me" selects it.
+  for PEGI 18 (recommended for adult players); skipping or "surprise me" selects it, but the player's own answer
+  always wins.
 
 ## Character Creation Drafts
 
-- Use `character_draft:CREATE` (`initial`, `player_controlled: true` for PC, `false` for authored companions).
+- Use `character_draft:CREATE` (`initial`, `player_controlled: true` for PC, `false` for authored companions);
+  companion drafts join the party at commit. For hired hands made from stat blocks, see CHARACTERS ("A band").
 - For rolled ability methods (`ROLL_4D6_DROP_LOWEST`), call `character_draft:GENERATE_ABILITIES` first so the
   server rolls openly and returns every die; then assign with `character_draft:UPDATE`.
 - `character_draft:UPDATE` accepts `name`, `description`, `appearance`, `personality`, `backstory`, `goals`,

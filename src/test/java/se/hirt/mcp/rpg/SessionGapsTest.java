@@ -133,7 +133,7 @@ class SessionGapsTest {
 					"Persuasion", 10, null, "offering terms");
 			assertNotNull(m(parley.get("roll")).get("roll_ref"));
 			assertEquals("ENCOUNTER", m(parley.get("meta")).get("harness_state"), "the fight is still on");
-			assertTrue(((List<?>) m(parley.get("meta")).get("allowed_operations")).contains("roll_check:CHECK"));
+			assertFalse(m(parley.get("meta")).containsKey("allowed_operations"), "the state did not change");
 		}
 	}
 

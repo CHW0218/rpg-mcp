@@ -60,6 +60,12 @@ public final class NarrativeService {
 	public static final Set<String> KINDS = Set.of("QUEST", "STORY_BEAT", "STORY_SEED", "FACTION_STATE", "WORLD_EVENT",
 			"LOCATION_DETAIL", "NPC_AGENDA");
 	public static final Set<String> QUEST_STATUS = Set.of("OFFERED", "ACCEPTED", "COMPLETED", "FAILED", "ABANDONED");
+	/**
+	 * The QUEST fields of guide-director.md: any other key is refused, so a {@code state} for
+	 * {@code status} is caught.
+	 */
+	static final List<String> QUEST_KEYS = List.of("title", "objective", "summary", "status", "issuer", "rewards",
+			"deadline", "location", "notes", "hidden_objectives", "visibility", "visibility_targets");
 	public static final Set<String> BEAT_STATES = Set.of("PLANNED", "AVAILABLE", "BLOCKED", "SUPERSEDED", "COMPLETED",
 			"ABANDONED");
 	public static final Set<String> SEED_KINDS = Set.of("STORY_SEED", "COMPANION_INTRO", "PRESSURE", "PACING_INTENT");
@@ -209,6 +215,11 @@ public final class NarrativeService {
 
 	private static Map<String, Object> quest(
 		Tx tx, long campaignId, String ref, Map<String, Object> changes, String provenance) {
+		for (String key : changes.keySet()) {
+			if (!QUEST_KEYS.contains(key)) {
+				throw RpgException.invalidArgument("Unknown QUEST key '" + key + "'; the keys are " + QUEST_KEYS + ".");
+			}
+		}
 		Row existing = existing(tx, campaignId, "quest", ref, "quest");
 		var cols = common(tx, campaignId, provenance, changes, "PLAYER_KNOWN", existing);
 		String status = changes.get("status") == null ? (existing == null ? "OFFERED" : existing.str("status"))
@@ -257,7 +268,7 @@ public final class NarrativeService {
 		return id;
 	}
 
-	static List<Long> partyIds(Tx tx, long campaignId) {
+	public static List<Long> partyIds(Tx tx, long campaignId) {
 		return tx.query(
 				"SELECT character_id AS id FROM party_membership WHERE campaign_id = ? AND state IN ('ACTIVE','SEPARATED','GUEST')",
 				campaignId).stream().map(Row::id).toList();

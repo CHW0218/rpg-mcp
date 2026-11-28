@@ -135,7 +135,11 @@ public final class Database implements AutoCloseable {
 				String argsHash = mutation.args() == null ? null : Json.hash(mutation.args());
 				long journalId = reserveJournalEntry(probe, mutation, argsHash);
 				Tx tx = new Tx(conn, true, journalId, mutation.campaignId(), rollService);
+				String stateBefore = mutation.campaignId() == null ? null
+						: tx.queryOne("SELECT harness_state FROM campaign WHERE id = ?", mutation.campaignId())
+								.map(r -> r.str("harness_state")).orElse(null);
 				Map<String, Object> result = work.apply(tx);
+				se.hirt.mcp.rpg.harness.Harness.offerAllowedOperations(result, stateBefore, mutation.operation());
 				finishJournalEntry(tx, mutation, result);
 				conn.commit();
 				return result;
@@ -172,10 +176,12 @@ public final class Database implements AutoCloseable {
 		Row row = existing.get();
 		String argsHash = m.args() == null ? null : Json.hash(m.args());
 		if (argsHash != null && !argsHash.equals(row.str("args_hash"))) {
-			throw RpgException.idempotencyConflict(m.operationId());
+			throw RpgException.idempotencyConflict(m.operationId(),
+					se.hirt.mcp.rpg.harness.ToolOperations.publicName(row.str("operation")));
 		}
 		if (!m.operation().equals(row.str("operation"))) {
-			throw RpgException.idempotencyConflict(m.operationId());
+			throw RpgException.idempotencyConflict(m.operationId(),
+					se.hirt.mcp.rpg.harness.ToolOperations.publicName(row.str("operation")));
 		}
 		Map<String, Object> result = Json.readMap(row.str("result_json"));
 		result.put("replayed", true);

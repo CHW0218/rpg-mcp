@@ -478,6 +478,11 @@ public final class WorldService {
 		args.put("reason", reason);
 		return db.mutate(Database.Mutation.of("move_party", campaignId, operationId, "GM", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "move_party");
+			if (!toRef.startsWith(Ref.LOCATION + ":")) {
+				throw RpgException.invalidArgument("'to' takes a location:N ref, not a name ('" + toRef
+						+ "'): world:VIEW {of: province} lists each place with its location:N, and"
+						+ " world_travel:MATERIALIZE_LOCATION makes a place that has none.");
+			}
 			Row destination = location(tx, campaignId, toRef);
 			Map<String, Object> resumed = TravelJourneyService.resumeInTx(tx, campaign, destination, characterRefs,
 					rules, roller);

@@ -1021,6 +1021,9 @@ public final class EncounterService {
 		String operationId, String campaignRef, String encounterRef, String actorRef, Map<String, Object> action,
 		Boolean endTurn) {
 		EncounterDigest.validateNarration(action);
+		// An explicit end_turn wins (guide-combat.md §4), whether it is written beside the action or inside it.
+		Boolean explicitEnd = endTurn != null ? endTurn
+				: action != null && action.get("end_turn") instanceof Boolean inside ? inside : null;
 		long campaignId = Ref.id(campaignRef, Ref.CAMPAIGN);
 		var args = new LinkedHashMap<String, Object>();
 		args.put("campaign", campaignRef);
@@ -1256,9 +1259,9 @@ public final class EncounterService {
 				result.put("next_step", (remaining > 0 ? result.get("next_step") + " " : "") + actor.str("name")
 						+ " can make an extra Light-weapon attack: ATTACK with light_extra_attack:true and a listed weapon ref, or END_TURN.");
 			}
-			boolean finish = endTurn == null
+			boolean finish = explicitEnd == null
 					? !Set.of("MOVE", "STAND").contains(kind) && !"BONUS_ACTION".equals(result.get("action_cost"))
-					: endTurn;
+					: explicitEnd;
 			List<Map<String, Object>> pending = pendingChoices(tx, encounter.id());
 			Row liveActor = tx.get("character", actor.id()),
 					liveParticipant = tx.get("encounter_participant", participant.id());
@@ -1696,6 +1699,50 @@ public final class EncounterService {
 		return Math.max(0, count - used);
 	}
 
+	/**
+	 * The name of an ally of the attacker within 5 feet of the target, still in the fight, alive
+	 * and not incapacitated (SRD 5.2.1 "Sneak Attack", "Pack Tactics"); off the grid, "within 5
+	 * feet" is "in the target's zone".
+	 */
+	private Optional<String> allyBesideTarget(Tx tx, Row encounter, Row actorParticipant, Row target) {
+		Row targetParticipant = tx
+				.queryOne("SELECT * FROM encounter_participant WHERE encounter_id = ? AND character_id = ?",
+						encounter.id(), target.id())
+				.orElse(null);
+		if (targetParticipant == null
+				|| java.util.Objects.equals(targetParticipant.str("side"), actorParticipant.str("side"))) {
+			return Optional.empty();
+		}
+		for (Row p : tx.query(
+				"SELECT * FROM encounter_participant WHERE encounter_id = ? AND side = ? AND character_id <> ?",
+				encounter.id(), actorParticipant.str("side"), actorParticipant.lng("character_id"))) {
+			if (!(GridCombat.isGrid(encounter)
+					? GridCombat.distance(tx, encounter, p.lng("character_id"), target.id()) <= 60
+					: java.util.Objects.equals(p.str("position_zone"), targetParticipant.str("position_zone")))
+					|| !"ACTIVE".equals(p.str("status"))) {
+				continue;
+			}
+			Row ally = tx.get("character", p.lng("character_id"));
+			if ("ALIVE".equals(ally.str("life_state")) && RuntimeService.conditions(tx, ally.id()).stream()
+					.noneMatch(cond -> Combat.INCAPACITATING_CONDITIONS
+							.contains(String.valueOf(cond.get("condition")).toUpperCase()))) {
+				return Optional.of(ally.str("name"));
+			}
+		}
+		return Optional.empty();
+	}
+
+	/**
+	 * Whether a stat block has a trait carrying this mechanic kind (creatures.json
+	 * {@code traits[].mechanic}).
+	 */
+	@SuppressWarnings("unchecked")
+	private boolean creatureTrait(Tx tx, Row actor, String kind) {
+		return RuntimeService.usesStatBlock(tx, actor) && rules.find(actor.str("origin_content_ref"))
+				.map(d -> (List<Map<String, Object>>) d.payload().getOrDefault("traits", List.of())).orElse(List.of())
+				.stream().anyMatch(t -> t.get("mechanic") instanceof Map<?, ?> m && kind.equals(m.get("kind")));
+	}
+
 	/** A rolled feature damage die plus the description the result should carry. */
 	private record FeatureDamage(Combat.RolledDamage damage, Map<String, Object> report) {
 	}
@@ -1738,34 +1785,9 @@ public final class EncounterService {
 		boolean qualifies = "ADVANTAGE".equals(advantage);
 		String why = "advantage on the attack";
 		if (!qualifies && !"DISADVANTAGE".equals(advantage)) {
-			Row targetParticipant = tx
-					.queryOne("SELECT * FROM encounter_participant WHERE encounter_id = ? AND character_id = ?",
-							encounter.id(), target.id())
-					.orElse(null);
-			if (targetParticipant != null
-					&& !java.util.Objects.equals(targetParticipant.str("side"), actorParticipant.str("side"))) {
-				for (Row p : tx.query(
-						"SELECT * FROM encounter_participant WHERE encounter_id = ? AND side = ? AND character_id <> ?",
-						encounter.id(), actorParticipant.str("side"), actor.id())) {
-					// Within 5 feet of the target: in the target's zone (the column is position_zone), still in
-					// the fight, alive and not incapacitated (SRD 5.2.1 "Sneak Attack").
-					if (!(GridCombat.isGrid(encounter)
-							? GridCombat.distance(tx, encounter, p.lng("character_id"), target.id()) <= 60
-							: java.util.Objects.equals(p.str("position_zone"), targetParticipant.str("position_zone")))
-							|| !"ACTIVE".equals(p.str("status"))) {
-						continue;
-					}
-					Row ally = tx.get("character", p.lng("character_id"));
-					if (!"ALIVE".equals(ally.str("life_state")) || RuntimeService.conditions(tx, ally.id()).stream()
-							.anyMatch(cond -> Combat.INCAPACITATING_CONDITIONS
-									.contains(String.valueOf(cond.get("condition")).toUpperCase()))) {
-						continue;
-					}
-					qualifies = true;
-					why = ally.str("name") + " is beside the target";
-					break;
-				}
-			}
+			Optional<String> ally = allyBesideTarget(tx, encounter, actorParticipant, target);
+			qualifies = ally.isPresent();
+			why = ally.orElse("") + " is beside the target";
 		}
 		if (!qualifies) {
 			return Optional.empty();
@@ -1794,7 +1816,8 @@ public final class EncounterService {
 	 * The attack profile resolved from the action: creature action, carried weapon, or unarmed
 	 * strike.
 	 */
-	private record Setup(Combat.AttackProfile profile, List<String> warnings, Long weaponEntryId, boolean light) {
+	private record Setup(Combat.AttackProfile profile, List<String> warnings, Long weaponEntryId, boolean light,
+			boolean thrown) {
 	}
 
 	private Setup resolveProfile(Tx tx, Row actor, Map<String, Object> action) {
@@ -1844,14 +1867,36 @@ public final class EncounterService {
 		} else {
 			profile = Combat.unarmed(actor, prof);
 		}
-		return new Setup(profile, warnings, null, false);
+		return new Setup(profile, warnings, null, false, false);
 	}
 
 	private Setup carriedProfile(
 		Tx tx, Row actor, String named, int prof, Map<String, Object> action, List<String> warnings) {
 		Row weaponEntry = carriedWeapon(tx, actor, named);
 		ContentService.Item item = ContentService.itemForEntry(tx, rules, weaponEntry);
+		boolean thrown = (Boolean.TRUE.equals(action.get("thrown"))
+				|| "RANGED".equalsIgnoreCase(String.valueOf(action.get("mode"))))
+				&& !String.valueOf(item.payload().get("category")).endsWith("RANGED");
+		if (thrown
+				&& !(item.payload().get("properties") instanceof List<?> properties && properties.contains("thrown"))) {
+			throw RpgException.validation(List.of(new Violation("action.thrown", "NOT_THROWN",
+					item.name() + " has no Thrown property; it attacks in melee only.")));
+		}
 		if (!weaponEntry.bool("equipped")) {
+			// Throwing a weapon not yet in hand needs a free hand to draw it. A two-handed weapon needs both hands
+			// only to attack with it (SRD 5.2.1 "Two-Handed"), so holding one leaves a hand to draw and throw.
+			if (thrown) {
+				int held = InventoryService.handsFor(String.valueOf(item.payload().get("slot")));
+				for (Row e : tx.query("SELECT slot FROM inventory_entry WHERE character_id = ? AND equipped = 1",
+						actor.id())) {
+					held += "TWO_HANDS".equals(e.str("slot")) ? 1 : InventoryService.handsFor(e.str("slot"));
+				}
+				if (held > 2) {
+					throw RpgException.validation(List.of(new Violation("action.weapon", "HANDS",
+							actor.str("name") + " has no free hand to draw and throw the " + item.name()
+									+ "; unequip a held item first (inventory:EQUIP with equipped: false).")));
+				}
+			}
 			warnings.add(item.name() + " was not equipped; treating the draw as part of the attack.");
 		}
 		// "If you have proficiency with a weapon, you add your Proficiency Bonus to attack rolls you make with it"
@@ -1873,7 +1918,13 @@ public final class EncounterService {
 				prof, Boolean.TRUE.equals(action.get("two_handed")), abilityOverride, bound.weaponDie,
 				bound.weaponDamageType, Boolean.TRUE.equals(action.get("light_extra_attack"))
 						&& !se.hirt.mcp.rpg.character.Origins.twoWeaponFighting(tx, rules, actor));
-		return new Setup(Combat.withBuff(profile, bound), warnings, weaponEntry.id(), lightWeapon(item.payload()));
+		if (thrown) {
+			// Thrown (SRD 5.2.1 "Weapon Properties"): a ranged attack at the weapon's range, with the melee ability.
+			profile = new Combat.AttackProfile(profile.name(), true, profile.attackBonus(), profile.damage(), false,
+					null, profile.range(), profile.source(), profile.finesse());
+		}
+		return new Setup(Combat.withBuff(profile, bound), warnings, weaponEntry.id(), lightWeapon(item.payload()),
+				thrown);
 	}
 
 	private static boolean lightWeapon(Map<String, Object> payload) {
@@ -2101,7 +2152,12 @@ public final class EncounterService {
 		if (untrainedArmor.isPresent()) {
 			reasons.add("attacker wears " + untrainedArmor.get() + " without armor training");
 		}
-		final Combat.AttackRollFactors rollFactors = new Combat.AttackRollFactors(factors.advantage() || unseenAttacker,
+		// Pack Tactics (SRD 5.2.1 stat blocks): Advantage while an ally stands within 5 feet of the target.
+		Optional<String> pack = creatureTrait(tx, actor, "PACK_TACTICS")
+				? allyBesideTarget(tx, encounter, participant, target) : Optional.empty();
+		pack.ifPresent(ally -> reasons.add("Pack Tactics: " + ally + " is beside the target"));
+		final Combat.AttackRollFactors rollFactors = new Combat.AttackRollFactors(
+				factors.advantage() || unseenAttacker || pack.isPresent(),
 				factors.disadvantage() || unseenTarget || geometry.longRange() || untrainedArmor.isPresent(),
 				factors.criticalWithinFiveFeet(), reasons);
 		String dice = rollFactors.form();
@@ -2127,7 +2183,7 @@ public final class EncounterService {
 		ctx.put("target", target.id());
 		ctx.put("action", action);
 		ctx.put("attack_mode", profile.ranged() ? "RANGED" : "MELEE");
-		ctx.put("thrown", profile.ranged() && RuntimeService.usesStatBlock(tx, actor)
+		ctx.put("thrown", setup.thrown() || profile.ranged() && RuntimeService.usesStatBlock(tx, actor)
 				&& creatureAction(actor, profile.name())
 						.filter(a -> "MELEE_ATTACK".equals(a.get("kind")) && a.get("range") instanceof Map<?, ?>)
 						.isPresent());
@@ -2347,6 +2403,12 @@ public final class EncounterService {
 				}
 			}
 			out.putAll(applied);
+			Map<String, Object> rider = "creature".equals(profile.source()) && !knockOut
+					&& !"DEAD".equals(applied.get("life_state"))
+							? onHitRider(tx, campaignId, actor, target, profile.name()) : null;
+			if (rider != null) {
+				out.put("on_hit", rider);
+			}
 			summary = actor.str("name") + " hits " + target.str("name") + " with " + label
 					+ (critical ? " (critical)" : "") + " for " + dr.totalDealt() + " damage"
 					+ (knockOut
@@ -2380,6 +2442,57 @@ public final class EncounterService {
 		log(tx, campaignId, encounter.id(), round, actor.id(), reaction ? "OPPORTUNITY_ATTACK" : "ATTACK", summary,
 				payload);
 		EncounterDigest.captureNarration(tx, encounter.id(), actor.id(), action, out);
+		return out;
+	}
+
+	private static final List<String> SIZES = List.of("TINY", "SMALL", "MEDIUM", "LARGE", "HUGE", "GARGANTUAN");
+
+	/**
+	 * A stat-block attack's on-hit saving throw (creatures.json {@code actions[].on_hit}: save, dc,
+	 * condition, max_size), such as the Wolf's Bite: Prone unless a DC 11 Strength save succeeds.
+	 */
+	@SuppressWarnings("unchecked")
+	private Map<String, Object> onHitRider(Tx tx, long campaignId, Row actor, Row target, String attack) {
+		Map<String, Object> spec = creatureAction(actor, attack).map(a -> a.get("on_hit"))
+				.filter(o -> o instanceof Map<?, ?>).map(o -> (Map<String, Object>) o).orElse(null);
+		if (spec == null) {
+			return null;
+		}
+		String condition = String.valueOf(spec.get("condition"));
+		var out = new LinkedHashMap<String, Object>();
+		out.put("condition", condition);
+		String size = target.isNull("origin_content_ref") ? "MEDIUM" : rules.find(target.str("origin_content_ref"))
+				.map(d -> String.valueOf(d.payload().getOrDefault("size", "MEDIUM"))).orElse("MEDIUM");
+		if (SIZES.indexOf(size.toUpperCase()) > SIZES.indexOf(String.valueOf(spec.get("max_size")).toUpperCase())) {
+			out.put("applies", false);
+			out.put("reason", target.str("name") + " is too large (" + size + ")");
+			return out;
+		}
+		Optional<String> immune = RuntimeService.conditionImmunity(tx, rules, target, condition);
+		if (immune.isPresent()) {
+			out.put("applies", false);
+			out.put("reason", immune.get());
+			return out;
+		}
+		se.hirt.mcp.rpg.rules.Ability ability = se.hirt.mcp.rpg.rules.Ability.parse(String.valueOf(spec.get("save")));
+		int dc = ((Number) spec.get("dc")).intValue();
+		se.hirt.mcp.rpg.rules.Effects.Modifiers mods = se.hirt.mcp.rpg.rules.Effects.modifiers(tx, rules, target.id());
+		int bonus = se.hirt.mcp.rpg.magic.SpellService.saveBonus(tx, rules, target, ability) + mods.saveBonus;
+		Roll roll = roller.roll("1d20" + (bonus >= 0 ? "+" + bonus : Integer.toString(bonus)));
+		CharacterService.recordRoll(tx, campaignId, ability.name() + " save vs " + attack, roll);
+		int total = roll.total();
+		for (String bd : mods.saveBonusDice) {
+			total += roller.roll(bd).total();
+		}
+		boolean saved = total >= dc;
+		out.put("save", ability.name());
+		out.put("dc", dc);
+		out.put("total", total);
+		out.put("saved", saved);
+		if (!saved) {
+			RuntimeService.addCondition(tx, campaignId, target.id(), condition, null,
+					actor.str("name") + "'s " + attack, "MECHANICAL_CONSEQUENCE", actor.id());
+		}
 		return out;
 	}
 

@@ -414,8 +414,13 @@ public final class ChronicleService {
 			throw RpgException.notAllowed("Nothing to cover: no non-minor events since the last chapter.");
 		}
 		var cols = base(tx, campaignId, "CHAPTER", title, text);
-		long fromSeq = events.stream().mapToLong(e -> e.lng("fictional_seq")).min().orElseThrow();
-		long toSeq = events.stream().mapToLong(e -> e.lng("fictional_seq")).max().orElseThrow();
+		// The span runs from where the last chapter ended (or the campaign began) to now, not just between the
+		// events it happens to cover: weeks without a notable event are still part of the story.
+		long fromSeq = latestChapter(tx, campaignId).map(c -> c.lng("to_seq")).orElseGet(() -> tx
+				.queryOne("SELECT fictional_seq FROM event WHERE campaign_id = ? ORDER BY id LIMIT 1", campaignId)
+				.map(e -> e.lng("fictional_seq")).orElse(events.getFirst().lng("fictional_seq")));
+		long toSeq = through == null ? GameTime.currentSeq(tx, campaignId)
+				: events.stream().mapToLong(e -> e.lng("fictional_seq")).max().orElseThrow();
 		cols.put("from_journal_id", from);
 		cols.put("to_journal_id", to);
 		cols.put("from_seq", fromSeq);

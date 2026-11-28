@@ -607,15 +607,19 @@ public final class CampaignService {
 									List.of(pcId), "MAJOR", "PARTY_KNOWN", "GM", null, locationId, null,
 									Map.of("immediate_goal", adventure.get("immediate_goal"))));
 
-			var membership = new LinkedHashMap<String, Object>();
-			membership.put("campaign_id", campaignId);
-			membership.put("character_id", pcId);
-			membership.put("state", "ACTIVE");
-			membership.put("joined_time", GameTime.render(startSeq));
-			membership.put("joined_seq", startSeq);
-			membership.put("cause_event_id", eventId);
-			membership.put("notes", "player character");
-			tx.insert("party_membership", membership);
+			// The player character and every companion draft (player_controlled: false) start in the party.
+			for (String member : activated) {
+				long memberId = Ref.id(member, Ref.CHARACTER);
+				var membership = new LinkedHashMap<String, Object>();
+				membership.put("campaign_id", campaignId);
+				membership.put("character_id", memberId);
+				membership.put("state", "ACTIVE");
+				membership.put("joined_time", GameTime.render(startSeq));
+				membership.put("joined_seq", startSeq);
+				membership.put("cause_event_id", eventId);
+				membership.put("notes", memberId == pcId ? "player character" : "companion");
+				tx.insert("party_membership", membership);
+			}
 
 			// Immediate goal as an available story beat
 			var beat = new LinkedHashMap<String, Object>();

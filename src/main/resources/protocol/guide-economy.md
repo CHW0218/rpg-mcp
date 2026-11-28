@@ -31,6 +31,10 @@
   minute_of_day}`). The engine fires them automatically whenever the clock moves (`rest_time:ADVANCE`,
   `world_travel:MOVE_PARTY`, `rest_time:REST`) — read `consequences` and narrate paid/unpaid outcomes; never book
   them by hand.
+- **Upkeep is not automatic.** When a companion is hired, define their wage as a cash flow (`from` the payer, `to`
+  the companion, `schedule: {kind: WEEKLY}`). For a party living in a town, define one `DAILY` flow `to: 'WORLD'`
+  at the per-day rate of the lifestyle chosen (`rules:SEARCH` "Lifestyle Expenses") times the heads it feeds.
+  When a companion leaves or dies, stop their wage: `economy:UPDATE_CASH_FLOW {changes: {active: false}}`.
 - `economy:SET_CALENDAR` anchors Day 1 (`year`, `month`, `day`; 365-day year, no leap years, Monday-based weeks,
   four seasons) driving dates and seasonal cash flows.
 

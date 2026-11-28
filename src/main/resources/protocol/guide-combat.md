@@ -20,9 +20,9 @@
      `roll_check:CHECK` and explicit GM handling instead of claiming an engine-hidden actor.
 4. **Turn economy:** Each turn has one Action; only remaining attacks within that Attack action or a separately paid
    Light Bonus Action permit further attacks. `MOVE`, `STAND` and Bonus Action casts leave the turn open by default;
-   other actions default `end_turn: true`. Explicit `end_turn` overrides; `END_TURN` always passes. While open,
-   inspect `turn_economy` and `next_step` — ask the player about a leftover only when it genuinely matters and they
-   may not know the rule, otherwise `END_TURN` quietly.
+   other actions default `end_turn: true`. An explicit `end_turn` (beside `action`, or inside it) overrides;
+   `END_TURN` always passes. While open, inspect `turn_economy` and `next_step` — ask the player about a leftover
+   only when it genuinely matters and they may not know the rule, otherwise `END_TURN` quietly.
 5. **Care guidance & nonlethal:** Ordinary attacks on downed same-side members return care guidance; pass
    `confirm_hostile_ally: true` only for explicitly intended hostility. Melee opportunity-attack `TAKE` choices may
    include `nonlethal: true`.

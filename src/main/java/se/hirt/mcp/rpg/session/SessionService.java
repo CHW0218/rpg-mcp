@@ -403,7 +403,16 @@ public final class SessionService {
 		Map<String, Object> experience = SetupDraft.effectiveExperience(prefs.get("experience"));
 		c.put("experience_preferences", experience);
 		FantasyStyle style = FantasyStyle.of(experience);
-		c.put("experience_guidance", style == null ? null : style.guidance());
+		// The player's own wording (a free-text style, a tone) is passed on and outranks any default.
+		var words = new ArrayList<String>();
+		for (String key : style == null ? List.of("fantasy_style", "tone") : List.of("tone")) {
+			if (experience != null && experience.get(key) instanceof String text && !"SURPRISE_ME".equals(text)) {
+				words.add(text);
+			}
+		}
+		String own = words.isEmpty() ? null : "The player's own words, which win: " + String.join("; ", words);
+		c.put("experience_guidance",
+				style == null ? own : own == null ? style.guidance() : style.guidance() + " " + own);
 		c.put("party_preferences", prefs.get("party"));
 		c.put("rules", prefs.get("rules"));
 		c.put("house_rules", houseRules(campaign));
@@ -849,6 +858,17 @@ public final class SessionService {
 			var progress = se.hirt.mcp.rpg.world.WorldTimeline.advanceSeconds(tx, campaignId, minutes * 60L, reason,
 					true);
 			long to = GameTime.currentSeq(tx, campaignId);
+			long days = (to - from) / GameTime.MINUTES_PER_DAY;
+			if (days >= 1) {
+				// Days passing are part of the story: the chapter that covers them must reach this far.
+				Row now = tx.get("campaign", campaignId);
+				LedgerService.append(tx, campaignId, new LedgerService.EventSpec("TIME_PASSED",
+						days + (days == 1 ? " day passes" : " days pass")
+								+ (reason == null ? "." : ": " + reason + "."),
+						se.hirt.mcp.rpg.narrative.NarrativeService.partyIds(tx, campaignId), "NOTABLE", "PARTY_KNOWN",
+						"GM", null, now.isNull("current_location_id") ? null : now.lng("current_location_id"), null,
+						Map.of("days", days)));
+			}
 			int expired = progress.expiredEffects();
 			var consequences = new java.util.ArrayList<Object>(progress.consequences());
 			String due = ChronicleService.dueWarning(tx, campaignId);
