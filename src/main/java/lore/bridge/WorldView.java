@@ -35,7 +35,10 @@ final class WorldView {
 		DEVASTATION(new double[] {10, 35, 65}, "untouched", "scarred", "wasted", "ruined"),
 		UNREST(new double[] {20, 45, 70}, "calm", "restless", "seething", "near revolt"),
 		LEGITIMACY(new double[] {25, 50, 75}, "doubted", "uneasy", "accepted", "unquestioned"),
-		EXHAUSTION(new double[] {5, 10, 15}, "fresh", "strained", "weary", "spent");
+		EXHAUSTION(new double[] {5, 10, 15}, "fresh", "strained", "weary", "spent"),
+		/** Years since a place was made. */
+		AGE(new double[] {25, 100}, "recent", "old", "ancient"),
+		SEVERITY(new double[] {2, 3}, "light", "serious", "grave");
 
 		private final double[] thresholds;
 		private final String[] words;
@@ -99,8 +102,7 @@ final class WorldView {
 		m.put("prosperity", Scale.PROSPERITY.of(p.prosperity));
 		m.put("devastation", Scale.DEVASTATION.of(p.devastation));
 		m.put("unrest", Scale.UNREST.of(p.unrest));
-		m.put("bands", Ground.bands(w, id).stream().map(b -> realmName(w.realm(b.realm())) + ": " + b.size() + " men"
-				+ (b.leader().isEmpty() ? "" : " under " + b.leader()) + ", " + b.doing()).toList());
+		m.put("bands", bands(w, id));
 		m.put("events", lines(w, e -> e.namedProvinces().contains(id) || e.namedRealms().contains(p.owner),
 				w.month - RECENT_MONTHS + 1, Integer.MAX_VALUE, true));
 		m.put("region", Ref.ofNullable(Ref.LOCATION, bound.get("p" + id)));
@@ -113,6 +115,11 @@ final class WorldView {
 			return n.name + " (" + ownerName(w, n) + "), " + r.days() + " days";
 		}).toList());
 		return m;
+	}
+
+	static List<String> bands(World w, int province) {
+		return Ground.bands(w, province).stream().map(b -> realmName(w.realm(b.realm())) + ": " + b.size() + " men"
+				+ (b.leader().isEmpty() ? "" : " under " + b.leader()) + ", " + b.doing()).toList();
 	}
 
 	/**
@@ -128,12 +135,11 @@ final class WorldView {
 		for (int e = events.size() - 1; e >= 0 && events.get(e).month() > w.month - NEWS_MONTHS; e--) {
 			Event event = events.get(e);
 			int from = source(w, days, event, id);
-			if (from == World.NONE || event.namedProvinces().contains(id) || event.namedRealms().contains(owner)
-					|| (event.minor() && days[from][id] > SMALL_NEWS_DAYS)) {
+			if (from == World.NONE || !shown(event) || event.namedProvinces().contains(id)
+					|| event.namedRealms().contains(owner) || (event.minor() && days[from][id] > SMALL_NEWS_DAYS)) {
 				continue;
 			}
-			long arrival = WorldStore.eventMinute(event.month(), e)
-					+ days[from][id] * (long) WorldStore.MINUTES_PER_DAY;
+			long arrival = WorldStore.eventMinute(event, e) + days[from][id] * (long) WorldStore.MINUTES_PER_DAY;
 			if (arrival <= clock) {
 				heard.add(new Heard(arrival, Chronicle.line(w, event)));
 			}
@@ -192,14 +198,19 @@ final class WorldView {
 	static List<String> lines(World w, Predicate<Event> naming, int fromMonth, int limit, boolean small) {
 		List<String> out = new ArrayList<>();
 		for (Event e : w.log.events()) {
-			if ((small || !e.minor()) && e.month() >= fromMonth && naming.test(e)) {
+			if ((small || !e.minor()) && e.month() >= fromMonth && naming.test(e) && shown(e)) {
 				out.add(Chronicle.line(w, e));
 			}
 		}
 		return out.subList(Math.max(0, out.size() - limit), out.size());
 	}
 
-	/** Per slot the first free town that fits it; then any town, up to six. */
+	/** A trouble the party ended is told by the deed's own line. */
+	static boolean shown(Event e) {
+		return !(e instanceof Event.TroubleEnded t && t.by() == Event.Ending.PARTY);
+	}
+
+	/** Per slot the first town that fits it; then any town, up to six; each in its own realm. */
 	private static List<Map<String, Object>> startingTowns(World w) {
 		Map<String, BiPredicate<Province, Realm>> slots = new LinkedHashMap<>();
 		slots.put("a capital", (p, o) -> o != null && o.kind == RealmKind.KINGDOM && o.capital == p.id);
@@ -221,14 +232,17 @@ final class WorldView {
 		return out;
 	}
 
+	/** The first town that fits, in a realm none of the towns picked so far lies in. */
 	private static boolean pick(World w, String why, BiPredicate<Province, Realm> fits, List<Map<String, Object>> out) {
 		for (Province p : w.provinces) {
 			Realm o = w.realm(p.owner);
-			if (!p.wild() && out.stream().noneMatch(t -> t.get("town").equals(p.name)) && fits.test(p, o)) {
+			if (!p.wild() && o != null && out.stream().noneMatch(t -> t.get("realm").equals(o.name))
+					&& fits.test(p, o)) {
 				var m = new LinkedHashMap<String, Object>();
 				m.put("town", p.name);
+				m.put("realm", o.name);
 				m.put("why", why);
-				m.put("situation", List.of(o == null ? "Held by no realm." : "Held by " + realmLine(w, o) + ".",
+				m.put("situation", List.of("Held by " + realmLine(w, o) + ".",
 						"Prosperity " + Scale.PROSPERITY.of(p.prosperity) + ", devastation "
 								+ Scale.DEVASTATION.of(p.devastation) + ", unrest " + Scale.UNREST.of(p.unrest)
 								+ (p.siege == null ? "." : "; besieged by " + w.realm(p.siege.besieger).name + ".")));

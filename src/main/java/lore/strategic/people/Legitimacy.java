@@ -2,15 +2,13 @@ package lore.strategic.people;
 
 import lore.strategic.kernel.Latch;
 import lore.strategic.kernel.Relaxation;
-import lore.strategic.model.ComponentKey;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Realms;
 
 /** A ruler's legitimacy (stage 1 spec b.4). */
 public final class Legitimacy {
-	private static final ComponentKey<Latch> UNEASE = new ComponentKey<>(Latch.class);
-
 	private Legitimacy() {
 	}
 
@@ -57,15 +55,9 @@ public final class Legitimacy {
 
 	/** Whether the realm is uneasy: armed below 40, disarmed at 60 or above. */
 	public static boolean uneasy(Realm r) {
-		if (r.components.get(UNEASE) == null) {
-			r.components.set(UNEASE, new Latch(PeopleTuning.UNEASE_ARM, PeopleTuning.UNEASE_DISARM));
+		if (r.components.get(Realms.UNEASE) == null) {
+			r.components.set(Realms.UNEASE, new Latch(PeopleTuning.UNEASE_ARM, PeopleTuning.UNEASE_DISARM));
 		}
-		return r.components.get(UNEASE).update(r.legitimacy);
-	}
-
-	/** Whether the realm was uneasy at the latch's last reading; takes no reading itself. */
-	public static boolean wasUneasy(Realm r) {
-		Latch unease = r.components.get(UNEASE);
-		return unease != null && unease.armed();
+		return r.components.get(Realms.UNEASE).update(r.legitimacy);
 	}
 }

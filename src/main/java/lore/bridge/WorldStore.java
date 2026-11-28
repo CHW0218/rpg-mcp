@@ -7,6 +7,7 @@ import lore.ground.Ground;
 import lore.strategic.Simulation;
 import lore.strategic.gen.WorldGen;
 import lore.strategic.kernel.Schedule;
+import lore.strategic.model.Event;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 import se.hirt.mcp.rpg.persistence.Row;
@@ -45,17 +46,21 @@ final class WorldStore {
 	private WorldStore() {
 	}
 
-	/** The world's month at a clock value: Day 1 opens the first month after history. */
+	/**
+	 * The world's month at a clock value: Day 1 falls in the last month of history, the one the
+	 * summary describes, and the next month runs when the clock crosses its end.
+	 */
 	static int month(long minutes) {
-		return HISTORY_YEARS * WorldTuning.MONTHS_PER_YEAR + (int) Math.floorDiv(minutes, MINUTES_PER_MONTH);
+		return HISTORY_YEARS * WorldTuning.MONTHS_PER_YEAR - 1 + (int) Math.floorDiv(minutes, MINUTES_PER_MONTH);
 	}
 
 	/**
-	 * The first minute of an event's day, which is its id mod 30 (code design stage 3, section 1).
+	 * The first minute of an event's day: a deed's own day, else the event's id mod 30 (code design
+	 * stage 3, section 1).
 	 */
-	static long eventMinute(int month, int event) {
-		return (month - HISTORY_YEARS * WorldTuning.MONTHS_PER_YEAR) * MINUTES_PER_MONTH
-				+ (long) (event % DAYS_PER_MONTH) * MINUTES_PER_DAY;
+	static long eventMinute(Event e, int id) {
+		int day = e instanceof Event.Deed d ? d.day() : id % DAYS_PER_MONTH;
+		return (e.month() - month(0)) * MINUTES_PER_MONTH + (long) day * MINUTES_PER_DAY;
 	}
 
 	/** The campaign's world, or null if it has none. */

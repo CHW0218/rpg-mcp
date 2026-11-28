@@ -62,6 +62,11 @@ public sealed interface Event {
 		PROVINCES, TRIBUTE, PAID, WHITE
 	}
 
+	/** What ended a trouble. */
+	enum Ending {
+		FADED, ARMY, PARTY
+	}
+
 	/** Policy changes. */
 	enum Turn {
 		OPPRESSED, RELENTED, ACCEPTED
@@ -324,5 +329,26 @@ public sealed interface Event {
 	}
 
 	record FellApart(int month, int realm, int provinces) implements Event {
+	}
+
+	record TroubleBegan(int month, int province, TroubleKind kind, int severity) implements Event {
+		@Override
+		public boolean minor() {
+			return true;
+		}
+	}
+
+	record TroubleEnded(int month, int province, TroubleKind kind, Ending by) implements Event {
+		@Override
+		public boolean minor() {
+			return true;
+		}
+	}
+
+	/**
+	 * What the party did, as the bridge words it; {@code day} is its day of the month and
+	 * {@code site} the event that made the site it emptied, or NONE.
+	 */
+	record Deed(int month, int day, int province, int realm, int site, String text) implements Event {
 	}
 }

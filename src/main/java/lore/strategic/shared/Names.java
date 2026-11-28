@@ -14,7 +14,7 @@ public final class Names {
 			List.of("Ae", "El", "Il", "La", "Lo", "Na", "Sa", "Ti", "Va", "Y"),
 			List.of("Bal", "Dur", "Gim", "Kaz", "Nor", "Thr", "Bro", "Kar", "Mor", "Ul"),
 			List.of("Bim", "Dob", "Fen", "Hob", "Pip", "Tam", "Wen", "Mil", "Tod", "Nib"),
-			List.of("Gor", "Ur", "Zag", "Krul", "Mog", "Sha", "Dur", "Rak", "Bol", "Naz"));
+			List.of("Gor", "Ur", "Zag", "Krul", "Mog", "Sha", "Dur", "Rak", "Bol", "Vor"));
 	private static final List<List<String>> MIDS = List.of(List.of("a", "e", "i", "o", "an", "er", "or"),
 			List.of("la", "ri", "ne", "th", "sa", "li"), List.of("a", "i", "u", "o", "ak", "un"),
 			List.of("a", "o", "i", "er", "le"), List.of("a", "u", "o", "ga", "ru"));
@@ -23,7 +23,7 @@ public final class Names {
 			List.of("el", "iel", "ion", "wen", "dor", "ar", "is"),
 			List.of("in", "ur", "grim", "dun", "gar", "rak", "dal"),
 			List.of("wick", "by", "ham", "low", "mere", "ny", "kin"),
-			List.of("k", "sh", "g", "rak", "dush", "gul", "th"));
+			List.of("k", "sh", "g", "rak", "dush", "gol", "th"));
 	private static final String SUFFIX = " II";
 
 	private Names() {

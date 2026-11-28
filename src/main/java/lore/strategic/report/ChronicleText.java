@@ -99,6 +99,17 @@ public final class ChronicleText {
 					: province(x.province()) + " went over to " + realm(x.to()) + ".";
 		case Event.FellApart x -> realm(x.realm()) + " fell apart. " + x.provinces() + " provinces went their own way.";
 		case Event.Crowned x -> w.realm(x.realm()).formerName + " took a crown as " + w.realm(x.realm()).name + ".";
+		case Event.TroubleBegan x -> switch (x.kind()) {
+		case BANDITS -> "Bandits took to the roads of " + province(x.province()) + ".";
+		case BEASTS -> "Beasts came down on the farms of " + province(x.province()) + ".";
+		case FEUD -> "Two houses of " + province(x.province()) + " came to blows.";
+		};
+		case Event.TroubleEnded x -> switch (x.kind()) {
+		case BANDITS -> "The roads of " + province(x.province()) + " were made safe again.";
+		case BEASTS -> "The beasts of " + province(x.province()) + " were hunted out.";
+		case FEUD -> "The feud in " + province(x.province()) + " was settled.";
+		};
+		case Event.Deed x -> x.text();
 		};
 	}
 

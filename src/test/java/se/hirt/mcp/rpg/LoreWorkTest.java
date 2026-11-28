@@ -1,0 +1,230 @@
+package se.hirt.mcp.rpg;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static se.hirt.mcp.rpg.LoreBridgeTest.*;
+import static se.hirt.mcp.rpg.LoreDeedTest.*;
+import static se.hirt.mcp.rpg.TestCampaigns.*;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
+import lore.ground.Ground;
+import lore.ground.Place;
+import lore.ground.PlaceKind;
+import lore.strategic.gen.WorldGen;
+import lore.strategic.model.Event;
+import lore.strategic.model.Province;
+import lore.strategic.model.Realm;
+import lore.strategic.model.TroubleKind;
+import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
+import lore.strategic.report.ChronicleText;
+import lore.strategic.troubles.Trouble;
+import lore.strategic.troubles.Troubles;
+import org.junit.jupiter.api.Test;
+import se.hirt.mcp.rpg.protocol.Ref;
+import se.hirt.mcp.rpg.session.GameTime;
+
+/**
+ * Code design stage 4, section 7: work, places, roads, traces and the opening, through the engine.
+ */
+class LoreWorkTest {
+	private static final int RANGE = 12, MINUTES_PER_MONTH = DAYS_PER_MONTH * MINUTES_PER_DAY;
+	private static final List<String> DENIED = List.of("nazgul", "mordor", "sauron", "gondor", "rohan", "moria",
+			"skyrim", "azeroth", "warhammer", "westeros", "stormwind", "escann", "anbennar", "corinthia");
+
+	/**
+	 * A landed town and within 12 road days: a trouble whose owner, not the town's, pays; one whose
+	 * owner is too poor; a ruin in a quiet province; and a town two provinces away with a trouble
+	 * on the road.
+	 */
+	private record Work(World w, int[] days, Province town, Province paid, Province poor, Place ruin, Province far) {
+	}
+
+	private static final class Found {
+		static final LoreBridgeTest.Found<Work> IT = find("a town with paid work in reach", 120, LoreWorkTest::work);
+	}
+
+	@Test
+	void aTroubleIsPaidWorkAndSettlingItPaysEndsItAndIsHeardLater() throws Exception {
+		try (Engine engine = engine(tempDb("lore-settle"))) {
+			Work k = Found.IT.it();
+			World w = k.w();
+			String campaign = campaign(engine, Found.IT.seed(), k.town().name);
+			advanceMonths(engine, campaign, Found.IT.months());
+			Trouble paid = Troubles.of(k.paid()).getFirst(), poor = Troubles.of(k.poor()).getFirst();
+			Realm owner = w.realm(k.paid().owner);
+			List<Map<String, Object>> leads = leads(engine, campaign, RANGE);
+			assertTrue(leads.contains(Map.of("kind", "trouble", "where", k.paid().name, "place",
+					ref(engine, campaign, "p" + k.paid().id + "/town"), "days", k.days()[k.paid().id], "who",
+					owner.name, "what", what(w, k.paid(), paid), "standing", 0, "pay", bounty(paid), "terms",
+					"bounty")), "paid");
+			assertTrue(leads.contains(Map.of("kind", "trouble", "where", k.poor().name, "place",
+					ref(engine, campaign, "p" + k.poor().id + "/town"), "days", k.days()[k.poor().id], "who",
+					"the town of " + k.poor().name, "what", what(w, k.poor(), poor), "pay", bounty(poor) / 3, "terms",
+					"bounty")), "poor");
+
+			int treasury = treasury(engine, campaign, owner.name);
+			Map<String, Object> settled = act(engine, campaign,
+					Map.of("deed", "settle", "province", k.paid().name, "trouble", paid.kind().name()));
+			assertEquals(Map.of("coin", bounty(paid), "from", owner.name), settled.get("pay"));
+			assertEquals(owner.name + ": " + 5 * paid.severity(), settled.get("standing"));
+			assertEquals(treasury - bounty(paid), treasury(engine, campaign, owner.name));
+			List<String> events = lines(settled.get("events"));
+			String trace = events.getFirst();
+			assertEquals(1, events.size(), events.toString());
+			assertTrue(trace.contains(": A band led by Solo "), trace);
+			assertTrue(lines(view(engine, campaign, Map.of("of", "province", "ref", k.paid().name)).get("events"))
+					.containsAll(events));
+			assertFalse(leads(engine, campaign, RANGE).stream()
+					.anyMatch(l -> l.get("what").equals(what(w, k.paid(), paid))));
+
+			long cid = Ref.id(campaign, Ref.CAMPAIGN);
+			long clock = engine.db().read(tx -> GameTime.currentSeq(tx, cid));
+			long arrival = clock - clock % MINUTES_PER_DAY + k.days()[k.paid().id] * (long) MINUTES_PER_DAY;
+			engine.sessions().advanceTime(op(), campaign, (int) (arrival - clock - 1), "almost");
+			assertFalse(news(engine, campaign).contains(trace));
+			engine.sessions().advanceTime(op(), campaign, 1, "arrived");
+			assertTrue(news(engine, campaign).contains(trace));
+			assertARebuildMatches(engine, campaign);
+		}
+	}
+
+	@Test
+	void wagesAreBoundedAPlaceHoldsWhatTheTableSaysAndTheRoadItsLegs() throws Exception {
+		try (Engine engine = engine(tempDb("lore-place"))) {
+			Work k = Found.IT.it();
+			World w = k.w();
+			String campaign = campaign(engine, Found.IT.seed(), k.town().name);
+			advanceMonths(engine, campaign, Found.IT.months());
+			String realm = w.realm(k.town().owner).name;
+			int treasury = treasury(engine, campaign, realm);
+			assertEquals("treasury " + (treasury - 40),
+					act(engine, campaign, Map.of("deed", "wage", "realm", realm, "coin", 40, "for", "a week"))
+							.get("now"));
+			assertEquals("coin must be 1 to 20.",
+					refused(engine, campaign, Map.of("deed", "wage", "realm", realm, "coin", 21)));
+
+			String ruin = ref(engine, campaign, k.ruin().key());
+			Map<String, Object> place = view(engine, campaign, Map.of("of", "place", "ref", ruin));
+			assertEquals(List.of("vermin and the desperate", strength(k.ruin().tier()), worth(w, k.ruin(), false)),
+					List.of(place.get("dwellers"), place.get("strength"), place.get("worth")));
+			act(engine, campaign, Map.of("deed", "empty_site", "place", ruin));
+			place = view(engine, campaign, Map.of("of", "place", "ref", ruin));
+			assertEquals("nothing, 0 coin", place.get("worth"));
+			assertTrue(lines(place.get("lines")).getLast().endsWith(
+					"A band led by Solo emptied the " + k.ruin().name() + "."), place.get("lines").toString());
+
+			Map<String, Object> road = view(engine, campaign, Map.of("of", "road", "ref", k.far().name));
+			List<?> legs = (List<?>) road.get("legs");
+			assertEquals(List.of(2, k.days()[k.far().id]),
+					List.of(legs.size(), legs.stream().mapToInt(l -> (Integer) ((Map<?, ?>) l).get("days")).sum()));
+			assertTrue(legs.stream().anyMatch(l -> ((Map<?, ?>) l).containsKey("troubles")
+					&& !((List<?>) ((Map<?, ?>) l).get("troubles")).isEmpty()), legs.toString());
+		}
+	}
+
+	@Test
+	void theCampaignOpensOnTheGeneratedWorldAndItsFirstMonthRunsAtTheMonthsEnd() throws Exception {
+		try (Engine engine = engine(tempDb("lore-opening"))) {
+			String campaign = campaign(engine, 1, null);
+			long cid = Ref.id(campaign, Ref.CAMPAIGN);
+			String sql = "SELECT months || ' ' || log_hash AS w FROM lore_world WHERE campaign_id = ?";
+			assertEquals("0 " + fresh(1, 0).log.hash(),
+					engine.db().read(tx -> tx.queryOne(sql, cid)).orElseThrow().str("w"));
+			assertEquals(Map.of("year", 200, "month", 12, "day", 1),
+					engine.db().read(tx -> tx.get("campaign", cid)).map("calendar_json"));
+			long clock = engine.db().read(tx -> GameTime.currentSeq(tx, cid));
+			engine.sessions().advanceTime(op(), campaign, (int) (MINUTES_PER_MONTH - clock - 1), "to the month's end");
+			assertTrue(engine.db().read(tx -> tx.queryOne(sql, cid)).orElseThrow().str("w").startsWith("0 "));
+			assertEquals("Y200 M12 D30", view(engine, campaign, Map.of("of", "here")).get("date"));
+			engine.sessions().advanceTime(op(), campaign, 1, "into the next");
+			assertTrue(engine.db().read(tx -> tx.queryOne(sql, cid)).orElseThrow().str("w").startsWith("1 "));
+
+			String other = (String) engine.campaigns().create(op(), null, null).get("campaign");
+			List<?> towns = (List<?>) ((Map<?, ?>) ok(tools(engine).world("GENERATE", other, op(), Map.of("seed", 1)))
+					.get("summary")).get("starting_towns");
+			assertEquals(List.of(6L, 6L), List.of((long) towns.size(),
+					towns.stream().map(t -> ((Map<?, ?>) t).get("realm")).distinct().count()));
+		}
+	}
+
+	@Test
+	void noNameOfTwoHundredWorldsIsAFamousWorks() {
+		List<String> found = new ArrayList<>();
+		for (long seed = 1; seed <= 200; seed++) {
+			World w = WorldGen.generate(seed, World.NONE);
+			List<String> names = new ArrayList<>(w.persons.stream().map(p -> p.name).toList());
+			names.addAll(Arrays.stream(w.provinces).map(p -> p.name).toList());
+			names.addAll(w.realms.stream().map(r -> r.name).toList());
+			names.stream().filter(n -> DENIED.stream().anyMatch(d -> n.toLowerCase().contains(d))).forEach(found::add);
+		}
+		assertEquals(List.of(), found);
+	}
+
+	/**
+	 * "a handful", "a band", "a host" for tier 1-2, 3, 4 and up (code design stage 4, section 4).
+	 */
+	static String strength(int tier) {
+		return tier >= 4 ? "a host" : tier == 3 ? "a band" : "a handful";
+	}
+
+	/** 10 x tier squared, halved for each full 50 years above 50; nothing once emptied. */
+	static String worth(World w, Place place, boolean emptied) {
+		int years = (w.month - place.since()) / WorldTuning.MONTHS_PER_YEAR;
+		int coin = emptied ? 0 : 10 * place.tier() * place.tier() >> Math.max(0, (years - 50) / 50);
+		return (coin == 0 ? "nothing" : place.tier() >= 4 ? "a hoard" : place.tier() == 3 ? "a purse" : "scraps") + ", "
+				+ coin + " coin";
+	}
+
+	private static int bounty(Trouble t) {
+		return (t.kind() == TroubleKind.FEUD ? 15 : 25) * t.severity();
+	}
+
+	private static String what(World w, Province p, Trouble t) {
+		String began = ChronicleText.of(w, new Event.TroubleBegan(t.since(), p.id, t.kind(), t.severity()));
+		return t.kind() == TroubleKind.FEUD ? began.substring(0, began.length() - 1) + ": to settle it, either way."
+				: began;
+	}
+
+	private static Work work(World w) {
+		int[][] roads = Ground.days(w);
+		for (Province t : w.provinces) {
+			int[] days = roads[t.id];
+			Realm owner = w.realm(t.owner);
+			Predicate<Province> pays = p -> w.realm(p.owner).treasury >= 3 * bounty(Troubles.of(p).getFirst());
+			Province paid = troubled(w, days, p -> p.owner != t.owner && pays.test(p)),
+					poor = troubled(w, days, pays.negate());
+			Place ruin = Arrays.stream(w.provinces).filter(p -> days[p.id] <= RANGE && quiet(w, p))
+					.flatMap(p -> Ground.places(w, p.id).stream()).filter(p -> p.kind() == PlaceKind.RUIN).findFirst()
+					.orElse(null);
+			Province far = Arrays.stream(w.provinces)
+					.filter(p -> !p.wild() && Ground.path(w, roads, t.id, p.id).size() == 2 && Ground
+							.path(w, roads, t.id, p.id).stream().anyMatch(q -> !Troubles.of(w.provinces[q]).isEmpty()))
+					.findFirst().orElse(null);
+			if (!t.wild() && owner != null && owner.kind.landed() && paid != null && poor != null && ruin != null
+					&& far != null) {
+				return new Work(w, days, t, paid, poor, ruin, far);
+			}
+		}
+		return null;
+	}
+
+	/** The first province within 12 road days with a trouble that fits, or null. */
+	private static Province troubled(World w, int[] days, Predicate<Province> fits) {
+		return Arrays.stream(w.provinces).filter(
+				p -> days[p.id] <= RANGE && !Troubles.of(p).isEmpty() && w.realm(p.owner) != null && fits.test(p))
+				.findFirst().orElse(null);
+	}
+
+	/**
+	 * No trouble, lair or deep wild near it and unrest under 40: a site there has the table's last
+	 * row.
+	 */
+	private static boolean quiet(World w, Province p) {
+		return Troubles.of(p).isEmpty() && p.lair() == null && p.unrest < 40
+				&& Arrays.stream(p.neighbors).noneMatch(n -> w.provinces[n].wild());
+	}
+}

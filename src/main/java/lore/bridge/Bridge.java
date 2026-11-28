@@ -7,9 +7,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import lore.ground.Ground;
+import lore.ground.Place;
 import lore.strategic.model.Event;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
+import lore.strategic.report.Chronicle;
 import se.hirt.mcp.rpg.campaign.SetupDraft;
 import se.hirt.mcp.rpg.harness.Harness;
 import se.hirt.mcp.rpg.persistence.Database;
@@ -18,6 +21,7 @@ import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.protocol.RpgException;
 import se.hirt.mcp.rpg.protocol.Violation;
+import se.hirt.mcp.rpg.session.Calendar;
 import se.hirt.mcp.rpg.session.GameTime;
 
 /** The only class the engine calls (code design stage 2, section 3). */
@@ -31,7 +35,7 @@ public final class Bridge {
 
 	/** The params of world:ACT; the deed says which are read (code design stage 3, section 3). */
 	public record Act(String deed, String province, String person, String realm, String place, Integer coin,
-			Integer amount, Integer months, Integer delta, String reason) {
+			Integer amount, Integer months, Integer delta, String reason, String trouble, String how, String forWhat) {
 	}
 
 	private Bridge() {
@@ -39,12 +43,20 @@ public final class Bridge {
 
 	/** Called once the engine's opening rows exist; creates the world if setup did not. */
 	public static void onSetupCommit(Tx tx, long cid) {
-		if (WorldStore.world(tx, cid) == null) {
+		boolean generated = WorldStore.world(tx, cid) != null;
+		if (!generated) {
 			WorldStore.create(tx, cid, cid);
 		}
 		Row campaign = tx.get("campaign", cid);
-		WorldSync.setup(tx, cid, WorldStore.world(tx, cid), tx.get("location", campaign.lng("current_location_id")),
+		World w = WorldStore.world(tx, cid);
+		WorldSync.setup(tx, cid, w, tx.get("location", campaign.lng("current_location_id")),
 				campaign.map("adventure_json"));
+		// Day 1 is the first day of the world's month (code design stage 4, section 6); a campaign that did
+		// not generate its world keeps the engine's calendar.
+		if (generated) {
+			tx.update("campaign", cid, Map.of("calendar_json", new Calendar(w.year(), w.monthOfYear(), 1).epochJson(),
+					"revision", campaign.lng("revision") + 1));
+		}
 		advance(tx, cid, GameTime.currentSeq(tx, cid));
 	}
 
@@ -127,9 +139,18 @@ public final class Bridge {
 			Map<String, Object> result = switch (of == null ? "HERE" : of.toUpperCase()) {
 			case "HERE" -> {
 				Map<String, Object> view = WorldView.province(w, bound, require(here, "The party's province"));
-				view.put("news", WorldView.news(w, roads, here, GameTime.currentSeq(tx, cid)));
+				long clock = GameTime.currentSeq(tx, cid);
+				view.put("date", Chronicle.date(w.month) + " D"
+						+ (Math.floorMod(clock, WorldStore.MINUTES_PER_MONTH) / WorldStore.MINUTES_PER_DAY + 1));
+				view.put("news", WorldView.news(w, roads, here, clock));
 				yield view;
 			}
+			case "PLACE" -> {
+				Place place = place(tx, cid, w, ref);
+				yield Places.place(w, place, Deeds.rows(tx, cid).stream()
+						.anyMatch(d -> d.kind() == Deeds.Kind.EMPTY_SITE && d.target() == place.cause()));
+			}
+			case "ROAD" -> Places.road(w, roads, require(here, "The party's province"), province(tx, cid, w, ref));
 			case "LEADS" ->
 				new LinkedHashMap<>(Map.of("leads", Leads.of(w, bound, roads, require(here, "The party's province"),
 						days == null ? Leads.DEFAULT_DAYS : days, Deeds.rows(tx, cid))));
@@ -159,7 +180,8 @@ public final class Bridge {
 				int p = province(tx, cid, w, ref);
 				yield history(w, w.provinces[p].name, e -> e.namedProvinces().contains(p));
 			}
-			default -> throw RpgException.invalidArgument("of must be here, leads, map, realm, province or history.");
+			default -> throw RpgException
+					.invalidArgument("of must be here, leads, map, realm, province, history, place or road.");
 			};
 			result.put("meta", Harness.meta(campaign, WorldStore.drifted(tx, cid) ? DRIFT : null));
 			return result;
@@ -210,6 +232,14 @@ public final class Bridge {
 			return Optional.ofNullable(w.realm(Integer.parseInt(ref.substring("realm:".length()))));
 		}
 		return w.realms.stream().filter(r -> r.name.equalsIgnoreCase(ref)).findFirst();
+	}
+
+	/** The place of the world a location ref names. */
+	static Place place(Tx tx, long cid, World w, String ref) {
+		Long location = Ref.id(ref, Ref.LOCATION);
+		Map<String, Long> bound = WorldSync.bound(tx, cid);
+		return Ground.places(w, province(tx, cid, w, ref)).stream().filter(p -> location.equals(bound.get(p.key())))
+				.findFirst().orElseThrow(() -> RpgException.notFound("A place of the world at " + ref));
 	}
 
 	/** By name or by the ref of a location in it. */

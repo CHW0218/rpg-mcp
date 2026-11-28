@@ -128,13 +128,12 @@ final class WorldSync {
 		}
 	}
 
-	/** Facts that cannot change: kind, a site's tier (not a lair's), and its making. */
+	/** Facts that cannot change: kind and making. */
 	private static String description(World w, Place place) {
 		if (place.cause() == World.NONE) {
 			return place.kind().label + " of " + w.provinces[place.province()].name + ".";
 		}
-		String tier = place.kind() == PlaceKind.LAIR ? "" : " of tier " + place.tier();
-		return place.kind().label + tier + ", made " + Chronicle.line(w, w.log.events().get(place.cause()));
+		return place.kind().label + ", made " + Chronicle.line(w, w.log.events().get(place.cause()));
 	}
 
 	private static void bind(Tx tx, long cid, Map<String, Long> bound, String key, long locationId) {
@@ -154,7 +153,7 @@ final class WorldSync {
 		for (int p : new TreeSet<>(e.namedProvinces())) {
 			regions.add(Ref.of(Ref.LOCATION, bound.get("p" + p)));
 		}
-		long seq = WorldStore.eventMinute(e.month(), id);
+		long seq = WorldStore.eventMinute(e, id);
 		var cols = new LinkedHashMap<String, Object>();
 		cols.put("campaign_id", cid);
 		cols.put("visibility", "GM_ONLY");

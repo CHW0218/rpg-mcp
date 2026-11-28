@@ -33,7 +33,7 @@ import se.hirt.mcp.rpg.session.GameTime;
 /** Code design stage 3, section 5: news, leads and deeds, through the engine. */
 class LoreDeedTest {
 	private static final int MINUTES_PER_DAY = 1440, RANGE = 12, MAX_STIR = 20, MAX_ROB = 500;
-	private static final int LAIR_PAYER_TREASURY = 60, LAIR_COIN_PER_TIER = 30, LAIR_STANDING = 5;
+	private static final int LAIR_PAYER_TREASURY = 90, LAIR_COIN_PER_TIER = 30, LAIR_STANDING = 5;
 	private static final List<PlaceKind> DELVE = List.of(PlaceKind.RUIN, PlaceKind.VAULT, PlaceKind.FALLEN_COURT,
 			PlaceKind.BATTLEFIELD);
 
@@ -55,13 +55,14 @@ class LoreDeedTest {
 		try (Engine engine = engine(tempDb("lore-news"))) {
 			String campaign = campaign(engine, found.seed(), w.provinces[town].name);
 			String plague = Chronicle.line(w, w.log.events().get(event));
+			long cid = Ref.id(campaign, Ref.CAMPAIGN);
+			long clock = engine.db().read(tx -> GameTime.currentSeq(tx, cid));
+			long arrival = (found.months() * DAYS_PER_MONTH + event % DAYS_PER_MONTH + Ground.days(w)[from][town])
+					* (long) MINUTES_PER_DAY;
+			engine.sessions().advanceTime(op(), campaign, (int) (arrival - clock - 1), "almost");
 			assertTrue(
 					lines(view(engine, campaign, Map.of("of", "province", "ref", w.provinces[from].name)).get("events"))
 							.contains(plague));
-			long cid = Ref.id(campaign, Ref.CAMPAIGN);
-			long clock = engine.db().read(tx -> GameTime.currentSeq(tx, cid));
-			long arrival = (event % DAYS_PER_MONTH + Ground.days(w)[from][town]) * (long) MINUTES_PER_DAY;
-			engine.sessions().advanceTime(op(), campaign, (int) (arrival - clock - 1), "almost");
 			assertFalse(news(engine, campaign).contains(plague));
 			engine.sessions().advanceTime(op(), campaign, 1, "arrived");
 			assertTrue(news(engine, campaign).contains(plague));
@@ -83,23 +84,25 @@ class LoreDeedTest {
 					Map.of("kind", "lair", "where", lair.name, "place",
 							ref(engine, campaign, "p" + lair.id + "/site" + lair.lair().causeEvent()), "days",
 							days[lair.id], "who", w.realm(lair.owner).name, "what",
-							"A lair of tier " + lair.lair().tier() + " troubles " + lair.name + ".", "stake",
-							LAIR_COIN_PER_TIER * lair.lair().tier(), "standing", 0),
+							"A lair troubles " + lair.name + ": " + LoreWorkTest.strength(lair.lair().tier())
+									+ " of beasts.",
+							"pay", LAIR_COIN_PER_TIER * lair.lair().tier(), "terms",
+							"bounty, 30 for each time it is beaten back", "standing", 0),
 					Map.of("kind", "hire", "where", w.provinces[hire.capital].name, "place",
 							ref(engine, campaign, "p" + hire.capital + "/town"), "days", days[hire.capital], "who",
 							hire.name, "what",
 							hire.name + " is hiring against " + w.realm(WarEffort.outmatchedBy(w, hire)).name + ".",
-							"stake", WarTuning.HIRE_COST, "standing", 0),
+							"pay", WarTuning.HIRE_COST, "terms", "bounty", "standing", 0),
 					Map.of("kind", "siege", "where", siege.name, "place",
 							ref(engine, campaign, "p" + siege.id + "/town"), "days", days[siege.id], "who",
 							w.realm(siege.owner).name, "what",
-							w.realm(siege.siege.besieger).name + " besieges " + siege.name + ", month "
+							siege.name + " is under siege by " + w.realm(siege.siege.besieger).name + ", month "
 									+ siege.siege.months + "."),
 					Map.of("kind", "delve", "where", w.provinces[delve.province()].name, "place",
 							ref(engine, campaign, delve.key()), "days", days[delve.province()], "what",
 							delve.name() + ": " + made.substring(0, made.length() - 1) + " in the year "
 									+ (delve.since() / WorldTuning.MONTHS_PER_YEAR + 1) + ".",
-							"stake", delve.tier()));
+							"worth", LoreWorkTest.worth(w, delve, false)));
 			for (Map<String, Object> lead : expected) {
 				assertTrue(leads(engine, campaign, (int) lead.get("days")).contains(lead), lead::toString);
 			}
@@ -121,7 +124,7 @@ class LoreDeedTest {
 			String rich = p.rich().name;
 			Map<String, Object> cleared = act(engine, campaign, Map.of("deed", "clear_lair", "province", lair.name));
 			assertEquals(
-					List.of("a lair of tier " + (lair.lair().tier() - 1) + ", devastation "
+					List.of("a lair: " + LoreWorkTest.strength(lair.lair().tier() - 1) + " of beasts, devastation "
 							+ shown(engine, campaign, lair, "devastation",
 									lair.devastation - CompaniesTuning.LAIR_CLEAR_DEVASTATION),
 							w.realm(lair.owner).name + ": " + LAIR_STANDING),
@@ -178,9 +181,9 @@ class LoreDeedTest {
 		try (Engine engine = engine(tempDb("lore-slay"))) {
 			String campaign = campaign(engine, 1, null);
 			Realm realm = capitalRealm(engine, campaign);
-			String ruler = fresh(1, 1).person(realm.ruler).name;
+			String ruler = fresh(1, 0).person(realm.ruler).name;
 			List<String> events = lines(act(engine, campaign, Map.of("deed", "slay", "person", ruler)).get("events"));
-			assertTrue(events.getFirst().startsWith("Y201 M1: " + ruler + " of " + realm.name + " died aged "),
+			assertTrue(events.get(1).startsWith("Y200 M12: " + ruler + " of " + realm.name + " died aged "),
 					events.toString());
 			assertTrue(lines(view(engine, campaign, Map.of("of", "history", "ref", realm.name)).get("lines"))
 					.containsAll(events));
@@ -194,24 +197,29 @@ class LoreDeedTest {
 		try (Engine engine = engine(tempDb("lore-replay"))) {
 			String campaign = campaign(engine, 1, null);
 			Realm realm = capitalRealm(engine, campaign);
-			act(engine, campaign, Map.of("deed", "slay", "person", fresh(1, 1).person(realm.ruler).name));
+			act(engine, campaign, Map.of("deed", "slay", "person", fresh(1, 0).person(realm.ruler).name));
 			engine.sessions().advanceTime(op(), campaign, 120 * MINUTES_PER_DAY, "four months");
 			act(engine, campaign, Map.of("deed", "pay", "realm", realm.name, "coin", 2000));
 			engine.sessions().advanceTime(op(), campaign, 120 * MINUTES_PER_DAY, "four months");
 			act(engine, campaign, Map.of("deed", "stir", "province", town(engine, campaign), "amount", 20));
 			engine.sessions().advanceTime(op(), campaign, 120 * MINUTES_PER_DAY, "four months");
 			advanceYears(engine, campaign, 1);
-			Map<String, Object> cached = view(engine, campaign, Map.of("of", "map"));
-			long cid = Ref.id(campaign, Ref.CAMPAIGN);
-			// A new revision on the row makes the next read rebuild the world from the rows.
-			engine.db().mutate(Database.Mutation.of("rebuild_fixture", cid, op(), "GM", null), tx -> {
-				Row row = tx.queryOne("SELECT * FROM lore_world WHERE campaign_id = ?", cid).orElseThrow();
-				tx.update("lore_world", row.id(), Map.of("revision", row.lng("revision") + 1));
-				return Map.of();
-			});
-			assertEquals(List.of(), warnings(engine, campaign), "the replay's log hash differs");
-			assertEquals(cached, view(engine, campaign, Map.of("of", "map")));
+			assertARebuildMatches(engine, campaign);
 		}
+	}
+
+	/** A rebuild from the rows gives the cached world's log hash and map. */
+	static void assertARebuildMatches(Engine engine, String campaign) {
+		Map<String, Object> cached = view(engine, campaign, Map.of("of", "map"));
+		long cid = Ref.id(campaign, Ref.CAMPAIGN);
+		// A new revision on the row makes the next read rebuild the world from the rows.
+		engine.db().mutate(Database.Mutation.of("rebuild_fixture", cid, op(), "GM", null), tx -> {
+			Row row = tx.queryOne("SELECT * FROM lore_world WHERE campaign_id = ?", cid).orElseThrow();
+			tx.update("lore_world", row.id(), Map.of("revision", row.lng("revision") + 1));
+			return Map.of();
+		});
+		assertEquals(List.of(), warnings(engine, campaign), "the replay's log hash differs");
+		assertEquals(cached, view(engine, campaign, Map.of("of", "map")));
 	}
 
 	@Test
@@ -248,7 +256,7 @@ class LoreDeedTest {
 
 	/** The realm whose capital the campaign opened in, as the world had it in the first month. */
 	private static Realm capitalRealm(Engine engine, String campaign) {
-		World w = fresh(1, 1);
+		World w = fresh(1, 0);
 		Realm realm = w.realm(w.provinces[province(w, town(engine, campaign))].owner);
 		assertEquals(town(engine, campaign), w.provinces[realm.capital].name);
 		return realm;
@@ -257,7 +265,7 @@ class LoreDeedTest {
 	/** A campaign in the party's town, in the month it was found in. */
 	private static String party(Engine engine) {
 		String campaign = campaign(engine, Party.FOUND.seed(), Party.FOUND.it().town().name);
-		advanceMonths(engine, campaign, Party.FOUND.months() - 1);
+		advanceMonths(engine, campaign, Party.FOUND.months());
 		return campaign;
 	}
 
@@ -330,37 +338,37 @@ class LoreDeedTest {
 	}
 
 	@SuppressWarnings("unchecked")
-	private static List<Map<String, Object>> leads(Engine engine, String campaign, int days) {
+	static List<Map<String, Object>> leads(Engine engine, String campaign, int days) {
 		return (List<Map<String, Object>>) view(engine, campaign, Map.of("of", "leads", "days", days)).get("leads");
 	}
 
-	private static int treasury(Engine engine, String campaign, String realm) {
+	static int treasury(Engine engine, String campaign, String realm) {
 		return (int) view(engine, campaign, Map.of("of", "realm", "ref", realm)).get("treasury");
 	}
 
-	private static String ref(Engine engine, String campaign, String key) {
+	static String ref(Engine engine, String campaign, String key) {
 		return Ref.of(Ref.LOCATION, place(engine, Ref.id(campaign, Ref.CAMPAIGN), key));
 	}
 
-	private static List<String> news(Engine engine, String campaign) {
+	static List<String> news(Engine engine, String campaign) {
 		return ((List<?>) view(engine, campaign, Map.of("of", "here")).get("news")).stream()
 				.map(n -> (String) ((Map<?, ?>) n).get("text")).toList();
 	}
 
-	private static List<String> lines(Object list) {
+	static List<String> lines(Object list) {
 		return ((List<?>) list).stream().map(Object::toString).toList();
 	}
 
-	private static Map<String, Object> view(Engine engine, String campaign, Map<String, Object> params) {
+	static Map<String, Object> view(Engine engine, String campaign, Map<String, Object> params) {
 		return ok(tools(engine).world("VIEW", campaign, null, params));
 	}
 
-	private static Map<String, Object> act(Engine engine, String campaign, Map<String, Object> params) {
+	static Map<String, Object> act(Engine engine, String campaign, Map<String, Object> params) {
 		return ok(tools(engine).world("ACT", campaign, op(), params));
 	}
 
 	/** The message of the validation error that refuses the deed. */
-	private static String refused(Engine engine, String campaign, Map<String, Object> params) {
+	static String refused(Engine engine, String campaign, Map<String, Object> params) {
 		ToolResponse response = tools(engine).world("ACT", campaign, op(), params);
 		Map<?, ?> error = (Map<?, ?>) Json.readMap(((TextContent) response.firstContent()).text()).get("error");
 		assertEquals("VALIDATION_FAILED", error.get("code"), error.toString());

@@ -23,8 +23,11 @@ public final class Chronicle {
 
 	/** "Y{year} M{month}: " and the event's text. */
 	public static String line(World w, Event e) {
-		int year = e.month() / WorldTuning.MONTHS_PER_YEAR + 1;
-		int month = e.month() % WorldTuning.MONTHS_PER_YEAR + 1;
-		return "Y" + year + " M" + month + ": " + ChronicleText.of(w, e);
+		return date(e.month()) + ": " + ChronicleText.of(w, e);
+	}
+
+	/** "Y{year} M{month}". */
+	public static String date(int month) {
+		return "Y" + (month / WorldTuning.MONTHS_PER_YEAR + 1) + " M" + (month % WorldTuning.MONTHS_PER_YEAR + 1);
 	}
 }

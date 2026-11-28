@@ -8,6 +8,7 @@ import lore.strategic.kernel.Module;
 import lore.strategic.people.PeopleModule;
 import lore.strategic.provinces.ProvincesModule;
 import lore.strategic.strategy.StrategyModule;
+import lore.strategic.troubles.TroublesModule;
 import lore.strategic.war.WarModule;
 import lore.strategic.wild.WildModule;
 
@@ -17,7 +18,7 @@ public final class Modules {
 	}
 
 	public static List<Module> standard() {
-		return List.of(new EconomyModule(), new ProvincesModule(), new DiplomacyModule(), new StrategyModule(),
-				new WarModule(), new CompaniesModule(), new WildModule(), new PeopleModule());
+		return List.of(new EconomyModule(), new ProvincesModule(), new TroublesModule(), new DiplomacyModule(),
+				new StrategyModule(), new WarModule(), new CompaniesModule(), new WildModule(), new PeopleModule());
 	}
 }

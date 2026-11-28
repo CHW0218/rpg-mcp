@@ -11,6 +11,7 @@ import lore.strategic.model.Law;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.Stats;
+import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 import lore.strategic.model.YearSample;
@@ -146,6 +147,27 @@ public final class Measures {
 		out.add(untargeted("realms founded by companies per century",
 				count(w, e -> e instanceof Event.RealmFounded x && x.company() != World.NONE) * century));
 		out.add(untargeted("exiles who returned per century", s.exilesReturned * century));
+		for (TroubleKind kind : TroubleKind.values()) {
+			out.add(untargeted("troubles begun per century, " + kind.name().toLowerCase(),
+					count(w, e -> e instanceof Event.TroubleBegan x && x.kind() == kind) * century));
+		}
+		out.add(untargeted("troubles standing, yearly mean", troublesStanding(w)));
+	}
+
+	/** The troubles standing at each year's end, from the events, averaged over the years. */
+	private static double troublesStanding(World w) {
+		int[] change = new int[w.year()];
+		for (Event e : w.log.events()) {
+			int sign = e instanceof Event.TroubleBegan ? 1 : e instanceof Event.TroubleEnded ? -1 : 0;
+			change[Math.max(e.month(), 0) / WorldTuning.MONTHS_PER_YEAR] += sign;
+		}
+		double sum = 0;
+		int standing = 0;
+		for (int c : change) {
+			standing += c;
+			sum += standing;
+		}
+		return sum / change.length;
 	}
 
 	private static long count(World w, Predicate<Event> which) {

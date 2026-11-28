@@ -13,6 +13,16 @@ the clock passes. You do not decide what happens in it; you tell what the party 
   camp), set `adventure.region` to the town it lies in, or a deep-wild province by name; it is
   placed there. Once a world exists, setup will not validate an opening location outside it.
 - If no world was generated, one is created when the setup is committed.
+- The campaign opens on the world the summary described: Day 1 is the first day of the summary's
+  month, and the world's next month runs when the clock crosses that month's end. `here` gives the
+  world's `date` (`Y200 M12 D1`). At commit the engine's calendar is set so that Day 1 falls on
+  that date; the world's months are 30 days and the engine's have their usual lengths, so the two
+  part by a day or so each month. The world's `date` is the one that counts for the world.
+- Companions: setup makes none. For each, `rules:SEARCH {query, kind: CREATURE}` for a stat block
+  (guard, scout, veteran, ...), `character:MATERIALIZE {source, name}`, then
+  `character:MEMBERSHIP {character, change: JOIN}`.
+- When the player asks for a sandbox, that wish outranks the default tone: offer the world's
+  leads and let the player choose; do not steer toward a plot.
 
 ## Play
 
@@ -31,7 +41,14 @@ the clock passes. You do not decide what happens in it; you tell what the party 
   - `history` with a realm, province or location ref: the chronicle lines naming it.
 - Numbers come in words with the number beside them, e.g. `scarred (23)`.
 - Events of the world reach the engine as world events on the RUMOR channel, tied to the regions
-  they name. `narrative:DIEGETIC` serves them where the party is.
+  they name. Rumours come from `here` (`news`), not from `narrative:DIEGETIC`.
+- `place` with a location ref: what a place holds. For a ruin, vault, battlefield or other site:
+  its age, what made it, what happened there since, `dwellers` and their `strength`, its `worth`
+  in words and coin, and whether it has been emptied. For a town or fort: who holds it, the
+  garrison, the troubles of the province and the houses known there. Fill a place from this view.
+- `road` with a town, province or location ref: the provinces on the shortest road, the days of
+  each leg, and for each its owner, state, armies, troubles and lair. An interruption on the road
+  is drawn from this list.
 
 ## News, leads and deeds
 
@@ -41,17 +58,26 @@ the clock passes. You do not decide what happens in it; you tell what the party 
 - `realm`, `province` and `map` are the truth, not what the party knows: `news_days` is the road
   days from the party, and the party knows that place only as it was that many days ago.
 - `world:VIEW {of: leads, days?}` lists work the world offers within that many road days (default
-  12): lairs, realms hiring, sieges, civil wars, unrest, uneasy courts, old sites to delve and the
-  deep wild next door. A lead is an offer, not a quest the party must take. When the party takes
-  one up, write it as a quest in the engine with the real names and stake.
+  12): lairs, troubles (bandits, beasts, feuds), escorts, the town watch, realms hiring, sieges,
+  civil wars, unrest, uneasy courts, old sites to delve and the deep wild next door. Paid work
+  says `who` pays, `pay` in coin and the `terms` (`bounty`, `wage per day`); a site to delve says
+  its `worth`. A lead is an offer, not a quest the party must take. When the party takes one up,
+  write it as a quest in the engine with the real names and pay.
+- Work is paid through deeds. `settle {province, trouble, how?}` ends a trouble (`how` names the
+  side taken in a feud); `wage {realm, coin, for?}` pays the party from a realm's treasury, at
+  most 60 coin a month. `clear_lair` pays its bounty when the lair is gone. The result's
+  `pay: {coin, from}` is what the payer hands over: grant that coin in the engine. Merchants and
+  towns pay from no treasury: grant their coin without a deed.
 - `world:ACT {deed, ...}` records what the party did to the world: `clear_lair {province}`,
   `slay {person}` (name or person:N), `pay {realm, coin}`, `rob {realm, coin}`,
   `stir {province, amount}`, `siege {province, months}`, `empty_site {place}`,
-  `standing {realm, delta, reason}`. Record a deed only after the engine has resolved what the
+  `standing {realm, delta, reason}`, `settle` and `wage` as above. Record a deed only after the engine has resolved what the
   party did (the fight won, the gate opened), once, with the smallest deed that fits. A deed out
   of bounds is refused with the bound.
 - Standing with a realm is the sum of its deeds; clearing a lair on its land and paying it add
   to it. It shows in `realm` and in that realm's leads.
+- Every deed but `standing` is written into the world's chronicle ("A band led by {name} ..."): it
+  is in the local events at once and travels as news like any event.
 - Nothing the party does reaches the world except through a deed.
 
 ## Rules

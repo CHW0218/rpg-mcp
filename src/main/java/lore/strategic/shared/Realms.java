@@ -2,13 +2,24 @@ package lore.strategic.shared;
 
 import java.util.ArrayList;
 import java.util.List;
+import lore.strategic.kernel.Latch;
+import lore.strategic.model.ComponentKey;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 
-/** The provinces a realm owns, and moving its capital (spec 8.5). */
+/** The provinces a realm owns, moving its capital (spec 8.5), and its unease. */
 public final class Realms {
+	/** The people module's latch of unease; troubles read it too. */
+	public static final ComponentKey<Latch> UNEASE = new ComponentKey<>(Latch.class);
+
 	private Realms() {
+	}
+
+	/** Whether the realm was uneasy at the latch's last reading; takes no reading itself. */
+	public static boolean wasUneasy(Realm r) {
+		Latch unease = r.components.get(UNEASE);
+		return unease != null && unease.armed();
 	}
 
 	/** The provinces a realm owns, ascending id. */

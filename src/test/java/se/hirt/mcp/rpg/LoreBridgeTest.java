@@ -33,7 +33,7 @@ class LoreBridgeTest {
 	void committedCampaignHasTheWorldsGeographyAndOpensInItsTown() throws Exception {
 		try (Engine engine = engine(tempDb("lore-geography"))) {
 			String campaign = campaign(engine, 1, null);
-			World w = fresh(1, 1);
+			World w = fresh(1, 0);
 			long cid = Ref.id(campaign, Ref.CAMPAIGN);
 			Map<String, Long> kinds = engine.db().read(tx -> Map.of("regions",
 					tx.count("SELECT COUNT(*) FROM location WHERE campaign_id = ? AND kind = 'REGION'", cid), "towns",
@@ -59,10 +59,10 @@ class LoreBridgeTest {
 			String campaign = campaign(engine, 1, null);
 			long cid = Ref.id(campaign, Ref.CAMPAIGN);
 			advanceYears(engine, campaign, 5);
-			World w = fresh(1, 61);
+			World w = fresh(1, 60);
 			Row row = engine.db().read(tx -> tx.queryOne("SELECT * FROM lore_world WHERE campaign_id = ?", cid))
 					.orElseThrow();
-			assertEquals(61, row.integer("months"));
+			assertEquals(60, row.integer("months"));
 			assertEquals(w.log.hash(), row.str("log_hash"));
 
 			List<String> expected = new ArrayList<>();
@@ -103,7 +103,7 @@ class LoreBridgeTest {
 					after = ownerName(found.world(), found.it());
 			assertNotEquals(before, after);
 			String campaign = campaign(engine, found.seed(), found.it().name);
-			advanceMonths(engine, campaign, found.months() - 2);
+			advanceMonths(engine, campaign, found.months() - 1);
 			assertTrue(owner(view(engine, campaign, "here")).startsWith(before));
 			advanceMonths(engine, campaign, 1);
 			assertTrue(owner(view(engine, campaign, "here")).startsWith(after));
@@ -125,7 +125,7 @@ class LoreBridgeTest {
 			assertNotEquals(before.asMap(), engine.db().read(tx -> tx.queryOne(sql, cid, cid)).orElseThrow().asMap());
 			engine.checkpoints().restore(op(), campaign, checkpoint, "back");
 			assertEquals(before.asMap(), engine.db().read(tx -> tx.queryOne(sql, cid, cid)).orElseThrow().asMap());
-			assertEquals(13 + " " + fresh(1, 13).log.hash(), before.str("w"));
+			assertEquals(12 + " " + fresh(1, 12).log.hash(), before.str("w"));
 			assertEquals(map, view(engine, campaign, "map"));
 		}
 	}
@@ -155,7 +155,7 @@ class LoreBridgeTest {
 			assertTrue(String.valueOf(refused.details()).contains("world:GENERATE"), refused.toString());
 
 			// A camp in the first province of the deep wild: placed in its region; no one owns it; its bands and sites.
-			World w = fresh(1, 1);
+			World w = fresh(1, 0);
 			int camp = Arrays.stream(w.provinces).filter(Province::wild).findFirst().orElseThrow().id;
 			String wild = draft(engine, 1, "Camp", w.provinces[camp].name);
 			engine.campaigns().commitSetup(op(), wild, null);
@@ -277,7 +277,7 @@ class LoreBridgeTest {
 		}
 	}
 
-	/** The seed's world after its history and the given months of play. */
+	/** The seed's world after its history and the given months of play; Day 1 is after none. */
 	static World fresh(long seed, int months) {
 		World w = WorldGen.generate(seed, World.NONE);
 		Schedule schedule = Simulation.schedule();

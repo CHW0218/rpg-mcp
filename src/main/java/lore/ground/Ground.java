@@ -76,6 +76,26 @@ public final class Ground {
 		return d;
 	}
 
+	/**
+	 * The provinces on the shortest road after {@code from}, ending with {@code to}: at each step
+	 * the lowest-id neighbour that stays on a shortest path.
+	 */
+	public static List<Integer> path(World w, int[][] days, int from, int to) {
+		List<Integer> out = new ArrayList<>();
+		for (int at = from; at != to;) {
+			int here = at;
+			at = Arrays.stream(w.provinces[here].neighbors).sorted()
+					.filter(n -> leg(w, here, n) + days[n][to] == days[here][to]).findFirst().orElseThrow();
+			out.add(at);
+		}
+		return out;
+	}
+
+	/** The road days between two neighbouring provinces. */
+	public static int leg(World w, int a, int b) {
+		return days(w.provinces[a].terrain, w.provinces[b].terrain);
+	}
+
 	/** The armies standing in a province, ascending id. */
 	public static List<Band> bands(World w, int province) {
 		List<Band> out = new ArrayList<>();
