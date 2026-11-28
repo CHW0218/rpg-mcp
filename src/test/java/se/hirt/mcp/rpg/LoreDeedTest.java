@@ -9,6 +9,7 @@ import io.quarkiverse.mcp.server.ToolResponse;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import lore.bridge.Worlds;
 import java.util.Map;
 import java.util.function.Predicate;
 import lore.ground.Ground;
@@ -59,12 +60,12 @@ class LoreDeedTest {
 			long arrival = (found.months() * DAYS_PER_MONTH + event % DAYS_PER_MONTH + Ground.days(w)[from][town])
 					* (long) MINUTES_PER_DAY;
 			engine.sessions().advanceTime(op(), campaign, (int) (arrival - clock - 1), "almost");
-			assertTrue(
-					lines(view(engine, campaign, Map.of("of", "province", "ref", w.provinces[from].name)).get("events"))
-							.contains(plague));
+			Map<String, Object> province = Map.of("of", "province", "ref", w.provinces[from].name);
+			assertFalse(lines(view(engine, campaign, province).get("events")).contains(plague));
 			assertFalse(news(engine, campaign).contains(plague));
 			engine.sessions().advanceTime(op(), campaign, 1, "arrived");
 			assertTrue(news(engine, campaign).contains(plague));
+			assertTrue(lines(view(engine, campaign, province).get("events")).contains(plague));
 		}
 	}
 
@@ -126,27 +127,35 @@ class LoreDeedTest {
 			String rich = p.rich().name;
 			Map<String, Object> cleared = act(engine, campaign,
 					Map.of("deed", "resolve", "lead", "lair:p" + lair.id, "how", "fought"));
-			assertEquals(List.of(
-					"a lair: " + LoreWorkTest.strength(lair.lair().tier() - 1) + " of beasts, devastation "
-							+ shown(engine, campaign, lair, "devastation",
-									lair.devastation - CompaniesTuning.LAIR_CLEAR_DEVASTATION),
-					w.realm(lair.owner).name + ": 0"), List.of(cleared.get("now"), cleared.get("standing")));
+			// The lair is far: its state is the deed's own result, not a view's.
+			String now = (String) cleared.get("now");
+			assertTrue(now
+					.startsWith("a lair: " + LoreWorkTest.strength(lair.lair().tier() - 1) + " of beasts, devastation ")
+					&& now.endsWith(" (" + Math.round(lair.devastation - CompaniesTuning.LAIR_CLEAR_DEVASTATION) + ")"),
+					now);
+			assertEquals(w.realm(lair.owner).name + ": 0", cleared.get("standing"));
 			assertEquals("That work is resolved: lair:p" + lair.id,
 					refused(engine, campaign, Map.of("deed", "resolve", "lead", "lair:p" + lair.id, "how", "again")));
 
 			int treasury = treasury(engine, campaign, rich);
-			assertEquals("treasury " + (treasury + 500),
-					act(engine, campaign, Map.of("deed", "pay", "realm", rich, "coin", 500)).get("now"));
-			assertEquals("treasury " + (treasury + 400),
-					act(engine, campaign, Map.of("deed", "rob", "realm", rich, "coin", 100)).get("now"));
+			// The treasury's number is closed to the party: what moved, and the treasury in words.
+			String paid = "paid 500 gp; the treasury of " + rich + " is ",
+					took = "took 100 gp; the treasury of " + rich + " is ";
+			assertTrue(
+					String.valueOf(act(engine, campaign, Map.of("deed", "pay", "realm", rich, "coin", 500)).get("now"))
+							.matches(paid + "(thin|sound)"));
+			assertEquals(treasury + 500, treasury(engine, campaign, rich));
+			assertTrue(String.valueOf(act(engine, campaign,
+					Map.of("seen", true, "known_as", "company", "deed", "rob", "realm", rich, "coin", 100)).get("now"))
+					.matches(took + "(thin|sound)"));
 			assertEquals(treasury + 400, treasury(engine, campaign, rich));
 			assertEquals("coin must be 1 to 2000.",
 					refused(engine, campaign, Map.of("deed", "pay", "realm", rich, "coin", 2001)));
 			assertEquals("coin must be 1 to 500.",
 					refused(engine, campaign, Map.of("deed", "rob", "realm", rich, "coin", 501)));
 
-			Object stirred = act(engine, campaign, Map.of("deed", "stir", "province", town.name, "amount", MAX_STIR))
-					.get("now");
+			Object stirred = act(engine, campaign, Map.of("seen", true, "known_as", "company", "deed", "stir",
+					"province", town.name, "amount", MAX_STIR)).get("now");
 			assertEquals("unrest " + shown(engine, campaign, town, "unrest", town.unrest + MAX_STIR), stirred);
 			assertEquals("The province must be the party's or a neighbour of it.",
 					refused(engine, campaign, Map.of("deed", "stir", "province", lair.name, "amount", 5)));
@@ -156,7 +165,8 @@ class LoreDeedTest {
 			assertEquals(
 					"besieged by " + w.realm(siege.siege.besieger).name + ", month "
 							+ Math.max(0, siege.siege.months - 3),
-					act(engine, campaign, Map.of("deed", "siege", "province", siege.name, "months", -3)).get("now"));
+					act(engine, campaign, Map.of("seen", true, "known_as", "company", "deed", "siege", "province",
+							siege.name, "months", -3)).get("now"));
 			assertEquals(town.name + " is not under siege.",
 					refused(engine, campaign, Map.of("deed", "siege", "province", town.name, "months", 1)));
 			assertEquals("months must be -3 to 3.",
@@ -183,15 +193,17 @@ class LoreDeedTest {
 			String campaign = campaign(engine, 1, null);
 			Realm realm = capitalRealm(engine, campaign);
 			String ruler = fresh(1, 0).person(realm.ruler).name;
-			List<String> events = lines(act(engine, campaign, Map.of("deed", "slay", "person", ruler)).get("events"));
+			List<String> events = lines(
+					act(engine, campaign, Map.of("seen", true, "known_as", "company", "deed", "slay", "person", ruler))
+							.get("events"));
 			assertTrue(
 					events.get(1).startsWith(
 							month(engine, campaign, 2399) + ": " + ruler + " of " + realm.name + " died aged "),
 					events.toString());
 			assertTrue(lines(view(engine, campaign, Map.of("of", "history", "ref", realm.name)).get("lines"))
 					.containsAll(events));
-			assertFalse(view(engine, campaign, Map.of("of", "realm", "ref", realm.name)).get("ruler").toString()
-					.contains(ruler));
+			assertFalse(lines(view(engine, campaign, Map.of("of", "realm", "ref", realm.name)).get("known"))
+					.contains(realm.name + " is ruled by " + ruler));
 		}
 	}
 
@@ -200,21 +212,24 @@ class LoreDeedTest {
 		try (Engine engine = engine(tempDb("lore-replay"))) {
 			String campaign = campaign(engine, 1, null);
 			Realm realm = capitalRealm(engine, campaign);
-			act(engine, campaign, Map.of("deed", "slay", "person", fresh(1, 0).person(realm.ruler).name));
+			act(engine, campaign, Map.of("seen", true, "known_as", "company", "deed", "slay", "person",
+					fresh(1, 0).person(realm.ruler).name));
 			engine.sessions().advanceTime(op(), campaign, 120 * MINUTES_PER_DAY, "four months");
 			act(engine, campaign, Map.of("deed", "pay", "realm", realm.name, "coin", 2000));
 			engine.sessions().advanceTime(op(), campaign, 120 * MINUTES_PER_DAY, "four months");
-			act(engine, campaign, Map.of("deed", "stir", "province", town(engine, campaign), "amount", 20));
+			act(engine, campaign, Map.of("seen", true, "known_as", "company", "deed", "stir", "province",
+					town(engine, campaign), "amount", 20));
 			engine.sessions().advanceTime(op(), campaign, 120 * MINUTES_PER_DAY, "four months");
 			advanceYears(engine, campaign, 1);
 			assertARebuildMatches(engine, campaign);
 		}
 	}
 
-	/** A rebuild from the rows gives the cached world's log hash and map. */
+	/** A rebuild from the rows gives the cached world's log hash, ledger and map. */
 	static void assertARebuildMatches(Engine engine, String campaign) {
 		Map<String, Object> cached = view(engine, campaign, Map.of("of", "map"));
 		long cid = Ref.id(campaign, Ref.CAMPAIGN);
+		String ledger = Worlds.ledger(engine.db(), cid);
 		// A new revision on the row makes the next read rebuild the world from the rows.
 		engine.db().mutate(Database.Mutation.of("rebuild_fixture", cid, op(), "GM", null), tx -> {
 			Row row = tx.queryOne("SELECT * FROM lore_world WHERE campaign_id = ?", cid).orElseThrow();
@@ -223,6 +238,7 @@ class LoreDeedTest {
 		});
 		assertEquals(List.of(), warnings(engine, campaign), "the replay's log hash differs");
 		assertEquals(cached, view(engine, campaign, Map.of("of", "map")));
+		assertEquals(ledger, Worlds.ledger(engine.db(), cid), "the rebuilt ledger differs");
 	}
 
 	@Test
@@ -283,12 +299,12 @@ class LoreDeedTest {
 		for (Province t : w.provinces) {
 			int[] days = roads[t.id];
 			Realm owner = w.realm(t.owner);
-			Province lair = nearest(w, days,
-					p -> p.lair() != null && p.lair().tier() > 1 && p.id != t.id
-							&& Arrays.stream(t.neighbors).noneMatch(n -> n == p.id) && w.realm(p.owner) != null
-							&& w.realm(p.owner).treasury >= LAIR_PAYER_TREASURY
-							&& p.devastation >= CompaniesTuning.LAIR_CLEAR_DEVASTATION);
-			Province siege = nearest(w, days, p -> p.siege != null);
+			Province lair = nearest(w, days, p -> p.lair() != null && p.lair().tier() > 1 && p.id != t.id
+					&& arrived(w, p.lair().causeEvent(), t.id) && Arrays.stream(t.neighbors).noneMatch(n -> n == p.id)
+					&& w.realm(p.owner) != null && w.realm(p.owner).treasury >= LAIR_PAYER_TREASURY
+					&& p.devastation >= CompaniesTuning.LAIR_CLEAR_DEVASTATION);
+			// A siege of three months is old enough to have reached a town 12 road days off.
+			Province siege = nearest(w, days, p -> p.siege != null && p.siege.months >= 3);
 			Realm hire = w.living().stream()
 					.filter(r -> r.kind.landed() && r.capital != World.NONE && days[r.capital] <= RANGE
 							&& r.treasury >= WarTuning.HIRE_COST && WarEffort.outmatchedBy(w, r) != World.NONE)
@@ -296,7 +312,8 @@ class LoreDeedTest {
 			Realm rich = w.living().stream().filter(r -> lair != null && r.id != lair.owner)
 					.max(Comparator.comparingInt(r -> r.treasury)).orElse(null);
 			Place delve = Arrays.stream(w.provinces).filter(p -> days[p.id] <= RANGE)
-					.flatMap(p -> Ground.places(w, p.id).stream()).filter(p -> DELVE.contains(p.kind()))
+					.flatMap(p -> Ground.places(w, p.id).stream())
+					.filter(p -> DELVE.contains(p.kind()) && arrived(w, p.cause(), t.id))
 					.min(Comparator.comparingInt(p -> days[p.province()])).orElse(null);
 			if (!t.wild() && owner != null && owner.kind.landed() && t.siege == null
 					&& t.unrest + MAX_STIR <= WorldTuning.UNREST_MAX && rich != null && rich.treasury + 400 >= MAX_ROB
@@ -345,8 +362,10 @@ class LoreDeedTest {
 		return (List<Map<String, Object>>) view(engine, campaign, Map.of("of", "leads", "days", days)).get("leads");
 	}
 
+	/** A realm's treasury is closed to the party: read from the world the bridge holds. */
 	static int treasury(Engine engine, String campaign, String realm) {
-		return (int) view(engine, campaign, Map.of("of", "realm", "ref", realm)).get("treasury");
+		return Worlds.world(engine.db(), Ref.id(campaign, Ref.CAMPAIGN)).realms.stream()
+				.filter(r -> r.name.equals(realm)).findFirst().orElseThrow().treasury;
 	}
 
 	static String ref(Engine engine, String campaign, String key) {

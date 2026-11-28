@@ -96,8 +96,8 @@ final class WorldView {
 			return Optional.empty();
 		}
 		Map<String, Object> view = province(w, WorldSync.bound(tx, cid), here);
-		view.put("leads", Leads.of(w, WorldSync.bound(tx, cid), WorldStore.days(tx, cid), here, Leads.DEFAULT_DAYS,
-				Deeds.rows(tx, cid)));
+		view.put("leads",
+				Leads.of(Knowledge.party(tx, cid), WorldSync.bound(tx, cid), Leads.DEFAULT_DAYS, Deeds.rows(tx, cid)));
 		return Optional.of(view);
 	}
 
@@ -148,37 +148,6 @@ final class WorldView {
 				Ground.places(w, id).stream().map(place -> place.name() + " (" + place.kind().name().toLowerCase()
 						+ "): " + Ref.ofNullable(Ref.LOCATION, bound.get(place.key()))).toList());
 		m.put("neighbours", Places.roads(w, id));
-		return m;
-	}
-
-	/** MAP: every province and every living realm in one line. */
-	static Map<String, Object> map(World w) {
-		var m = new LinkedHashMap<String, Object>();
-		m.put("provinces", Arrays.stream(w.provinces).map(p -> p.name + ": " + ownerName(w, p)
-				+ (p.wild() ? "" : ", town of " + p.name) + (p.fort > 0 ? ", fort" : "")).toList());
-		m.put("realms", realmLines(w, false));
-		m.put("companies", realmLines(w, true));
-		return m;
-	}
-
-	/** REALM: numbers in words, ruler, kin, wars, truces, alliances, provinces, events. */
-	static Map<String, Object> realm(World w, Realm r) {
-		var m = new LinkedHashMap<String, Object>();
-		m.put("realm", realmName(r) + (r.alive ? "" : ", fallen"));
-		m.put("ruler", ruler(w, r));
-		m.put("kin", r.kin.stream().map(k -> w.person(k).name).toList());
-		m.put("step", Scale.STEP.of(r.step));
-		m.put("legitimacy", Scale.LEGITIMACY.of(r.legitimacy));
-		m.put("exhaustion", Scale.EXHAUSTION.of(r.exhaustion));
-		m.put("treasury", r.treasury);
-		m.put("armies", w.armiesOf(r.id).stream().map(a -> a.size + " men").toList());
-		m.put("war", wars(w, r));
-		m.put("truces", r.truces.entrySet().stream().filter(t -> t.getValue() > w.month)
-				.map(t -> w.realm(t.getKey()).name + " until year " + (t.getValue() / WorldTuning.MONTHS_PER_YEAR + 1))
-				.toList());
-		m.put("alliances", r.alliances.stream().map(a -> w.realm(a).name).toList());
-		m.put("provinces", provinceNames(w, p -> p.owner == r.id));
-		m.put("events", lines(w, e -> e.namedRealms().contains(r.id), World.NEVER, REALM_EVENTS, false));
 		return m;
 	}
 

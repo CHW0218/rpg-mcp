@@ -1,14 +1,11 @@
 package lore.bridge;
 
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.function.Predicate;
 import lore.ground.Place;
-import lore.strategic.model.Event;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import se.hirt.mcp.rpg.content.RulesData;
@@ -35,7 +32,8 @@ public final class Bridge {
 	 * 5a, sections 2 and 3; stage 6, section 2).
 	 */
 	public record Act(String deed, String province, String person, String realm, Integer coin, Integer amount,
-			Integer months, String how, String lead, String quest, String role, String place) {
+			Integer months, String how, String lead, String quest, String role, String place, Boolean seen,
+			String knownAs, String to, String about) {
 	}
 
 	private Bridge() {
@@ -200,21 +198,20 @@ public final class Bridge {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "act_world");
 			World w = WorldStore.require(tx, cid);
 			Map<String, Object> result = switch (String.valueOf(act.deed()).toLowerCase()) {
-			case "take" ->
-				Work.take(tx, cid, w, WorldSync.require(WorldSync.here(tx, cid), "The party's province"), act.lead());
+			case "take" -> Work.take(tx, cid, w, act.lead());
 			case "resolve" -> Work.resolve(tx, cid, w, act.quest(), act.lead(), act.how());
 			case "claim" -> Work.claim(tx, cid, w, WorldSync.here(tx, cid), act.quest(), act.lead());
 			case "meet" -> {
-				Locals.Local local = People.local(tx, cid, w, "person", act.person(), act.role(), act.place());
-				yield local == null ? People.meet(tx, cid, w, rules, act.person())
-						: Locals.meet(tx, cid, w, rules, local);
+				People.Who who = People.who(tx, cid, w, "person", act.person(), act.role(), act.place());
+				yield who.local() == null ? People.meet(tx, cid, w, rules, who.person())
+						: Locals.meet(tx, cid, w, rules, who.local());
 			}
 			default -> {
 				Deeds.Deed deed = Deeds.resolve(tx, cid, w, WorldSync.here(tx, cid), act);
 				int first = w.log.size();
 				WorldStore.act(tx, cid, deed);
 				WorldSync.months(tx, cid, w, first);
-				yield Traces.changed(w, deed, first, Deeds.standing(Deeds.rows(tx, cid)));
+				yield Traces.changed(w, deed, first, Knowledge.regard(Knowledge.learned(tx, cid)));
 			}
 			};
 			result.put("meta", Harness.meta(campaign, WorldStore.drifted(tx, cid) ? DRIFT : null));
@@ -222,9 +219,13 @@ public final class Bridge {
 		});
 	}
 
-	/** {@code role}, {@code place} and {@code who} are read by WHO, MARKET and PERSON (stage 6). */
+	/**
+	 * {@code role}, {@code place} and {@code who} are read by WHO, MARKET and PERSON (stage 6),
+	 * {@code about} and {@code since} by PERSON (stage 8).
+	 */
 	public static Map<String, Object> view(
-		Database db, String campaignRef, String of, String ref, Integer days, String role, String place, String who) {
+		Database db, String campaignRef, String of, String ref, Integer days, String role, String place, String who,
+		String about, Integer since) {
 		long cid = Ref.id(campaignRef, Ref.CAMPAIGN);
 		return db.read(tx -> {
 			Row campaign = Harness.campaign(tx, campaignRef);
@@ -232,14 +233,12 @@ public final class Bridge {
 			Optional<Realm> realm = People.realm(w, ref);
 			Map<String, Long> bound = WorldSync.bound(tx, cid);
 			int here = WorldSync.here(tx, cid);
-			int[][] roads = WorldStore.days(tx, cid);
 			Map<String, Object> result = switch (of == null ? "HERE" : of.toUpperCase()) {
 			case "HERE" -> {
 				Map<String, Object> view = WorldView.province(w, bound,
 						WorldSync.require(here, "The party's province"));
-				long clock = GameTime.currentSeq(tx, cid);
-				view.put("date", Calendar.forCampaign(tx, cid).dateOf(clock).get("display"));
-				view.put("news", News.news(w, roads, here, clock, News.NEWS_ITEMS, e -> true));
+				view.put("date", Calendar.forCampaign(tx, cid).dateOf(GameTime.currentSeq(tx, cid)).get("display"));
+				view.put("news", News.news(Knowledge.party(tx, cid), News.NEWS_ITEMS));
 				yield view;
 			}
 			case "PLACE" -> {
@@ -247,40 +246,28 @@ public final class Bridge {
 				yield Places.place(w, bound, at, Deeds.emptied(tx, cid, at));
 			}
 			case "AUDIT" -> new LinkedHashMap<>(Map.of("unmatched", Binds.audit(tx, cid, w, here)));
-			case "ROAD" -> Places.road(w, bound, roads, WorldSync.require(here, "The party's province"),
-					WorldSync.province(tx, cid, w, ref));
-			case "LEADS" -> new LinkedHashMap<>(
-					Map.of("leads", Leads.of(w, bound, roads, WorldSync.require(here, "The party's province"),
-							days == null ? Leads.DEFAULT_DAYS : days, Deeds.rows(tx, cid))));
-			case "MAP" -> {
-				Map<String, Object> view = WorldView.map(w);
-				if (here != World.NONE) {
-					var far = new LinkedHashMap<String, Integer>();
-					Arrays.stream(w.provinces).forEach(p -> far.put(p.name, roads[here][p.id]));
-					view.put("news_days", far);
-				}
-				yield view;
-			}
+			case "ROAD" -> Places.road(w, bound, WorldStore.days(tx, cid),
+					WorldSync.require(here, "The party's province"), WorldSync.province(tx, cid, w, ref));
+			case "LEADS" -> new LinkedHashMap<>(Map.of("leads", Leads.of(Knowledge.party(tx, cid), bound,
+					days == null ? Leads.DEFAULT_DAYS : days, Deeds.rows(tx, cid))));
+			case "MAP" -> Far.map(Knowledge.party(tx, cid));
 			case "REALM" -> {
 				Realm r = Deeds.realm(w, ref);
-				Map<String, Object> view = WorldView.realm(w, r);
-				view.put("standing", Deeds.standing(Deeds.rows(tx, cid)).getOrDefault(r.id, 0));
-				yield News.newsDays(view, here, roads, r.capital);
+				yield Far.realm(Knowledge.party(tx, cid), r,
+						Knowledge.regard(Knowledge.learned(tx, cid)).getOrDefault(r.id, 0));
 			}
-			case "PROVINCE" -> {
-				int p = WorldSync.province(tx, cid, w, ref);
-				yield News.newsDays(WorldView.province(w, bound, p), here, roads, p);
-			}
+			case "PROVINCE" -> Far.province(Knowledge.party(tx, cid), bound, WorldSync.province(tx, cid, w, ref));
 			case "HISTORY" -> {
 				if (realm.isPresent() && WorldSync.provinceNamed(w, ref) == World.NONE) {
-					yield history(w, realm.get().name, e -> e.namedRealms().contains(realm.get().id));
+					yield Far.history(Knowledge.party(tx, cid), realm.get().name,
+							e -> e.namedRealms().contains(realm.get().id));
 				}
 				int p = WorldSync.province(tx, cid, w, ref);
-				yield history(w, w.provinces[p].name, e -> e.namedProvinces().contains(p));
+				yield Far.history(Knowledge.party(tx, cid), w.provinces[p].name, e -> e.namedProvinces().contains(p));
 			}
 			case "WHO" -> Locals.view(w, Locals.province(tx, cid, w, place), role);
 			case "MARKET" -> Market.of(w, Locals.province(tx, cid, w, place));
-			case "PERSON" -> Panel.of(tx, cid, w, who, role, place);
+			case "PERSON" -> Panel.of(tx, cid, w, who, role, place, about, since);
 			default -> throw RpgException.invalidArgument(
 					"of must be here, leads, map, realm, province, history, place, road, audit, who, market or person.");
 			};
@@ -300,13 +287,4 @@ public final class Bridge {
 		}
 		return first;
 	}
-
-	/** The chronicle lines naming a realm or a province, oldest first. */
-	private static Map<String, Object> history(World w, String of, Predicate<Event> naming) {
-		var m = new LinkedHashMap<String, Object>();
-		m.put("of", of);
-		m.put("lines", WorldView.lines(w, naming, World.NEVER, WorldView.HISTORY_LINES, false));
-		return m;
-	}
-
 }

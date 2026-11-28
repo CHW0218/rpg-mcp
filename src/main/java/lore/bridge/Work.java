@@ -36,9 +36,9 @@ final class Work {
 	}
 
 	/** take: the engine quest for a lead, bound to it, with where to report. */
-	static Map<String, Object> take(Tx tx, long cid, World w, int here, String id) {
-		Map<String, Object> lead = Leads.find(w, WorldSync.bound(tx, cid), WorldStore.days(tx, cid), here,
-				Deeds.rows(tx, cid), id);
+	static Map<String, Object> take(Tx tx, long cid, World w, String id) {
+		Map<String, Object> lead = Leads.find(Knowledge.party(tx, cid), WorldSync.bound(tx, cid), Deeds.rows(tx, cid),
+				id);
 		Leads.Id lid = Leads.Id.parse(id);
 		check(TAKEN.contains(lid.kind()), "Only a lair, a trouble, a site to delve, an escort or the watch is taken.");
 		check(open(tx, cid, id) == null, "Lead " + id + " is already taken.");
@@ -78,7 +78,7 @@ final class Work {
 		} else {
 			Binds.state(tx, b, state.name());
 		}
-		Map<String, Object> m = Traces.changed(w, d, first, Deeds.standing(Deeds.rows(tx, cid)));
+		Map<String, Object> m = Traces.changed(w, d, first, Knowledge.regard(Knowledge.learned(tx, cid)));
 		Realm payer = payer(w, d);
 		String report = state == State.DONE ? null
 				: report(w, lid, payer, payer != null ? payer.name : "the town of " + w.provinces[lid.province()].name);
@@ -143,7 +143,7 @@ final class Work {
 		if (b.engineRef() != null) {
 			quest(tx, cid, b.engineRef(), "status", "COMPLETED");
 		}
-		Map<String, Object> m = Traces.changed(w, claim, first, Deeds.standing(Deeds.rows(tx, cid)));
+		Map<String, Object> m = Traces.changed(w, claim, first, Knowledge.regard(Knowledge.learned(tx, cid)));
 		m.put("pay", Map.of("gp", paid, "owed", coin, "from", words));
 		m.put("quest", b.engineRef());
 		m.values().removeIf(v -> v == null);

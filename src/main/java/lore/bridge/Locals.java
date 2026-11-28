@@ -174,7 +174,7 @@ final class Locals {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("character", People.character(tx, cid, rules, Binds.Kind.LOCAL, l.worldRef(), l.block(), l.name(),
 				l.office(w), l.age(), l.province()));
-		m.putAll(Panel.of(tx, cid, w, l));
+		m.putAll(Panel.of(tx, cid, w, l, null, null));
 		return m;
 	}
 

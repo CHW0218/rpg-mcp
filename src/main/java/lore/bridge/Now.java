@@ -79,7 +79,7 @@ final class Now {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("date", Calendar.forCampaign(tx, cid).dateOf(key.clock).get("display"));
 		m.put("at", journey != null ? road(tx, journey) : tx.get("location", key.location).str("name") + ", "
-				+ (owner == null ? "no realm" : owner.name + " (" + WorldView.wars(w, owner) + ")"));
+				+ (owner == null ? "no realm" : owner.name + " (" + wars(tx, cid, owner) + ")"));
 		m.put("here", journey != null ? leg(tx, cid, journey) : present);
 		m.put("open", open(tx, cid, w));
 		m.put("changed", changed(tx, cid, w, days, here, key.clock));
@@ -114,7 +114,7 @@ final class Now {
 		while (first > 0 && w.log.events().get(first - 1).month() > WorldStore.month(since)) {
 			first--;
 		}
-		List<String> lines = News.heard(w, days, here, first, since, clock);
+		List<String> lines = new ArrayList<>(News.heard(tx, cid, since, clock));
 		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
 			int province = Leads.Id.parse(b.worldRef()).province();
 			if (b.state().equals(Work.State.OVERTAKEN.name()) && province != here) {
@@ -124,6 +124,22 @@ final class Now {
 		tx.query("SELECT summary FROM event WHERE campaign_id = ? AND type = 'MONEY_FLOW' AND recorded_journal_id > ? "
 				+ "ORDER BY id", cid, previous.id()).forEach(r -> lines.add(r.str("summary")));
 		return News.capped(lines, CHANGED);
+	}
+
+	/**
+	 * The wars of the party's own realm as known where it stands (stage 8 review): "at war with A,
+	 * B".
+	 */
+	private static String wars(Tx tx, long cid, Realm owner) {
+		Knowledge k = Knowledge.party(tx, cid);
+		List<String> enemies = new ArrayList<>();
+		k.facts().forEach((key, known) -> {
+			if (key.fact() == Ledger.Fact.WAR && known.getLast().value() != World.NONE
+					&& (key.a() == owner.id || key.b() == owner.id)) {
+				enemies.add(k.w().realm(key.a() == owner.id ? key.b() : key.a()).name);
+			}
+		});
+		return enemies.isEmpty() ? "at peace" : "at war with " + String.join(", ", enemies);
 	}
 
 	/** "on the road from X to Y, day n of m" (code design stage 7, A1.3). */
@@ -210,7 +226,8 @@ final class Now {
 	private static List<String> can(Tx tx, long cid, World w, int[][] days, int here, List<Person> people) {
 		Map<String, Long> bound = WorldSync.bound(tx, cid);
 		List<String> out = new ArrayList<>(), kinds = new ArrayList<>();
-		for (Map<String, Object> l : Leads.of(w, bound, days, here, Leads.DEFAULT_DAYS, Deeds.rows(tx, cid))) {
+		for (Map<String, Object> l : Leads.of(Knowledge.party(tx, cid), bound, Leads.DEFAULT_DAYS,
+				Deeds.rows(tx, cid))) {
 			if (Work.takeable(tx, cid, (String) l.get("id")) && !kinds.contains((String) l.get("kind"))) {
 				kinds.add((String) l.get("kind"));
 				out.add("take: " + sentence((String) l.get("what")) + " (" + l.get("id") + ")");

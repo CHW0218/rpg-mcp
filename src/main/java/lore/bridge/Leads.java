@@ -34,7 +34,8 @@ import se.hirt.mcp.rpg.protocol.RpgException;
 /**
  * Work the world offers near the party, computed from the state (code design stage 3, section 2).
  */
-record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integer, Integer> standing, List<Lead> out) {
+record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integer, Integer> standing, List<Lead> out,
+		Knowledge known, Map<Ledger.Key, List<Ledger.Entry>> facts) {
 	static final int DEFAULT_DAYS = 12, MAX_LEADS = 20, MAX_DELVES = 4, MAX_OF_A_KIND = 5;
 	/** Code design stage 7, A4: the bounties fit the wage table, a town pays half. */
 	static final int LAIR_PAYER_TREASURY = 90, LAIR_COIN_PER_TIER = 60, RISING_UNREST = 50;
@@ -76,17 +77,22 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 	}
 
 	/** The lead the party can see with that id, at any distance. */
-	static Map<String, Object> find(
-		World w, Map<String, Long> bound, int[][] days, int here, List<Deeds.Deed> deeds, String id) {
-		List<Map<String, Object>> leads = of(w, bound, days, here, Integer.MAX_VALUE, deeds);
+	static Map<String, Object> find(Knowledge k, Map<String, Long> bound, List<Deeds.Deed> deeds, String id) {
+		List<Map<String, Object>> leads = of(k, bound, Integer.MAX_VALUE, deeds);
 		return leads.stream().filter(l -> l.get("id").equals(id)).findFirst().orElseThrow(() -> Refs.refused("lead",
 				"an id from world:VIEW leads", id, leads.stream().map(l -> (String) l.get("id")).toList()));
 	}
 
-	/** The leads within {@code range} road days of the party, nearest first, at most 20. */
-	static List<Map<String, Object>> of(
-		World w, Map<String, Long> bound, int[][] days, int here, int range, List<Deeds.Deed> deeds) {
-		Leads leads = new Leads(w, bound, days, here, Deeds.standing(deeds), new ArrayList<>());
+	/**
+	 * The leads within {@code range} road days of the party whose trouble, siege, lair or site has
+	 * reached it (code design stage 8, section 6), nearest first, at most 20.
+	 */
+	static List<Map<String, Object>> of(Knowledge k, Map<String, Long> bound, int range, List<Deeds.Deed> deeds) {
+		World w = k.w();
+		int[][] days = k.days();
+		int here = k.place();
+		Leads leads = new Leads(w, bound, days, here, Knowledge.regard(Knowledge.learned(k)), new ArrayList<>(), k,
+				k.facts());
 		List<Integer> emptied = deeds.stream().filter(d -> d.kind() == Deeds.Kind.EMPTY_SITE).map(Deeds.Deed::target)
 				.toList();
 		for (Province p : w.provinces) {
@@ -133,7 +139,7 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 
 	private void province(Province p, List<Integer> emptied) {
 		Site lair = p.lair();
-		if (lair != null) {
+		if (lair != null && reached(p, lair.causeEvent())) {
 			Realm payer = payer(w, p, LAIR_PAYER_TREASURY);
 			speakTo(pay(
 					add(Kind.LAIR, p.id, bound.get("p" + p.id + "/site" + lair.causeEvent()),
@@ -141,6 +147,9 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 					payer == null ? null : LAIR_COIN_PER_TIER * lair.tier(), LAIR_TERMS), p);
 		}
 		for (Trouble t : Troubles.of(p)) {
+			if (!reached(p, new Ledger.Key(Ledger.Fact.TROUBLE, p.id, t.kind().ordinal()))) {
+				continue;
+			}
 			Realm payer = payer(w, p, PAYER_TREASURY_PER_BOUNTY * bounty(t));
 			String began = ChronicleText.of(w, new Event.TroubleBegan(t.since(), p.id, t.kind(), t.severity()));
 			Map<String, Object> m = add(Kind.TROUBLE, p.id, WorldSync.end(bound, p.id),
@@ -151,7 +160,7 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 			m.put("den", Dens.of(w, p, t).view(w, bound));
 			speakTo(pay(m, payer == null ? bounty(t) / TOWN_SHARE : bounty(t), BOUNTY), p);
 		}
-		if (p.siege != null) {
+		if (p.siege != null && reached(p, new Ledger.Key(Ledger.Fact.SIEGE, p.id, 0))) {
 			add(Kind.SIEGE, p.id, WorldSync.end(bound, p.id), p.owner, Places.siege(w, p));
 		}
 		Realm holder = w.realm(p.controller);
@@ -161,7 +170,7 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 					rebels ? "Rebels hold " + p.name + "." : p.name + " is close to rising.");
 		}
 		for (Place place : Ground.places(w, p.id)) {
-			if (DELVE.contains(place.kind()) && !emptied.contains(place.cause())) {
+			if (DELVE.contains(place.kind()) && !emptied.contains(place.cause()) && reached(p, place.cause())) {
 				add(Kind.DELVE, p.id, bound.get(place.key()), World.NONE, Places.made(w, place)).put("worth",
 						Places.worth(w, place, false));
 				out.getLast().view().put("id", "delve:p" + p.id + ":e" + place.cause());
@@ -170,6 +179,21 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 		if (p.wild() && Arrays.stream(w.provinces[here].neighbors).anyMatch(n -> n == p.id)) {
 			add(Kind.WILD, p.id, WorldSync.end(bound, p.id), World.NONE, p.name + ": no lord, no road.");
 		}
+	}
+
+	/** The value of a fact as {@code facts} hold it, or NONE. */
+	private static int value(Map<Ledger.Key, List<Ledger.Entry>> facts, Ledger.Key key) {
+		List<Ledger.Entry> known = facts.get(key);
+		return known == null ? World.NONE : known.getLast().value();
+	}
+
+	/** The party's own province is seen; elsewhere the fact must have reached it. */
+	private boolean reached(Province p, Ledger.Key fact) {
+		return p.id == here || value(facts, fact) != World.NONE;
+	}
+
+	private boolean reached(Province p, int event) {
+		return p.id == here || known.has(event);
 	}
 
 	private void realm(Realm r) {

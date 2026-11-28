@@ -333,6 +333,17 @@ class LoreBridgeTest {
 		return fail("No seed of 1 to " + SEEDS + " has " + what + " in " + months + " months of play.");
 	}
 
+	/**
+	 * Whether the event's news had reached the province by the start of the world's month (code
+	 * design stage 8, section 3): its day, then the road from the nearest province it names.
+	 */
+	static boolean arrived(World w, int event, int at) {
+		Event e = w.log.events().get(event);
+		int[][] days = Ground.days(w);
+		int road = e.namedProvinces().stream().mapToInt(p -> days[p][at]).min().orElse(0);
+		return (e.month() - w.month) * DAYS_PER_MONTH + event % DAYS_PER_MONTH + road <= 0;
+	}
+
 	static int province(World w, String name) {
 		return Arrays.stream(w.provinces).filter(p -> p.name.equals(name)).findFirst().orElseThrow().id;
 	}

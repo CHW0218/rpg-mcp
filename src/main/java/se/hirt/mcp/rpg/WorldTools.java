@@ -48,8 +48,8 @@ public class WorldTools {
 
 	@Tool(name = "world", description = "The world that moves without the party (see get_instructions topic WORLD). Actions: "
 			+ "GENERATE (mut, setup only) {seed?}; "
-			+ "VIEW (read) {of?: here|leads|map|realm|province|history|place|road|audit|who|market|person, ref?: name, realm:N or location:N, days?, role?, place?, who?}; "
-			+ "ACT (mut, play) {deed: take|resolve|claim|meet|slay|pay|rob|stir|siege, lead?, quest?, how?, province?, person?, role?, place?, realm?, coin?, amount?, months?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
+			+ "VIEW (read) {of?: here|leads|map|realm|province|history|place|road|audit|who|market|person, ref?: name, realm:N or location:N, days?, role?, place?, who?, about?, since?: year}; "
+			+ "ACT (mut, play) {deed: take|resolve|claim|meet|slay|pay|rob|stir|siege|tell, lead?, quest?, how?, province?, person?, role?, place?, realm?, coin?, amount?, months?, seen?, known_as?: company|strangers, to?, about?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
 	ToolResponse world(@ToolArg(description = "GENERATE | VIEW | ACT")
 	String action, @ToolArg(description = "campaign:N")
 	String campaign, @ToolArg(description = "Idempotency key (required for mutating actions)", required = false)
@@ -65,21 +65,24 @@ public class WorldTools {
 				yield Bridge.generate(engine.db(), op, c, a.optLong("seed"));
 			}
 			case "VIEW" -> {
-				ToolArgs a = ToolArgs.of("world", act, "WORLD", params, "of?, ref?, days?, role?, place?, who?", "of",
-						"ref", "days", "role", "place", "who");
+				ToolArgs a = ToolArgs.of("world", act, "WORLD", params,
+						"of?, ref?, days?, role?, place?, who?, about?, since?", "of", "ref", "days", "role", "place",
+						"who", "about", "since");
 				yield Bridge.view(engine.db(), c, a.optStr("of"), a.optStr("ref"), a.optInt("days"), a.optStr("role"),
-						a.optStr("place"), a.optStr("who"));
+						a.optStr("place"), a.optStr("who"), a.optStr("about"), a.optInt("since"));
 			}
 			case "ACT" -> {
 				String op = ToolArgs.reqOp("world", act, operation_id);
 				ToolArgs a = ToolArgs.of("world", act, "WORLD", params,
-						"deed, lead?, quest?, how?, province?, person?, role?, place?, realm?, coin?, amount?, months?",
+						"deed, lead?, quest?, how?, province?, person?, role?, place?, realm?, coin?, amount?, months?, "
+								+ "seen?, known_as?, to?, about?",
 						"deed", "province", "person", "realm", "coin", "amount", "months", "how", "lead", "quest",
-						"role", "place");
+						"role", "place", "seen", "known_as", "to", "about");
 				yield Bridge.act(engine.db(), engine.rules(), op, c,
 						new Bridge.Act(a.reqStr("deed"), a.optStr("province"), a.optStr("person"), a.optStr("realm"),
 								a.optInt("coin"), a.optInt("amount"), a.optInt("months"), a.optStr("how"),
-								a.optStr("lead"), a.optStr("quest"), a.optStr("role"), a.optStr("place")));
+								a.optStr("lead"), a.optStr("quest"), a.optStr("role"), a.optStr("place"),
+								a.optBool("seen"), a.optStr("known_as"), a.optStr("to"), a.optStr("about")));
 			}
 			default -> throw new IllegalStateException(act);
 			};

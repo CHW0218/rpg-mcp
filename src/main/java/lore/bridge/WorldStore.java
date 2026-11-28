@@ -33,15 +33,16 @@ final class WorldStore {
 	 * A world, the schedule that runs it, its road days, and the row values it was built from. The
 	 * revision changes with every deed, so a rewound deed is seen.
 	 */
-	private record Cached(World world, Schedule schedule, int[][] days, long seed, int historyYears, int months,
-			String logHash, long revision, boolean drifted) {
+	private record Cached(World world, Schedule schedule, int[][] days, Ledger ledger, long seed, int historyYears,
+			int months, String logHash, long revision, boolean drifted) {
 		boolean builtFrom(Row r) {
 			return seed == r.lng("seed") && historyYears == r.integer("history_years") && months == r.integer("months")
 					&& logHash.equals(r.str("log_hash")) && revision == r.lng("revision");
 		}
 
 		Cached with(int newMonths, String newHash, long newRevision) {
-			return new Cached(world, schedule, days, seed, historyYears, newMonths, newHash, newRevision, drifted);
+			return new Cached(world, schedule, days, ledger, seed, historyYears, newMonths, newHash, newRevision,
+					drifted);
 		}
 	}
 
@@ -61,8 +62,12 @@ final class WorldStore {
 	 * stage 3, section 1).
 	 */
 	static long eventMinute(Event e, int id) {
-		int day = e instanceof Event.Deed d ? d.day() : id % DAYS_PER_MONTH;
-		return (e.month() - month(0)) * MINUTES_PER_MONTH + (long) day * MINUTES_PER_DAY;
+		return minute(e.month(), e instanceof Event.Deed d ? d.day() : id % DAYS_PER_MONTH);
+	}
+
+	/** The first minute of a day of a world month. */
+	static long minute(int month, int day) {
+		return (month - month(0)) * MINUTES_PER_MONTH + (long) day * MINUTES_PER_DAY;
 	}
 
 	/** The campaign's world, or null if it has none. */
@@ -83,6 +88,11 @@ final class WorldStore {
 			throw RpgException.notFound("A world for campaign:" + cid);
 		}
 		return w;
+	}
+
+	/** What is so and since when in the campaign's world, which must exist. */
+	static Ledger ledger(Tx tx, long cid) {
+		return cached(tx, cid, row(tx, cid)).ledger;
 	}
 
 	/** Road days between every two provinces of the campaign's world, which must exist. */
@@ -126,7 +136,9 @@ final class WorldStore {
 		// Removed first: if anything below throws, the next read rebuilds instead of using a world ahead of its rows.
 		CACHE.remove(cid);
 		for (int m = c.months; m < months; m++) {
+			int before = c.world.log.size();
 			c.schedule.month(c.world);
+			c.ledger.month(c.world, before);
 		}
 		String hash = c.world.log.hash();
 		long revision = row.lng("revision") + 1;
@@ -144,7 +156,7 @@ final class WorldStore {
 		Row row = row(tx, cid);
 		Cached c = cached(tx, cid, row);
 		CACHE.remove(cid);
-		Deeds.apply(c.world, deed);
+		c.ledger.deed(c.world, deed, Deeds.apply(c.world, deed));
 		Deeds.write(tx, cid, deed);
 		String hash = c.world.log.hash();
 		long revision = row.lng("revision") + 1;
@@ -174,13 +186,20 @@ final class WorldStore {
 		long seed, int historyYears, int months, String storedHash, long revision, List<Deeds.Deed> deeds) {
 		World w = WorldGen.generate(seed, World.NONE);
 		Schedule schedule = Simulation.schedule();
-		int next = 0;
+		Ledger ledger = new Ledger();
+		int next = 0, history = historyYears * WorldTuning.MONTHS_PER_YEAR;
 		boolean unfit = false;
-		for (int m = 0; m < historyYears * WorldTuning.MONTHS_PER_YEAR + months; m++) {
+		for (int m = 0; m < history + months; m++) {
+			int before = w.log.size();
 			schedule.month(w);
+			if (m == history - 1) {
+				ledger.base(w);
+			} else if (m >= history) {
+				ledger.month(w, before);
+			}
 			for (; next < deeds.size() && deeds.get(next).month() == w.month; next++) {
 				try {
-					Deeds.apply(w, deeds.get(next));
+					ledger.deed(w, deeds.get(next), Deeds.apply(w, deeds.get(next)));
 				} catch (RuntimeException e) {
 					unfit = true; // the rules changed under this campaign: the deed no longer fits its world
 				}
@@ -191,7 +210,7 @@ final class WorldStore {
 		if (drifted) {
 			LOG.log(System.Logger.Level.WARNING, "World of seed " + seed + " no longer matches its stored log hash.");
 		}
-		return new Cached(w, schedule, Ground.days(w), seed, historyYears, months,
+		return new Cached(w, schedule, Ground.days(w), ledger, seed, historyYears, months,
 				storedHash == null ? hash : storedHash, revision, drifted);
 	}
 }

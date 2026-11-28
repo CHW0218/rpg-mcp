@@ -31,7 +31,7 @@ import se.hirt.mcp.rpg.session.GameTime;
  * Code design stage 4, section 7: work, places, roads, traces and the opening, through the engine.
  */
 class LoreWorkTest {
-	private static final int RANGE = 12, MINUTES_PER_MONTH = DAYS_PER_MONTH * MINUTES_PER_DAY;
+	private static final int RANGE = 12, TROUBLE_DAYS = 8, MINUTES_PER_MONTH = DAYS_PER_MONTH * MINUTES_PER_DAY;
 	private static final List<String> DENIED = List.of("nazgul", "mordor", "sauron", "gondor", "rohan", "moria",
 			"skyrim", "azeroth", "warhammer", "westeros", "stormwind", "escann", "anbennar", "corinthia");
 
@@ -79,8 +79,6 @@ class LoreWorkTest {
 			String trace = events.getFirst();
 			assertEquals(1, events.size(), events.toString());
 			assertTrue(trace.contains(": A band led by Solo ") && trace.endsWith(" (fought)."), trace);
-			assertTrue(lines(view(engine, campaign, Map.of("of", "province", "ref", k.paid().name)).get("events"))
-					.containsAll(events));
 			assertFalse(leads(engine, campaign, RANGE).stream()
 					.anyMatch(l -> l.get("what").equals(what(w, k.paid(), paid))));
 
@@ -91,6 +89,9 @@ class LoreWorkTest {
 			assertFalse(news(engine, campaign).contains(trace));
 			engine.sessions().advanceTime(op(), campaign, 1, "arrived");
 			assertTrue(news(engine, campaign).contains(trace));
+			// A far province's events are what has reached the party (code design stage 8, section 6).
+			assertTrue(lines(view(engine, campaign, Map.of("of", "province", "ref", k.paid().name)).get("events"))
+					.containsAll(events));
 			assertARebuildMatches(engine, campaign);
 		}
 	}
@@ -215,10 +216,14 @@ class LoreWorkTest {
 		return null;
 	}
 
-	/** The first province within 12 road days with a trouble that fits, or null. */
+	/**
+	 * The first province within 8 road days, as far as a trouble's news goes, whose first trouble
+	 * began two months ago or more, so its news has arrived, and fits; or null.
+	 */
 	private static Province troubled(World w, int[] days, Predicate<Province> fits) {
-		return Arrays.stream(w.provinces).filter(
-				p -> days[p.id] <= RANGE && !Troubles.of(p).isEmpty() && w.realm(p.owner) != null && fits.test(p))
+		return Arrays.stream(w.provinces)
+				.filter(p -> days[p.id] <= TROUBLE_DAYS && !Troubles.of(p).isEmpty()
+						&& Troubles.of(p).getFirst().since() < w.month - 1 && w.realm(p.owner) != null && fits.test(p))
 				.findFirst().orElse(null);
 	}
 

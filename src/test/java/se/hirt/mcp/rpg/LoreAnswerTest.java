@@ -9,6 +9,7 @@ import io.quarkiverse.mcp.server.ToolResponse;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import lore.bridge.Worlds;
 import lore.ground.Ground;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
@@ -147,11 +148,14 @@ class LoreAnswerTest {
 			advanceMonths(engine, campaign, found.months());
 			World w = found.world();
 			Realm r = w.realm(found.it()[0]);
-			Map<String, Object> panel = view(engine, campaign, Map.of("of", "person", "who", w.person(r.ruler).name));
+			// By person:N: a namesake at the party's place wins over a name (code design stage 8).
+			Map<String, Object> panel = view(engine, campaign, Map.of("of", "person", "who", "person:" + r.ruler));
 			assertTrue(lines(panel.get("wants")).getFirst().startsWith("to win the war against "), panel.toString());
-			List<String> knows = lines(panel.get("knows"));
-			assertTrue(knows.contains(line(engine, campaign, w, w.log.events().get(found.it()[1]))), knows.toString());
-			assertFalse(knows.contains(line(engine, campaign, w, w.log.events().get(found.it()[2]))), knows.toString());
+			// What is closed to the court is the ruler's (code design stage 8, section 4).
+			assertTrue(
+					lines(panel.get("private")).contains("the treasury of " + r.name + " holds "
+							+ Worlds.world(engine.db(), Ref.id(campaign, Ref.CAMPAIGN)).realm(r.id).treasury + " gp"),
+					panel.toString());
 		}
 		try (Engine engine = engine(tempDb("lore-answer-reeve"))) {
 			String campaign = at(engine);

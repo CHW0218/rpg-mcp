@@ -15,6 +15,23 @@ public sealed interface Event {
 		return false;
 	}
 
+	/**
+	 * Road days its news travels: a minor event near, any other everywhere (stage 8, section 3).
+	 */
+	default int reach() {
+		return minor() ? WorldTuning.NEAR_NEWS_DAYS : Integer.MAX_VALUE;
+	}
+
+	/** Who may have it: open unless it is a court's own dealing (stage 8, section 0). */
+	default Circle circle() {
+		return Circle.OPEN;
+	}
+
+	/** Open to anyone it has reached, or closed to the courts whose dealing it is. */
+	enum Circle {
+		OPEN, CLOSED
+	}
+
 	/** By default an event names its province and its horde, realm, company, winner and loser. */
 	default int province() {
 		return World.NONE;
@@ -87,6 +104,11 @@ public sealed interface Event {
 	}
 
 	record CallRefused(int month, int ally, int leader) implements Event {
+		@Override
+		public Circle circle() {
+			return Circle.CLOSED;
+		}
+
 		@Override
 		public List<Integer> namedRealms() {
 			return ids(ally, leader);
@@ -182,6 +204,11 @@ public sealed interface Event {
 
 	record ClaimPressed(int month, int realm, int province) implements Event {
 		@Override
+		public Circle circle() {
+			return Circle.CLOSED;
+		}
+
+		@Override
 		public boolean minor() {
 			return true;
 		}
@@ -205,6 +232,11 @@ public sealed interface Event {
 	}
 
 	record Recruited(int month, int realm, int men) implements Event {
+		@Override
+		public Circle circle() {
+			return Circle.CLOSED;
+		}
+
 		@Override
 		public boolean minor() {
 			return true;
@@ -251,6 +283,11 @@ public sealed interface Event {
 	}
 
 	record Contract(int month, int realm, int company, int province, int enemy) implements Event {
+		@Override
+		public Circle circle() {
+			return Circle.CLOSED;
+		}
+
 		@Override
 		public List<Integer> namedRealms() {
 			return ids(realm, company, enemy);

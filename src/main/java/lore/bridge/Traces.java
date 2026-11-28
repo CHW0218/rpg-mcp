@@ -17,13 +17,13 @@ final class Traces {
 
 	/** The deed in words, named by its province and that province's owner, or by its realm. */
 	static Event.Deed of(World w, Deeds.Deed d) {
-		String who = "A band led by " + d.who();
+		String who = doer(d);
 		Province p = switch (d.kind()) {
 		case CLEAR_LAIR, STIR, SIEGE, SETTLE, CLAIM -> w.provinces[d.target()];
 		case SLAY -> People.where(w, w.person(d.target())) == World.NONE ? null
 				: w.provinces[People.where(w, w.person(d.target()))];
 		case EMPTY_SITE -> w.provinces[site(w, d.target()).province()];
-		case PAY, ROB, STANDING -> null;
+		case PAY, ROB, STANDING, TELL -> null;
 		};
 		Realm r = d.kind() == Deeds.Kind.CLAIM && d.realm() != World.NONE ? w.realm(d.realm())
 				: p != null ? w.realm(p.owner)
@@ -43,10 +43,40 @@ final class Traces {
 		case BEASTS -> " hunted out the beasts of " + p.name;
 		case FEUD -> " settled the feud in " + p.name;
 		} + how(d);
-		case STANDING -> throw new IllegalArgumentException("A standing deed leaves no trace.");
+		case STANDING, TELL -> throw new IllegalArgumentException("A standing or tell deed leaves no trace.");
 		};
 		return new Event.Deed(w.month, d.day(), p == null ? World.NONE : p.id, r == null ? World.NONE : r.id,
 				d.kind() == Deeds.Kind.EMPTY_SITE ? d.target() : World.NONE, text, d.kind() == Deeds.Kind.CLAIM);
+	}
+
+	private static String doer(Deeds.Deed d) {
+		return "A band led by " + d.who();
+	}
+
+	/**
+	 * What others can know of a deed (code design stage 8, section 5): the doer if seen and named,
+	 * "armed strangers" if seen, else only what is found.
+	 */
+	static String told(World w, Deeds.Deed d, Event.Deed e) {
+		if (d.seen() == Deeds.Seen.NAMED || !e.text().startsWith(doer(d))) {
+			return e.text();
+		}
+		String rest = e.text().substring(doer(d).length());
+		return d.seen() == Deeds.Seen.STRANGERS ? "Armed strangers" + rest : switch (d.kind()) {
+		case SLAY -> w.person(d.target()).name + " was found dead.";
+		case ROB -> "The treasury of " + w.realm(d.target()).name + " was robbed of " + -d.amount() + " gp.";
+		default -> "Someone" + rest;
+		};
+	}
+
+	/**
+	 * When others can first learn of it: at once if seen or a death in a town, else on the next
+	 * month's first day.
+	 */
+	static long found(World w, Deeds.Deed d, Event.Deed e) {
+		boolean town = d.kind() == Deeds.Kind.SLAY && e.province() != World.NONE && !w.provinces[e.province()].wild();
+		return d.seen() != Deeds.Seen.UNSEEN || town ? WorldStore.minute(d.month(), d.day())
+				: WorldStore.minute(d.month() + 1, 0);
 	}
 
 	/** How the work was done, as the game master judged it (code design stage 5a, section 2). */
@@ -69,10 +99,14 @@ final class Traces {
 		m.put("now", switch (d.kind()) {
 		case CLEAR_LAIR -> (p.lair() == null ? "no lair" : "a lair: " + Places.strength(p.lair().tier()) + " of beasts")
 				+ ", devastation " + WorldView.Scale.DEVASTATION.of(p.devastation);
-		case PAY, ROB -> "treasury " + w.realm(d.target()).treasury;
+		// A treasury's number is closed to the party (stage 8 review): what moved, and the treasury in words.
+		case PAY, ROB -> (d.amount() >= 0 ? "paid " : "took ") + Math.abs(d.amount()) + " gp; "
+				+ Far.words(w.realm(d.target())).getFirst();
 		case STIR -> "unrest " + WorldView.Scale.UNREST.of(p.unrest);
 		case SIEGE -> "besieged by " + w.realm(p.siege.besieger).name + ", month " + p.siege.months;
-		case CLAIM -> d.realm() == World.NONE ? null : "treasury " + w.realm(d.realm()).treasury;
+		case CLAIM -> d.realm() == World.NONE ? null
+				: "was paid " + -d.amount() + " gp; " + Far.words(w.realm(d.realm())).getFirst();
+		case TELL -> "told: " + Dates.line(w, w.log.events().get(d.target()));
 		case SLAY, EMPTY_SITE, STANDING, SETTLE -> null;
 		});
 		m.put("events", w.log.events().subList(firstEvent, w.log.size()).stream().filter(WorldView::shown)

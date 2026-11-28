@@ -24,7 +24,8 @@ import se.hirt.mcp.rpg.protocol.RpgException;
 
 /** Code design stage 5a, section 9: bind and hook, through the engine. */
 class LoreBindTest {
-	private static final int RANGE = 12, MINUTES_PER_MONTH = DAYS_PER_MONTH * MINUTES_PER_DAY, GP = 100;
+	private static final int RANGE = 12, TROUBLE_DAYS = 8, MINUTES_PER_MONTH = DAYS_PER_MONTH * MINUTES_PER_DAY,
+			GP = 100;
 
 	/**
 	 * A capital of a landed realm whose ruler is at home, with two kin, and a trouble its realm
@@ -100,7 +101,7 @@ class LoreBindTest {
 			act(engine, campaign, Map.of("deed", "resolve", "lead", lead(k.town(), t), "how", "bought off"));
 			for (int left = treasury(engine, campaign, owner); left >= LoreWorkTest.bounty(t); left = treasury(engine,
 					campaign, owner)) {
-				act(engine, campaign, Map.of("deed", "rob", "realm", owner, "coin",
+				act(engine, campaign, Map.of("seen", true, "known_as", "company", "deed", "rob", "realm", owner, "coin",
 						Math.min(500, left - LoreWorkTest.bounty(t) / 2)));
 			}
 			int held = treasury(engine, campaign, owner);
@@ -157,7 +158,8 @@ class LoreBindTest {
 			List<Person> kin = k.owner().kin.stream().map(k.w()::person).filter(p -> p.alive).toList();
 			String bound = (String) act(engine, campaign, Map.of("deed", "meet", "person", "person:" + kin.get(0).id))
 					.get("character");
-			act(engine, campaign, Map.of("deed", "slay", "person", "person:" + kin.get(0).id));
+			act(engine, campaign,
+					Map.of("seen", true, "known_as", "company", "deed", "slay", "person", "person:" + kin.get(0).id));
 			assertEquals("ALIVE", sheet(engine, bound, "life_state"));
 			advanceMonths(engine, campaign, 1);
 			assertEquals("DEAD", sheet(engine, bound, "life_state"));
@@ -173,7 +175,8 @@ class LoreBindTest {
 					Map.of("kind", "DAMAGE", "amount", 1000, "reason", "a blade"));
 			Map<String, Object> realm = view(engine, campaign, Map.of("of", "realm", "ref", k.owner().name));
 			List<String> events = lines(realm.get("events"));
-			assertFalse(realm.get("ruler").toString().contains(ruler.name), realm.toString());
+			assertFalse(lines(realm.get("known")).contains(k.owner().name + " is ruled by " + ruler.name),
+					realm.toString());
 			assertTrue(events.stream().anyMatch(l -> l.endsWith(": " + kin.get(1).name + " was slain.")),
 					events.toString());
 			assertTrue(events.stream().anyMatch(l -> l.endsWith(": A band led by Solo slew " + ruler.name + ".")),
@@ -196,7 +199,10 @@ class LoreBindTest {
 			advanceMonths(engine, campaign, found.months() - 1);
 			// Within a day the hook does no world work: with no transaction any work would fail.
 			assertEquals(List.of(), lore.bridge.Bridge.onClockAdvance(null, Ref.id(campaign, Ref.CAMPAIGN), 60, 65));
-			List<?> consequences = (List<?>) engine.sessions().advanceTime(op(), campaign, MINUTES_PER_MONTH, "a month")
+			// A local event is told on its own day of the month (code design stage 8, section 3).
+			int day = w.log.events().indexOf(found.it()) % DAYS_PER_MONTH;
+			List<?> consequences = (List<?>) engine.sessions()
+					.advanceTime(op(), campaign, MINUTES_PER_MONTH + day * MINUTES_PER_DAY, "a month")
 					.get("consequences");
 			assertTrue(consequences.contains(line(engine, campaign, w, found.it())), consequences.toString());
 		}
@@ -300,10 +306,11 @@ class LoreBindTest {
 					|| w.armies.stream().anyMatch(a -> a.leader == owner.ruler)) {
 				continue;
 			}
-			// The nearest such province, with no more troubles in reach than leads list (five of a kind).
+			// The nearest such province whose trouble's news has come (8 road days, two months), with no
+			// more troubles in reach than leads list (five of a kind).
 			Province away = Arrays.stream(w.provinces)
-					.filter(p -> p.id != t.id && days[t.id][p.id] <= RANGE && paid(w, p) != null
-							&& w.realm(p.owner).capital != t.id)
+					.filter(p -> p.id != t.id && days[t.id][p.id] <= TROUBLE_DAYS && paid(w, p) != null
+							&& paid(w, p).since() < w.month - 1 && w.realm(p.owner).capital != t.id)
 					.min(java.util.Comparator.comparingInt(p -> days[t.id][p.id])).orElse(null);
 			if (away != null && Arrays.stream(w.provinces).filter(q -> days[t.id][q.id] <= days[t.id][away.id])
 					.mapToInt(q -> Troubles.of(q).size()).sum() > 5) {

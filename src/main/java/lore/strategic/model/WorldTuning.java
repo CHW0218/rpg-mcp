@@ -116,6 +116,8 @@ public final class WorldTuning {
 	public static final int WIN_SCORE = 2, ROUT_SCORE = 4;
 	public static final double LOSS_EXHAUSTION = 0.5, ROUT_EXHAUSTION = 1.0, STANDOFF_EXHAUSTION = 0.2;
 	public static final int NOTABLE_BATTLE_LOSSES = 1000;
+	/** A minor event is news only this many road days away (code design stage 8, section 3). */
+	public static final int NEAR_NEWS_DAYS = 8;
 
 	// 8.5 Realm death
 	public static final int FALLEN_COURT_TIER = 3;

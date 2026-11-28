@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 import lore.bridge.Bridge;
+import lore.bridge.Worlds;
 import lore.strategic.model.World;
 import org.junit.jupiter.api.Test;
 import se.hirt.mcp.rpg.dice.ScriptedRollService;
@@ -50,19 +51,19 @@ class Playtest2Test {
 
 	@Test
 	void aWorldJourneyStopsOnlyForSomethingAndGivesItsNightsRest() throws Exception {
+		// A town with a neighbouring town whose road the world has nothing to say about, found by search.
+		var found = LoreBridgeTest.find("a town with a quiet neighbouring town", 12, w -> Arrays.stream(w.provinces)
+				.filter(t -> !t.wild() && t.owner != World.NONE).flatMap(t -> Arrays.stream(t.neighbors)
+						.filter(n -> !w.provinces[n].wild() && Worlds.quiet(w, n)).mapToObj(n -> new int[] {t.id, n}))
+				.findFirst().orElse(null));
 		try (Engine engine = TestCampaigns.engine(TestCampaigns.tempDb("playtest2-road"))) {
-			String campaign = LoreBridgeTest.campaign(engine, 1, null);
+			World w = found.world();
+			String campaign = LoreBridgeTest.campaign(engine, found.seed(), w.provinces[found.it()[0]].name);
+			LoreBridgeTest.advanceMonths(engine, campaign, found.months());
 			long cid = Ref.id(campaign, Ref.CAMPAIGN);
-			World w = LoreBridgeTest.fresh(1, 0);
 			long here = engine.db().read(tx -> tx.get("campaign", cid).lng("current_location_id"));
-			int province = Integer.parseInt(engine.db().read(tx -> tx
-					.queryOne("SELECT place_key FROM lore_place WHERE campaign_id = ? AND location_id = ?", cid, here)
-					.orElseThrow().str("place_key")).replaceAll("^p(\\d+).*", "$1"));
-			// A neighbouring town whose road the world has nothing to say about.
-			String quiet = Arrays.stream(w.provinces[province].neighbors).filter(n -> !w.provinces[n].wild())
-					.mapToObj(n -> LoreDeedTest.ref(engine, campaign, "p" + n + "/town")).filter(to -> engine.db()
-							.read(tx -> Bridge.road(tx, cid, here, Ref.id(to, Ref.LOCATION))).isEmpty())
-					.findFirst().orElseThrow();
+			String quiet = LoreDeedTest.ref(engine, campaign, "p" + found.it()[1] + "/town");
+			assertTrue(engine.db().read(tx -> Bridge.road(tx, cid, here, Ref.id(quiet, Ref.LOCATION))).isEmpty());
 			String pc = "character:1";
 			engine.runtime().applyRuntimeChange(op(), campaign, pc,
 					map("kind", "DAMAGE", "amount", 3, "reason", "a fall before the road"));

@@ -157,12 +157,14 @@ class LoreSecondTest {
 				calm = distinct(panels, "who.name", "who.age", "voice.in_place") ? p : null;
 			}
 			assertNotNull(calm, panels::toString);
-			assertTrue(distinct(panels, "wants", "knows"), panels::toString);
+			// What they know is the town's (code design stage 8, section 0): no list by office.
+			assertTrue(distinct(panels, "wants"), panels::toString);
 			List<String> sites = Ground.places(k.w(), calm.id).stream().filter(p -> p.cause() != World.NONE)
 					.map(Place::name).toList();
 			for (Map<String, Object> panel : panels) {
-				List<String> local = lines(((Map<?, ?>) panel.get("local")).get("sites"));
-				assertEquals(sites, local.stream().map(l -> l.substring(0, l.indexOf(": "))).toList());
+				List<String> common = lines(panel.get("common"));
+				assertEquals(sites, common.stream().filter(l -> l.contains(": "))
+						.map(l -> l.substring(0, l.indexOf(": "))).toList());
 			}
 		}
 		try (Engine engine = engine(tempDb("lore-second-names"))) {

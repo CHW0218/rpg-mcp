@@ -37,8 +37,7 @@ final class People {
 	}
 
 	/** meet: the person's engine character, made once and bound, and the person's panel. */
-	static Map<String, Object> meet(Tx tx, long cid, World w, RulesData rules, String ref) {
-		Person p = Deeds.person(w, ref);
+	static Map<String, Object> meet(Tx tx, long cid, World w, RulesData rules, Person p) {
 		Binds.Bind b = bound(tx, cid, Binds.Kind.PERSON, "person:" + p.id);
 		String office = b != null ? b.state() : office(w, p);
 		if (office == null) {
@@ -47,7 +46,7 @@ final class People {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("character", character(tx, cid, rules, Binds.Kind.PERSON, "person:" + p.id,
 				STAT_BLOCK.get(office.substring(0, office.indexOf(' '))), p.name, office, p.age(w.month), where(w, p)));
-		m.putAll(Panel.of(tx, cid, w, p));
+		m.putAll(Panel.of(tx, cid, w, p, null, null));
 		return m;
 	}
 
@@ -86,8 +85,9 @@ final class People {
 					characterId, characterId).stream()
 					.anyMatch(r -> RuntimeService.isPartyMember(tx, cid, r.lng("character_id")));
 			int first = w.log.size();
-			WorldStore.act(tx, cid,
-					Deeds.made(tx, cid, w, Deeds.Kind.SLAY, p.id, 0, World.NONE, 0, party ? null : cause, null));
+			Realm r = party ? serving(w, p) : null;
+			WorldStore.act(tx, cid, Deeds.made(tx, cid, w, Deeds.Kind.SLAY, p.id, 0, r == null ? World.NONE : r.id,
+					r == null ? 0 : Deeds.SLAY_STANDING, party ? null : cause, null));
 			WorldSync.months(tx, cid, w, first);
 		}
 	}
@@ -182,29 +182,68 @@ final class People {
 				.findFirst().orElse(null);
 	}
 
+	/** A local person, or else a person of the world. */
+	record Who(Locals.Local local, Person person) {
+		int place(World w) {
+			return local != null ? local.province() : where(w, person);
+		}
+
+		String said(World w) {
+			return local != null ? local.name() + ", " + local.office(w) : person.name + ", " + office(w, person)
+					+ " at " + (place(w) == World.NONE ? "no place" : w.provinces[place(w)].name);
+		}
+	}
+
 	/**
-	 * The local person {@code role} or {@code who} names (a role, at {@code place} or the party's,
-	 * or a local person's name, those of the party's place first), or null where {@code who} names
-	 * a person of the world; refused under {@code param} with the nearest names if neither (code
-	 * design stage 7, A1.1).
+	 * The person {@code role} (at {@code place} or the party's) or {@code who} names (code design
+	 * stage 7, A1.1). A name: those at the party's place win over namesakes elsewhere; two or more
+	 * there, or none there and two or more elsewhere, are refused naming each with office and
+	 * place; none at all is refused under {@code param} with the nearest names.
 	 */
-	static Locals.Local local(Tx tx, long cid, World w, String param, String who, String role, String place) {
+	static Who who(Tx tx, long cid, World w, String param, String who, String role, String place) {
 		String office = role != null ? role : Locals.role(who).isPresent() ? who : null;
 		if (office != null) {
-			return Locals.of(w, Locals.province(tx, cid, w, place), office);
+			return new Who(Locals.of(w, Locals.province(tx, cid, w, place), office), null);
 		}
-		if (who != null && (who.matches("person:\\d+")
-				|| w.persons.stream().anyMatch(p -> p.alive && p.name.equalsIgnoreCase(who)))) {
-			return null;
+		if (who != null && who.matches("person:\\d+")) {
+			return new Who(null, person(w, who));
 		}
-		int here = WorldSync.here(tx, cid);
-		List<Locals.Local> locals = Locals.all(w).stream()
-				.sorted(Comparator.comparing((Locals.Local l) -> l.province() != here)).toList();
-		List<String> names = Stream.concat(locals.stream().map(Locals.Local::name),
-				w.persons.stream().filter(p -> p.alive).map(p -> p.name)).toList();
-		return locals.stream().filter(l -> l.name().equalsIgnoreCase(who)).findFirst()
-				.orElseThrow(() -> Refs.refused(param,
-						"a name the views show, person:N, or role (" + Locals.ROLES + ") with place?", who, names));
+		int at = WorldSync.here(tx, cid);
+		List<Who> named = Stream.concat(
+				Locals.all(w).stream().filter(l -> l.name().equalsIgnoreCase(who)).map(l -> new Who(l, null)),
+				w.persons.stream().filter(p -> p.alive && p.name.equalsIgnoreCase(who)).map(p -> new Who(null, p)))
+				.toList();
+		List<Who> here = named.stream().filter(n -> n.place(w) == at).toList();
+		List<Who> pick = here.isEmpty() ? named : here;
+		if (pick.size() > 1) {
+			throw RpgException.invalidArgument(who + " names " + pick.size() + " people: "
+					+ String.join("; ", pick.stream().map(n -> n.said(w)).toList())
+					+ ". Name one by role and place, or person:N.");
+		}
+		return pick.stream().findFirst()
+				.orElseThrow(
+						() -> Refs
+								.refused(param,
+										"a name the views show, person:N, or role (" + Locals.ROLES + ") with place?",
+										who,
+										Stream.concat(
+												Locals.all(w).stream()
+														.sorted(Comparator
+																.comparing((Locals.Local l) -> l.province() != at))
+														.map(Locals.Local::name),
+												w.persons.stream().filter(p -> p.alive).map(p -> p.name)).toList()));
+	}
+
+	/** By name or `person:{id}`; living; else refused with the nearest names. */
+	static Person person(World w, String ref) {
+		Person p = ref != null && ref.matches("person:\\d+")
+				? w.person(Integer.parseInt(ref.substring("person:".length())))
+				: w.persons.stream().filter(x -> x.alive && x.name.equalsIgnoreCase(ref)).findFirst().orElse(null);
+		if (p == null || !p.alive) {
+			throw Refs.refused("person", "a living person's name as the views show it, or person:N", ref,
+					w.persons.stream().filter(x -> x.alive).map(x -> x.name).toList());
+		}
+		return p;
 	}
 
 	/** By name, `realm:{id}`, or a part of the name that only one realm has (stage 7, A1.1). */
