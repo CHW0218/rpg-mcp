@@ -19,8 +19,11 @@ import se.hirt.mcp.rpg.protocol.Violation;
  * to its quest, a person to a character, a realm to a faction.
  */
 final class Binds {
+	/**
+	 * LOCAL: a local person met, by office, town and since when (code design stage 6, section 2).
+	 */
 	enum Kind {
-		WORK, PERSON, REALM
+		WORK, PERSON, REALM, LOCAL
 	}
 
 	/** {@code engineRef} is null for work done unasked; {@code state} is the kind's own. */

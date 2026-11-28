@@ -100,7 +100,7 @@ final class Places {
 			leg.put("owner", p.owner == World.NONE ? "no one" : w.realm(p.owner).name);
 			leg.put("state", WorldView.Scale.PROSPERITY.word(p.prosperity) + ", "
 					+ WorldView.Scale.DEVASTATION.word(p.devastation) + ", " + WorldView.Scale.UNREST.word(p.unrest));
-			leg.put("bands", WorldView.bands(w, next));
+			leg.put("bands", bands(w, next));
 			leg.put("troubles", troubles(w, p));
 			leg.put("lair", p.lair() == null ? null : strength(p.lair().tier()) + " of beasts");
 			leg.values().removeIf(v -> v == null);
@@ -136,6 +136,10 @@ final class Places {
 		out.addAll(WorldView.lines(w, e -> e.namedProvinces().contains(province) && !(e instanceof Event.TroubleBegan),
 				w.month - HOOK_MONTHS + 1, HOOK_EVENTS, true));
 		return out.subList(0, Math.min(HOOK_LINES, out.size()));
+	}
+
+	static List<String> bands(World w, int province) {
+		return Ground.bands(w, province).stream().map(b -> band(w, b)).toList();
 	}
 
 	static String band(World w, Band b) {

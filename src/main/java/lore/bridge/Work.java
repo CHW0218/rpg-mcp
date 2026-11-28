@@ -216,6 +216,11 @@ final class Work {
 		}
 	}
 
+	/** A lead of a kind that is taken, and not taken already. */
+	static boolean takeable(Tx tx, long cid, String lead) {
+		return TAKEN.contains(Leads.Id.parse(lead).kind()) && open(tx, cid, lead) == null;
+	}
+
 	/** The open work on a lead, or null. */
 	private static Binds.Bind open(Tx tx, long cid, String lead) {
 		return Binds.all(tx, cid, Binds.Kind.WORK).stream()

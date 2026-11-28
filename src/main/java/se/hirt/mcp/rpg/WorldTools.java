@@ -48,14 +48,14 @@ public class WorldTools {
 
 	@Tool(name = "world", description = "The world that moves without the party (see get_instructions topic WORLD). Actions: "
 			+ "GENERATE (mut, setup only) {seed?}; "
-			+ "VIEW (read) {of?: here|leads|map|realm|province|history|place|road|audit, ref?: name, realm:N or location:N, days?}; "
-			+ "ACT (mut, play) {deed: take|resolve|claim|meet|slay|pay|rob|stir|siege|standing, lead?, quest?, how?, province?, person?, realm?, coin?, amount?, months?, delta?, reason?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
+			+ "VIEW (read) {of?: here|leads|map|realm|province|history|place|road|audit|who|market|person, ref?: name, realm:N or location:N, days?, role?, place?, who?}; "
+			+ "ACT (mut, play) {deed: take|resolve|claim|meet|slay|pay|rob|stir|siege|standing, lead?, quest?, how?, province?, person?, role?, place?, realm?, coin?, amount?, months?, delta?, reason?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
 	ToolResponse world(@ToolArg(description = "GENERATE | VIEW | ACT")
 	String action, @ToolArg(description = "campaign:N")
 	String campaign, @ToolArg(description = "Idempotency key (required for mutating actions)", required = false)
 	String operation_id, @ToolArg(description = "Action parameters (see description)", required = false)
 	Map<String, Object> params) {
-		return ToolSupport.run("world", () -> {
+		return ToolSupport.run(engine, "world", () -> {
 			String act = ToolArgs.action("world", action, List.of("GENERATE", "VIEW", "ACT"));
 			String c = ToolArgs.reqCampaign("world", act, campaign);
 			return switch (act) {
@@ -65,17 +65,21 @@ public class WorldTools {
 				yield Bridge.generate(engine.db(), op, c, a.optLong("seed"));
 			}
 			case "VIEW" -> {
-				ToolArgs a = ToolArgs.of("world", act, "WORLD", params, "of?, ref?, days?", "of", "ref", "days");
-				yield Bridge.view(engine.db(), c, a.optStr("of"), a.optStr("ref"), a.optInt("days"));
+				ToolArgs a = ToolArgs.of("world", act, "WORLD", params, "of?, ref?, days?, role?, place?, who?", "of",
+						"ref", "days", "role", "place", "who");
+				yield Bridge.view(engine.db(), c, a.optStr("of"), a.optStr("ref"), a.optInt("days"), a.optStr("role"),
+						a.optStr("place"), a.optStr("who"));
 			}
 			case "ACT" -> {
 				String op = ToolArgs.reqOp("world", act, operation_id);
 				ToolArgs a = ToolArgs.of("world", act, "WORLD", params, "deed, ...", "deed", "province", "person",
-						"realm", "coin", "amount", "months", "delta", "reason", "how", "lead", "quest");
+						"realm", "coin", "amount", "months", "delta", "reason", "how", "lead", "quest", "role",
+						"place");
 				yield Bridge.act(engine.db(), engine.rules(), op, c,
 						new Bridge.Act(a.reqStr("deed"), a.optStr("province"), a.optStr("person"), a.optStr("realm"),
 								a.optInt("coin"), a.optInt("amount"), a.optInt("months"), a.optInt("delta"),
-								a.optStr("reason"), a.optStr("how"), a.optStr("lead"), a.optStr("quest")));
+								a.optStr("reason"), a.optStr("how"), a.optStr("lead"), a.optStr("quest"),
+								a.optStr("role"), a.optStr("place")));
 			}
 			default -> throw new IllegalStateException(act);
 			};

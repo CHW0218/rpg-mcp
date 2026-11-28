@@ -35,7 +35,7 @@ final class People {
 	private People() {
 	}
 
-	/** meet: the person's engine character, made once and bound. */
+	/** meet: the person's engine character, made once and bound, and the person's panel. */
 	static Map<String, Object> meet(Tx tx, long cid, World w, RulesData rules, String ref) {
 		Person p = Deeds.person(w, ref);
 		Binds.Bind b = bound(tx, cid, Binds.Kind.PERSON, "person:" + p.id);
@@ -43,23 +43,30 @@ final class People {
 		if (office == null) {
 			throw RpgException.notAllowed(p.name + " holds no office in a living realm.");
 		}
-		String character = b == null ? null : b.engineRef();
-		if (b == null) {
-			int where = where(w, p);
-			long id = RuntimeService.insertCreature(tx, cid,
-					rules.resolve("CREATURE", STAT_BLOCK.get(office.substring(0, office.indexOf(' ')))).orElseThrow(),
-					p.name, office, null, null,
-					where == World.NONE ? null : WorldSync.end(WorldSync.bound(tx, cid), where), null);
-			tx.update("character", id, Map.of("age", p.age(w.month)));
-			character = Ref.of(Ref.CHARACTER, id);
-			Binds.insert(tx, cid, Binds.Kind.PERSON, character, "person:" + p.id, office);
-		}
 		var m = new LinkedHashMap<String, Object>();
-		m.put("character", character);
-		m.put("name", p.name);
-		m.put("age", p.age(w.month));
-		m.put("office", office);
+		m.put("character", character(tx, cid, rules, Binds.Kind.PERSON, "person:" + p.id,
+				STAT_BLOCK.get(office.substring(0, office.indexOf(' '))), p.name, office, p.age(w.month), where(w, p)));
+		m.putAll(Panel.of(tx, cid, w, p));
 		return m;
+	}
+
+	/**
+	 * The engine character bound to {@code worldRef}, made once from the stat block at the town of
+	 * {@code where}.
+	 */
+	static String character(
+		Tx tx, long cid, RulesData rules, Binds.Kind kind, String worldRef, String block, String name, String office,
+		int age, int where) {
+		Binds.Bind b = bound(tx, cid, kind, worldRef);
+		if (b != null) {
+			return b.engineRef();
+		}
+		long id = RuntimeService.insertCreature(tx, cid, rules.resolve("CREATURE", block).orElseThrow(), name, office,
+				null, null, where == World.NONE ? null : WorldSync.end(WorldSync.bound(tx, cid), where), null);
+		tx.update("character", id, Map.of("age", age));
+		String character = Ref.of(Ref.CHARACTER, id);
+		Binds.insert(tx, cid, kind, character, worldRef, office);
+		return character;
 	}
 
 	/**
@@ -68,7 +75,7 @@ final class People {
 	 */
 	static void onDeath(Tx tx, long cid, long characterId, Long by, String cause) {
 		Binds.Bind b = Binds.byEngine(tx, cid, Ref.of(Ref.CHARACTER, characterId));
-		World w = b == null ? null : WorldStore.world(tx, cid);
+		World w = b == null || b.kind() != Binds.Kind.PERSON ? null : WorldStore.world(tx, cid);
 		Person p = w == null ? null : w.person(Integer.parseInt(b.worldRef().substring("person:".length())));
 		if (p != null && p.alive) {
 			boolean party = by != null && RuntimeService.isPartyMember(tx, cid, by) || tx.query(
@@ -147,7 +154,7 @@ final class People {
 	/**
 	 * "ruler of {realm}", "general of", "captain of" a company, "kin of"; null without an office.
 	 */
-	private static String office(World w, Person p) {
+	static String office(World w, Person p) {
 		Realm r = serving(w, p);
 		if (r == null) {
 			return null;

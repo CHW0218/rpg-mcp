@@ -33,22 +33,37 @@ final class News {
 				firstEvent != Integer.MAX_VALUE ? Work.overtaken(tx, cid, w, firstEvent) : List.of());
 		int here = WorldSync.here(tx, cid);
 		if (here != World.NONE) {
-			int owner = w.provinces[here].owner;
-			for (Event e : w.log.events().subList(Math.min(firstEvent, w.log.size()), w.log.size())) {
-				if (!e.minor() && WorldView.shown(e)
-						&& (e.namedProvinces().contains(here) || e.namedRealms().contains(owner))) {
-					lines.add(Chronicle.line(w, e));
-				}
-			}
-			List<Map<String, Object>> before = news(w, WorldStore.days(tx, cid), here, fromMinutes);
-			news(w, WorldStore.days(tx, cid), here, toMinutes).stream().map(n -> n.get("text"))
-					.filter(t -> before.stream().noneMatch(n -> n.get("text").equals(t)))
-					.forEach(t -> lines.add((String) t));
+			lines.addAll(heard(w, WorldStore.days(tx, cid), here, firstEvent, fromMinutes, toMinutes));
 			Work.dropped(tx, cid, w, here);
 		}
-		if (lines.size() > ADVANCE_LINES) {
-			int more = lines.size() - ADVANCE_LINES;
-			lines.subList(ADVANCE_LINES, lines.size()).clear();
+		return capped(lines, ADVANCE_LINES);
+	}
+
+	/**
+	 * The events from {@code firstEvent} that name the province or its owner, then the news that
+	 * reached it between the two clock values.
+	 */
+	static List<String> heard(World w, int[][] days, int here, int firstEvent, long fromMinutes, long toMinutes) {
+		List<String> lines = new ArrayList<>();
+		int owner = w.provinces[here].owner;
+		for (Event e : w.log.events().subList(Math.min(firstEvent, w.log.size()), w.log.size())) {
+			if (!e.minor() && WorldView.shown(e)
+					&& (e.namedProvinces().contains(here) || e.namedRealms().contains(owner))) {
+				lines.add(Chronicle.line(w, e));
+			}
+		}
+		List<Map<String, Object>> before = news(w, days, here, fromMinutes);
+		news(w, days, here, toMinutes).stream().map(n -> n.get("text"))
+				.filter(t -> before.stream().noneMatch(n -> n.get("text").equals(t)))
+				.forEach(t -> lines.add((String) t));
+		return lines;
+	}
+
+	/** At most {@code max} lines, then how many more. */
+	static List<String> capped(List<String> lines, int max) {
+		if (lines.size() > max) {
+			int more = lines.size() - max;
+			lines.subList(max, lines.size()).clear();
 			lines.add("and " + more + " more: see world:VIEW here");
 		}
 		return lines;

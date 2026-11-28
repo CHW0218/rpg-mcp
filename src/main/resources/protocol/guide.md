@@ -26,7 +26,7 @@ Call `get_instructions(topic="...")` before entering a specialized workflow (or 
 - **`ECONOMY`** — commerce, magic item treasure & attunement, accounts, cash flows, calendar, patrols & travel.
 - **`WORLD`** — the simulated world behind the campaign: realms, rulers, armies, history.
 
-**The world.** The campaign runs on a simulated world that moves without the party. Read topic `WORLD`. During setup, call `world:GENERATE` before choosing where the story opens. The `world` entry in the context is the truth about where the party is.
+**The world.** The campaign runs on a simulated world that moves without the party. Read topic `WORLD` before play: it says who may state what, how a turn runs, and how to ask the world for people, prices and places instead of inventing them. Every result carries `meta.now`, the party's present state. During setup, call `world:GENERATE` before choosing where the story opens.
 
 ## Three roles, one model
 

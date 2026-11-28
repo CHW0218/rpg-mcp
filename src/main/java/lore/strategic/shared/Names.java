@@ -2,6 +2,7 @@ package lore.strategic.shared;
 
 import java.util.ArrayList;
 import java.util.List;
+import lore.strategic.model.Dice;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
@@ -41,6 +42,14 @@ public final class Names {
 	/** A person name: start and end only. */
 	public static String person(World w, int people) {
 		return generate(w, people, false);
+	}
+
+	/**
+	 * A person name from {@code dice}, not the world's, and not reserved: a local person is
+	 * computed, not made (Lore code design stage 6, section 2).
+	 */
+	public static String person(Dice dice, int people) {
+		return join(List.of(dice.pick(STARTS.get(people)), dice.pick(ENDS.get(people))));
 	}
 
 	private static String generate(World w, int people, boolean mayHaveMid) {

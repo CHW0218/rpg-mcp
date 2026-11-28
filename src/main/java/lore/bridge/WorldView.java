@@ -43,7 +43,11 @@ final class WorldView {
 		EXHAUSTION(new double[] {5, 10, 15}, "fresh", "strained", "weary", "spent"),
 		/** Years since a place was made. */
 		AGE(new double[] {25, 100}, "recent", "old", "ancient"),
-		SEVERITY(new double[] {2, 3}, "light", "serious", "grave");
+		SEVERITY(new double[] {2, 3}, "light", "serious", "grave"),
+		/** A realm's regard for the party, from its standing. */
+		REGARD(new double[] {-30, -5, 5, 30}, "hostile", "cold", "indifferent", "warm", "friendly"),
+		/** A price as a multiple of the engine's listed price. */
+		PRICE(new double[] {0.9, 1.1, 1.5, 2}, "cheap", "usual", "dear", "very dear", "ruinous");
 
 		final double[] thresholds;
 		private final String[] words;
@@ -136,7 +140,7 @@ final class WorldView {
 		m.put("prosperity", Scale.PROSPERITY.of(p.prosperity));
 		m.put("devastation", Scale.DEVASTATION.of(p.devastation));
 		m.put("unrest", Scale.UNREST.of(p.unrest));
-		m.put("bands", bands(w, id));
+		m.put("bands", Places.bands(w, id));
 		m.put("events", lines(w, e -> e.namedProvinces().contains(id) || e.namedRealms().contains(p.owner),
 				w.month - RECENT_MONTHS + 1, Integer.MAX_VALUE, true));
 		m.put("region", Ref.ofNullable(Ref.LOCATION, bound.get("p" + id)));
@@ -149,10 +153,6 @@ final class WorldView {
 			return n.name + " (" + ownerName(w, n) + "), " + r.days() + " days";
 		}).toList());
 		return m;
-	}
-
-	static List<String> bands(World w, int province) {
-		return Ground.bands(w, province).stream().map(b -> Places.band(w, b)).toList();
 	}
 
 	/** MAP: every province and every living realm in one line. */
@@ -276,14 +276,20 @@ final class WorldView {
 						+ p.age(w.month) + (r.regency ? " under a regency" : "");
 	}
 
-	/** "at war with A, B" or "at peace". */
-	private static String wars(World w, Realm r) {
+	/** The realms at war with {@code r}, ascending id. */
+	static TreeSet<Integer> enemies(World w, Realm r) {
 		TreeSet<Integer> enemies = new TreeSet<>();
 		for (War war : w.wars) {
 			if (war.involves(r.id)) {
 				enemies.addAll(war.side(!war.onAttackerSide(r.id)));
 			}
 		}
+		return enemies;
+	}
+
+	/** "at war with A, B" or "at peace". */
+	static String wars(World w, Realm r) {
+		TreeSet<Integer> enemies = enemies(w, r);
 		return enemies.isEmpty() ? "at peace"
 				: "at war with " + String.join(", ", enemies.stream().map(e -> w.realm(e).name).toList());
 	}

@@ -63,7 +63,7 @@ public class MapTools {
 		String campaign, @ToolArg(description = "Idempotency key (required for mutating actions)", required = false)
 		String operation_id, @ToolArg(description = "Action parameters (see description)", required = false)
 		Map<String, Object> params) {
-		return ToolSupport.run("map_preparation", () -> {
+		return ToolSupport.run(engine, "map_preparation", () -> {
 			String act = ToolArgs.action("map_preparation", action, List.of("BEGIN", "REVISE", "VALIDATE", "PUBLISH",
 					"IMPORT_ASSET", "EXPORT_BUNDLE", "IMPORT_BUNDLE"));
 			String c = ToolArgs.reqCampaign("map_preparation", act, campaign);
@@ -129,7 +129,7 @@ public class MapTools {
 		String campaign, @ToolArg(description = "Idempotency key (required for mutating actions)", required = false)
 		String operation_id, @ToolArg(description = "Action parameters (see description)", required = false)
 		Map<String, Object> params) {
-		return ToolSupport.run("map_play", () -> {
+		return ToolSupport.run(engine, "map_play", () -> {
 			String act = ToolArgs.action("map_play", action,
 					List.of("CONTEXT", "FIND", "PLACE_ACTORS", "MOVE_ACTOR", "OBSERVE", "PREVIEW_ACTION",
 							"USE_TRANSITION", "UPDATE_OBJECT", "CORRECT_GEOMETRY", "PERCEPTION", "EMIT_SOUND",
@@ -235,7 +235,7 @@ public class MapTools {
 		String selectedAudience = audience.orElse("PLAYER");
 		int selectedLevel = level.orElse(0);
 		if (!include_image.orElse(true))
-			return ToolSupport.run("render_map", () -> {
+			return ToolSupport.run(engine, "render_map", () -> {
 				var context = renderContext(campaign, map, selectedAudience, selectedLevel);
 				var result = new LinkedHashMap<>(compact(context));
 				result.put("text", engine.mapRenderer().describe(SceneService.map(context.get("view")),
@@ -255,7 +255,7 @@ public class MapTools {
 					markers(SceneService.map(context.get("view")), options.orElse(Map.of())), "meta",
 					context.get("meta"));
 		};
-		return ToolSupport.image("render_map", body, () -> image[0]);
+		return ToolSupport.image(engine, "render_map", body, () -> image[0]);
 	}
 
 	private Map<String, Object> importAsset(String operationId, String campaign, String sourcePath, double repeatFt) {

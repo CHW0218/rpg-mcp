@@ -32,7 +32,9 @@ import io.quarkiverse.mcp.server.ToolResponse;
 import io.quarkiverse.mcp.server.ImageContent;
 import io.quarkiverse.mcp.server.TextContent;
 import org.jboss.logging.Logger;
+import lore.bridge.Bridge;
 import se.hirt.mcp.rpg.protocol.Json;
+import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.protocol.RpgException;
 
 import java.util.LinkedHashMap;
@@ -51,9 +53,9 @@ final class ToolSupport {
 	private ToolSupport() {
 	}
 
-	static ToolResponse run(String tool, Supplier<Map<String, Object>> body) {
+	static ToolResponse run(Engine engine, String tool, Supplier<Map<String, Object>> body) {
 		try {
-			return ToolResponse.success(envelope(body.get()));
+			return ToolResponse.success(envelope(withNow(engine, body.get())));
 		} catch (RpgException e) {
 			LOG.debugf("%s failed: %s %s", tool, e.code(), e.getMessage());
 			return ToolResponse.error(Json.write(ProtocolHints.publicView(e.toErrorMap())));
@@ -77,9 +79,31 @@ final class ToolSupport {
 		return Json.write(out);
 	}
 
-	static ToolResponse image(String tool, Supplier<Map<String, Object>> body, Supplier<byte[]> png) {
+	/**
+	 * A result of a campaign with a world carries the state in {@code meta.now} (Lore code design
+	 * stage 6, section 1).
+	 */
+	private static Map<String, Object> withNow(Engine engine, Map<String, Object> result) {
+		if (result.get("meta") instanceof Map<?, ?> meta && meta.get("campaign") instanceof String campaign) {
+			var out = new LinkedHashMap<>(result);
+			try {
+				engine.db().read(tx -> Bridge.now(tx, Ref.id(campaign, Ref.CAMPAIGN))).ifPresent(now -> {
+					var withNow = new LinkedHashMap<Object, Object>(meta);
+					withNow.put("now", now);
+					out.put("meta", withNow);
+				});
+			} catch (RuntimeException e) {
+				// The call itself has succeeded and may be committed: it must not come back as an error.
+				return result;
+			}
+			return out;
+		}
+		return result;
+	}
+
+	static ToolResponse image(Engine engine, String tool, Supplier<Map<String, Object>> body, Supplier<byte[]> png) {
 		try {
-			String text = envelope(body.get());
+			String text = envelope(withNow(engine, body.get()));
 			return ToolResponse.success(java.util.List.of(new TextContent(text),
 					new ImageContent(java.util.Base64.getEncoder().encodeToString(png.get()), "image/png")));
 		} catch (RpgException e) {

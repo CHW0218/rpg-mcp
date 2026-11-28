@@ -57,7 +57,7 @@ public class EconomyTools {
 		String campaign, @ToolArg(description = "Idempotency key (required for mutating actions)", required = false)
 		String operation_id, @ToolArg(description = "Action parameters (see description)", required = false)
 		Map<String, Object> params) {
-		return ToolSupport.run("economy", () -> {
+		return ToolSupport.run(engine, "economy", () -> {
 			String act = ToolArgs.action("economy", action, List.of("SET_CALENDAR", "CREATE_ACCOUNT", "TRANSFER_MONEY",
 					"GET_ACCOUNTS", "DEFINE_CASH_FLOW", "UPDATE_CASH_FLOW", "LIST_CASH_FLOWS"));
 			String c = ToolArgs.reqCampaign("economy", act, campaign);

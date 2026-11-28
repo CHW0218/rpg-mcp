@@ -223,12 +223,17 @@ final class Deeds {
 	static Map<Integer, Integer> standing(List<Deed> deeds) {
 		Map<Integer, Integer> out = new TreeMap<>();
 		for (Deed d : deeds) {
-			if (d.realm != World.NONE && d.kind != Kind.SETTLE && d.kind != Kind.CLEAR_LAIR) {
+			if (counts(d)) {
 				out.merge(d.realm, d.standing, Integer::sum);
 			}
 		}
 		out.replaceAll((realm, sum) -> Math.clamp(sum, -STANDING_LIMIT, STANDING_LIMIT));
 		return out;
+	}
+
+	/** A deed that moves a realm's standing: work counts once claimed. */
+	static boolean counts(Deed d) {
+		return d.realm != World.NONE && d.kind != Kind.SETTLE && d.kind != Kind.CLEAR_LAIR;
 	}
 
 	/**
