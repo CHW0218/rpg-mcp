@@ -59,8 +59,9 @@ public class LivingWorldTools {
 		String operation_id, @ToolArg(description = "Action parameters (see description)", required = false)
 		Map<String, Object> params) {
 		return ToolSupport.run(engine, "world_travel", () -> {
-			String act = ToolArgs.action("world_travel", action, List.of("MATERIALIZE_LOCATION", "MOVE_PARTY",
-					"TRAVEL_STATE", "CONTINUE_JOURNEY", "RESOLVE_OPPORTUNITY", "DEFINE_TRAVEL_RISK", "SCHEDULE_EVENT"));
+			String act = ToolArgs.action("world_travel", action, campaign, params,
+					List.of("MATERIALIZE_LOCATION", "MOVE_PARTY", "TRAVEL_STATE", "CONTINUE_JOURNEY",
+							"RESOLVE_OPPORTUNITY", "DEFINE_TRAVEL_RISK", "SCHEDULE_EVENT"));
 			String c = ToolArgs.reqCampaign("world_travel", act, campaign);
 			return switch (act) {
 			case "MATERIALIZE_LOCATION" -> {
@@ -118,7 +119,7 @@ public class LivingWorldTools {
 	String operation_id, @ToolArg(description = "Action parameters (see description)", required = false)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "patrols", () -> {
-			String act = ToolArgs.action("patrols", action, List.of("DEFINE", "UPDATE", "STATE"));
+			String act = ToolArgs.action("patrols", action, campaign, params, List.of("DEFINE", "UPDATE", "STATE"));
 			String c = ToolArgs.reqCampaign("patrols", act, campaign);
 			return switch (act) {
 			case "DEFINE" -> {

@@ -33,6 +33,7 @@ import io.quarkiverse.mcp.server.ImageContent;
 import io.quarkiverse.mcp.server.TextContent;
 import org.jboss.logging.Logger;
 import lore.bridge.Bridge;
+import se.hirt.mcp.rpg.persistence.Preview;
 import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.protocol.RpgException;
@@ -56,16 +57,30 @@ final class ToolSupport {
 	static ToolResponse run(Engine engine, String tool, Supplier<Map<String, Object>> body) {
 		try {
 			return ToolResponse.success(envelope(withNow(engine, body.get())));
+		} catch (Preview.Shown shown) {
+			if (shown.campaignId != null) {
+				Bridge.forget(engine.db(), shown.campaignId);
+			}
+			return shown.stale
+					? error(RpgException.conflict("The preview is stale.").withDetail("preview", shown.result))
+					: ToolResponse.success(envelope(shown.result));
 		} catch (RpgException e) {
 			LOG.debugf("%s failed: %s %s", tool, e.code(), e.getMessage());
-			return ToolResponse.error(Json.write(ProtocolHints.publicView(e.toErrorMap())));
+			ToolArgs.teach(e);
+			return error(e);
 		} catch (RuntimeException e) {
 			LOG.errorf(e, "%s failed unexpectedly", tool);
 			return ToolResponse.error(Json.write(RpgException
 					.internal("Internal error in " + tool + ": " + e.getClass().getSimpleName() + ": " + e.getMessage(),
 							e)
 					.toErrorMap()));
+		} finally {
+			ToolArgs.done();
 		}
+	}
+
+	private static ToolResponse error(RpgException e) {
+		return ToolResponse.error(Json.write(ProtocolHints.publicView(e.toErrorMap())));
 	}
 
 	static String envelope(Map<String, Object> serviceResult) {
@@ -107,7 +122,7 @@ final class ToolSupport {
 			return ToolResponse.success(java.util.List.of(new TextContent(text),
 					new ImageContent(java.util.Base64.getEncoder().encodeToString(png.get()), "image/png")));
 		} catch (RpgException e) {
-			return ToolResponse.error(Json.write(ProtocolHints.publicView(e.toErrorMap())));
+			return error(e);
 		} catch (RuntimeException e) {
 			LOG.errorf(e, "%s failed unexpectedly", tool);
 			return ToolResponse.error(

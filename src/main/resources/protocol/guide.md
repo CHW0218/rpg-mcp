@@ -12,7 +12,7 @@ Domain tools share one uniform call shape:
 `tool(action, campaign, operation_id?, params?)`, for example
 `campaign_setup(action: "UPDATE", campaign: "campaign:1", operation_id: "op-7", params: {changes: {player_age: 34}})`.
 `meta.allowed_operations` lists legal operations as `tool:ACTION` (or bare `tool` for single-action tools:
-`get_instructions`, `render_map`, `apply_gm_override`). It comes on `session:BOOTSTRAP`, `session:STATE`,
+`get_instructions`, `render_map`, `apply_gm_override`; the first and last also take `action` and `params`). It comes on `session:BOOTSTRAP`, `session:STATE`,
 `OPERATION_NOT_ALLOWED` errors and whenever a call changes `harness_state`; otherwise the last list still holds. Every mutating action requires a client-generated
 `operation_id` (unique within the campaign; reuse it only to retry the identical call).
 
@@ -52,6 +52,17 @@ Call `get_instructions(topic="...")` before entering a specialized workflow (or 
 10. Every mutating action takes a client-generated `operation_id`; reuse it only to retry the identical call.
 11. Before answering rules questions or adjudicating unfamiliar situations, call `rules:SEARCH` (include `campaign`
     for custom content too) and cite the returned ref; never recall an SRD rule from memory if nothing matches.
+
+## Ask first
+
+- Any mutating action takes `preview: true` in `params`: it changes nothing and returns what the act would
+  do, marked `preview`, with a `cost` block (`minutes`, `coin_cp` by purse, cash flows `due`, `supplies`)
+  and a `token`. A roll is not made in a preview: `would_roll` gives the dice, modifier and difficulty.
+- Before telling the player what something costs or how long it takes, preview it. Commit with the same
+  params plus `token`; if the campaign changed since, the call is refused as stale with the new preview.
+- A number that no result of this turn gave is not said.
+- A refusal is yours to fix from its `details.example` (with `expected` and `did_you_mean`), never the
+  player's to hear about. Inside the story there is no game, no system and no tool.
 
 ## Lifecycle
 

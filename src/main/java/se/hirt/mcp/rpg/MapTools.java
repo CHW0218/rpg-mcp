@@ -64,8 +64,8 @@ public class MapTools {
 		String operation_id, @ToolArg(description = "Action parameters (see description)", required = false)
 		Map<String, Object> params) {
 		return ToolSupport.run(engine, "map_preparation", () -> {
-			String act = ToolArgs.action("map_preparation", action, List.of("BEGIN", "REVISE", "VALIDATE", "PUBLISH",
-					"IMPORT_ASSET", "EXPORT_BUNDLE", "IMPORT_BUNDLE"));
+			String act = ToolArgs.action("map_preparation", action, campaign, params, List.of("BEGIN", "REVISE",
+					"VALIDATE", "PUBLISH", "IMPORT_ASSET", "EXPORT_BUNDLE", "IMPORT_BUNDLE"));
 			String c = ToolArgs.reqCampaign("map_preparation", act, campaign);
 			return switch (act) {
 			case "BEGIN" -> {
@@ -130,7 +130,7 @@ public class MapTools {
 		String operation_id, @ToolArg(description = "Action parameters (see description)", required = false)
 		Map<String, Object> params) {
 		return ToolSupport.run(engine, "map_play", () -> {
-			String act = ToolArgs.action("map_play", action,
+			String act = ToolArgs.action("map_play", action, campaign, params,
 					List.of("CONTEXT", "FIND", "PLACE_ACTORS", "MOVE_ACTOR", "OBSERVE", "PREVIEW_ACTION",
 							"USE_TRANSITION", "UPDATE_OBJECT", "CORRECT_GEOMETRY", "PERCEPTION", "EMIT_SOUND",
 							"ANNOTATE"));

@@ -127,14 +127,24 @@ public final class Database implements AutoCloseable {
 		try {
 			try {
 				Tx probe = new Tx(conn, false, -1, mutation.campaignId(), rollService);
-				Optional<Map<String, Object>> replay = checkIdempotency(probe, mutation);
+				Preview.Ask ask = Preview.asked();
+				boolean preview = ask != null && ask.preview();
+				Optional<Map<String, Object>> replay = preview ? Optional.empty() : checkIdempotency(probe, mutation);
 				if (replay.isPresent()) {
 					conn.rollback();
 					return replay.get();
 				}
+				Long position = mutation.campaignId() == null ? null : Preview.position(probe, mutation.campaignId());
+				boolean stale = !preview && ask != null && ask.token() != null && position != null
+						&& !ask.token().equals(position);
 				String argsHash = mutation.args() == null ? null : Json.hash(mutation.args());
-				long journalId = reserveJournalEntry(probe, mutation, argsHash);
+				// A preview consumes no operation id: its journal entry carries none and is rolled back.
+				long journalId = reserveJournalEntry(probe, preview || stale ? Mutation.of(mutation.operation(),
+						mutation.campaignId(), null, mutation.provenance(), mutation.args()) : mutation, argsHash);
 				Tx tx = new Tx(conn, true, journalId, mutation.campaignId(), rollService);
+				if (preview || stale) {
+					throw Preview.run(tx, mutation, work, position, stale);
+				}
 				String stateBefore = mutation.campaignId() == null ? null
 						: tx.queryOne("SELECT harness_state FROM campaign WHERE id = ?", mutation.campaignId())
 								.map(r -> r.str("harness_state")).orElse(null);
