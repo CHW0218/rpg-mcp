@@ -14,10 +14,13 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import lore.strategic.report.Chronicle;
 import se.hirt.mcp.rpg.campaign.SetupDraft;
+import se.hirt.mcp.rpg.content.RulesData;
 import se.hirt.mcp.rpg.harness.Harness;
+import se.hirt.mcp.rpg.maps.WorldMapPreparation;
 import se.hirt.mcp.rpg.persistence.Database;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
+import se.hirt.mcp.rpg.protocol.ErrorCode;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.protocol.RpgException;
 import se.hirt.mcp.rpg.protocol.Violation;
@@ -30,6 +33,7 @@ public final class Bridge {
 	private static final Set<String> BRIEF = Set.of("province", "owner", "ruler", "step", "war", "held_by",
 			"besieged_by", "deep_wild", "prosperity", "devastation", "unrest", "bands", "events");
 	private static final int BRIEF_EVENTS = 3;
+	private static final System.Logger LOG = System.getLogger(Bridge.class.getName());
 	private static final List<String> DRIFT = List
 			.of("The world was saved under other rules and no longer matches its log hash.");
 
@@ -58,6 +62,40 @@ public final class Bridge {
 					"revision", campaign.lng("revision") + 1));
 		}
 		advance(tx, cid, GameTime.currentSeq(tx, cid));
+	}
+
+	/**
+	 * Setup draws the region map from a world generated before commit, unless a map was authored.
+	 */
+	public static boolean drawsMap(Tx tx, long cid, Map<String, Object> adventure) {
+		return WorldStore.world(tx, cid) != null && !adventure.containsKey("world_map");
+	}
+
+	/**
+	 * Publishes the world's region map (code design stage 4b, section 4). A map the engine refuses
+	 * stays a draft for the game master's review; setup still commits.
+	 */
+	public static Map<String, Object> worldMap(Tx tx, RulesData rules, long cid) {
+		Row campaign = tx.get("campaign", cid);
+		var adventure = new LinkedHashMap<>(campaign.map("adventure_json"));
+		adventure.put("world_map", WorldSync.worldMap(tx, cid, WorldStore.world(tx, cid), adventure));
+		try {
+			return WorldMapPreparation.initialize(tx, rules, cid, campaign.lng("current_location_id"), adventure);
+		} catch (RpgException e) {
+			if (e.code() != ErrorCode.VALIDATION_FAILED) {
+				throw e;
+			}
+			Object violations = e.details().get("violations");
+			LOG.log(System.Logger.Level.WARNING, "The world's map of campaign " + cid + " was refused: " + violations);
+			return Map.of("status", "AUTHORING_REQUIRED", "violations", violations);
+		}
+	}
+
+	/** A journey interruption's lines, of its leg's end province (stage 4b, section 3). */
+	public static List<String> road(Tx tx, long cid, long fromLocationId, long toLocationId) {
+		int p = WorldSync.province(tx, cid, toLocationId);
+		p = p != World.NONE ? p : WorldSync.province(tx, cid, fromLocationId);
+		return p == World.NONE ? List.of() : Places.hooks(WorldStore.world(tx, cid), p);
 	}
 
 	/** Once a world exists, the opening must be one of its towns or name where it lies. */

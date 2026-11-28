@@ -10,11 +10,14 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 import lore.ground.Ground;
+import lore.ground.GroundTuning;
 import lore.ground.Place;
 import lore.ground.PlaceKind;
 import lore.ground.Route;
 import lore.strategic.model.Event;
+import lore.strategic.model.Grid;
 import lore.strategic.model.Province;
+import lore.strategic.model.Terrain;
 import lore.strategic.model.World;
 import lore.strategic.report.Chronicle;
 import se.hirt.mcp.rpg.campaign.SetupDraft;
@@ -30,6 +33,13 @@ import se.hirt.mcp.rpg.world.WorldService;
  * geography as locations, new places as child locations, events as world events.
  */
 final class WorldSync {
+	/**
+	 * Atlas feet per grid step: the base route of two road days at 24 miles a day (8 hours at the
+	 * engine's 3 miles an hour), so road days and map distance roughly agree.
+	 */
+	static final int MILES_PER_ROAD_DAY = 24, FEET_PER_MILE = 5280,
+			FEET_PER_STEP = GroundTuning.ROUTE_DAYS * MILES_PER_ROAD_DAY * FEET_PER_MILE;
+
 	private WorldSync() {
 	}
 
@@ -58,6 +68,54 @@ final class WorldSync {
 				event(tx, cid, w, bound, events.get(id), id);
 			}
 		}
+	}
+
+	/**
+	 * The region map's input (code design stage 4b, section 4): a point per province at its town or
+	 * region, a route per road bound to its connection, and the cell of each rough or deep wild
+	 * province. Owners are not drawn: they change.
+	 */
+	static Map<String, Object> worldMap(Tx tx, long cid, World w, Map<String, Object> adventure) {
+		Map<String, Long> bound = bound(tx, cid);
+		List<Map<String, Object>> rooms = new ArrayList<>(), connections = new ArrayList<>(),
+				features = new ArrayList<>();
+		for (Province p : w.provinces) {
+			rooms.add(Map.of("key", "p" + p.id, "location_ref", Ref.of(Ref.LOCATION, end(bound, p.id)), "point_ft",
+					point(p.x, p.y, 0.5)));
+			if (p.terrain != Terrain.PLAINS || p.wild()) {
+				features.add(Map.of("key", "land-p" + p.id, "kind",
+						p.terrain == Terrain.PLAINS ? "WILDERNESS" : p.terrain.name(), "name",
+						p.name + (p.wild() ? " (deep wild)" : ""), "polygon_ft", List.of(point(p.x, p.y, 0),
+								point(p.x + 1, p.y, 0), point(p.x + 1, p.y + 1, 0), point(p.x, p.y + 1, 0))));
+			}
+		}
+		for (Route r : Ground.routes(w)) {
+			long a = end(bound, r.from()), b = end(bound, r.to());
+			long road = tx.queryOne(
+					"SELECT id FROM location_connection WHERE campaign_id = ? AND location_a_id = ? AND location_b_id = ?",
+					cid, Math.min(a, b), Math.max(a, b)).orElseThrow().id();
+			String key = "road-p" + r.from() + "-p" + r.to();
+			Province from = w.provinces[r.from()], to = w.provinces[r.to()];
+			connections.add(Map.of("key", key, "from", "p" + r.from(), "to", "p" + r.to(), "connection_ref",
+					Ref.of(Ref.CONNECTION, road)));
+			features.add(Map.of("key", key, "kind", "ROUTE", "graph_ref", key, "path_ft",
+					List.of(point(from.x, from.y, 0.5), point(to.x, to.y, 0.5))));
+		}
+		var m = new LinkedHashMap<String, Object>();
+		m.put("rooms", rooms);
+		m.put("connections", connections);
+		m.put("features", features);
+		m.put("geometry", Map.of("bounds_ft", List.of(0, 0, Grid.WIDTH * FEET_PER_STEP, Grid.HEIGHT * FEET_PER_STEP)));
+		// The engine's own setup reads the region's latitude (docs/MAP_USAGE.md); it is kept here.
+		if (adventure.get("region") instanceof Map<?, ?> region && region.get("latitude") instanceof Number latitude) {
+			m.put("atlas", Map.of("origin_latitude", latitude));
+		}
+		return m;
+	}
+
+	/** A grid position in atlas feet; {@code at} 0.5 is the middle of the cell. */
+	private static List<Double> point(int x, int y, double at) {
+		return List.of((x + at) * FEET_PER_STEP, (y + at) * FEET_PER_STEP);
 	}
 
 	/** Named by the opening's parent or region, else by the setup's region; or World.NONE. */
@@ -104,9 +162,10 @@ final class WorldSync {
 	private static void places(Tx tx, long cid, World w, Map<String, Long> bound, Row opening) {
 		for (Province p : w.provinces) {
 			String key = "p" + p.id;
+			List<String> tags = tags(p.terrain);
 			if (!bound.containsKey(key)) {
 				bind(tx, cid, bound, key, WorldService.insertLocation(tx, cid, regionName(p), "REGION",
-						p.wild() ? "Deep wild: no realm holds or settles it." : null, null, "SEMANTIC", null));
+						p.wild() ? "Deep wild: no realm holds or settles it." : null, null, "SEMANTIC", tags));
 			}
 			for (Place place : Ground.places(w, p.id)) {
 				if (bound.containsKey(place.key())) {
@@ -115,25 +174,46 @@ final class WorldSync {
 				long region = bound.get(key);
 				if (place.kind() == PlaceKind.TOWN && opening != null
 						&& opening.str("name").equalsIgnoreCase(place.name())) {
-					tx.update("location", opening.id(),
-							Map.of("parent_id", region, "revision", opening.lng("revision") + 1));
+					List<Object> merged = new ArrayList<>(opening.list("tags_json"));
+					merged.addAll(tags);
+					tx.update("location", opening.id(), Map.of("parent_id", region, "tags_json", Json.write(merged),
+							"revision", opening.lng("revision") + 1));
 					bind(tx, cid, bound, place.key(), opening.id());
+				} else if (place.kind() == PlaceKind.TOWN) {
+					bind(tx, cid, bound, place.key(), WorldService.insertLocation(tx, cid, place.name(), "SETTLEMENT",
+							description(w, place), region, "SEMANTIC", tags));
 				} else {
-					bind(tx, cid, bound, place.key(),
-							WorldService.insertLocation(tx, cid, place.name(),
-									place.kind() == PlaceKind.TOWN ? "SETTLEMENT" : "SITE", description(w, place),
-									region, "SEMANTIC", null));
+					bind(tx, cid, bound, place.key(), WorldService.insertLocation(tx, cid, place.name(), "SITE",
+							description(w, place), region, "SEMANTIC", null));
+					// Every place can be walked to from its town (code design stage 4b, section 1).
+					WorldService.connect(tx, cid, end(bound, p.id), bound.get(place.key()),
+							place.kind() == PlaceKind.FORT ? "STREET" : "PATH", null, Ground.minutesFromTown(w, place),
+							null, null);
 				}
 			}
 		}
 	}
 
-	/** Facts that cannot change: kind and making. */
+	/**
+	 * The terrain as the engine's travel policy reads it (TravelJourneyService.policy); plains has
+	 * none.
+	 */
+	private static List<String> tags(Terrain t) {
+		return switch (t) {
+		case PLAINS -> List.of();
+		case MOUNTAINS -> List.of("mountain");
+		default -> List.of(t.name().toLowerCase());
+		};
+	}
+
+	/** Facts that do not change: kind, then age and size in the words of PLACE, and making. */
 	private static String description(World w, Place place) {
 		if (place.cause() == World.NONE) {
 			return place.kind().label + " of " + w.provinces[place.province()].name + ".";
 		}
-		return place.kind().label + ", made " + Chronicle.line(w, w.log.events().get(place.cause()));
+		String size = place.kind() == PlaceKind.VAULT ? "" : ", " + Places.strength(place.tier());
+		return place.kind().label + " (" + WorldView.Scale.AGE.word(Places.years(w, place)) + size + "), made "
+				+ Chronicle.line(w, w.log.events().get(place.cause()));
 	}
 
 	private static void bind(Tx tx, long cid, Map<String, Long> bound, String key, long locationId) {

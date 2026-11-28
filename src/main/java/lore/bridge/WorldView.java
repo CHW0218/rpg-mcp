@@ -40,7 +40,7 @@ final class WorldView {
 		AGE(new double[] {25, 100}, "recent", "old", "ancient"),
 		SEVERITY(new double[] {2, 3}, "light", "serious", "grave");
 
-		private final double[] thresholds;
+		final double[] thresholds;
 		private final String[] words;
 
 		Scale(double[] thresholds, String ... words) {
@@ -118,8 +118,7 @@ final class WorldView {
 	}
 
 	static List<String> bands(World w, int province) {
-		return Ground.bands(w, province).stream().map(b -> realmName(w.realm(b.realm())) + ": " + b.size() + " men"
-				+ (b.leader().isEmpty() ? "" : " under " + b.leader()) + ", " + b.doing()).toList();
+		return Ground.bands(w, province).stream().map(b -> Places.band(w, b)).toList();
 	}
 
 	/**
@@ -266,7 +265,7 @@ final class WorldView {
 	}
 
 	/** Every realm's name says its kind except a pretender's party. */
-	private static String realmName(Realm r) {
+	static String realmName(Realm r) {
 		return r.name + (r.pretenderOf == World.NONE ? "" : " (a pretender's following)");
 	}
 

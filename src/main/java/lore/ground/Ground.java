@@ -96,6 +96,13 @@ public final class Ground {
 		return days(w.provinces[a].terrain, w.provinces[b].terrain);
 	}
 
+	/** Minutes from the province's town, or its region where it has none, to a place in it. */
+	public static int minutesFromTown(World w, Place place) {
+		Terrain t = w.provinces[place.province()].terrain;
+		return place.kind() == PlaceKind.FORT ? GroundTuning.FORT_MINUTES : GroundTuning.PATH_MINUTES
+				+ GroundTuning.PATH_MINUTES_PER_LEVEL * (days(t, t) - GroundTuning.ROUTE_DAYS);
+	}
+
 	/** The armies standing in a province, ascending id. */
 	public static List<Band> bands(World w, int province) {
 		List<Band> out = new ArrayList<>();

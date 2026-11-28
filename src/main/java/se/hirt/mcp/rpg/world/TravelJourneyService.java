@@ -935,6 +935,17 @@ public final class TravelJourneyService {
 				if (summary != null)
 					hooks.add("seed:" + seed.id() + ": " + summary);
 			}
+			// The world's lines for the leg the party is on at this point (Lore stage 4b, section 3).
+			Object road = anchor(journey,
+					(long) result.get("at_seconds")
+							- (policy.containsKey("authored_at_fraction") ? 0 : journey.lng("exposure_origin_seconds")))
+					.get("connection_ref");
+			String to = "location:" + journey.lng("to_location_id");
+			Map<String, Object> leg = se.hirt.mcp.rpg.maps.SceneService.maps(journey.list("route_json")).stream()
+					.filter(l -> Objects.equals(l.get("connection_ref"), road)).findFirst()
+					.orElse(Map.of("from", to, "to", to));
+			hooks.addAll(lore.bridge.Bridge.road(tx, cid, Ref.id(leg.get("from").toString(), Ref.LOCATION),
+					Ref.id(leg.get("to").toString(), Ref.LOCATION)));
 			result.put("hooks", hooks);
 		}
 		return result;

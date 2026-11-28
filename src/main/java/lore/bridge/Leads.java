@@ -102,8 +102,7 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 		if (lair != null) {
 			Realm payer = payer(w, p, LAIR_PAYER_TREASURY);
 			pay(add(Kind.LAIR, p.id, bound.get("p" + p.id + "/site" + lair.causeEvent()),
-					payer == null ? World.NONE : payer.id,
-					"A lair troubles " + p.name + ": " + Places.strength(lair.tier()) + " of beasts."),
+					payer == null ? World.NONE : payer.id, Places.lair(p)),
 					payer == null ? null : LAIR_COIN_PER_TIER * lair.tier(), LAIR_TERMS);
 		}
 		for (Trouble t : Troubles.of(p)) {
@@ -116,8 +115,7 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 			pay(m, payer == null ? bounty(t) / TOWN_SHARE : bounty(t), BOUNTY);
 		}
 		if (p.siege != null) {
-			add(Kind.SIEGE, p.id, WorldSync.end(bound, p.id), p.owner, p.name + " is under siege by "
-					+ w.realm(p.siege.besieger).name + ", month " + p.siege.months + ".");
+			add(Kind.SIEGE, p.id, WorldSync.end(bound, p.id), p.owner, Places.siege(w, p));
 		}
 		Realm holder = w.realm(p.controller);
 		boolean rebels = holder != null && holder.kind == RealmKind.REBELS;

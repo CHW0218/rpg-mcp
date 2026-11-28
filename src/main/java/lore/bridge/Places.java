@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import lore.ground.Band;
 import lore.ground.Ground;
 import lore.ground.Place;
 import lore.ground.PlaceKind;
@@ -23,6 +24,11 @@ import lore.strategic.troubles.Troubles;
 final class Places {
 	static final int PLACE_LINES = 10, DWELLER_UNREST = 40, COIN_PER_TIER_SQUARED = 10, WORTH_HALVING_YEARS = 50;
 	static final int BAND_TIER = 3, HOST_TIER = 4;
+	/**
+	 * A journey's hooks: at most this many lines, the events of the last months (code design stage
+	 * 4b, section 3).
+	 */
+	static final int HOOK_LINES = 4, HOOK_MONTHS = 3, HOOK_EVENTS = 2, HOOK_STATE_BAND = 2;
 
 	private Places() {
 	}
@@ -90,6 +96,45 @@ final class Places {
 		return m;
 	}
 
+	/**
+	 * Troubles, bands on the move, a siege or lair, a ruined or restless land, then recent local
+	 * events.
+	 */
+	static List<String> hooks(World w, int province) {
+		Province p = w.provinces[province];
+		List<String> out = new ArrayList<>(troubles(w, p));
+		out.addAll(Ground.bands(w, province).stream().filter(b -> !b.doing().equals("garrison")).map(b -> band(w, b))
+				.toList());
+		if (p.siege != null) {
+			out.add(siege(w, p));
+		}
+		if (p.lair() != null) {
+			out.add(lair(p));
+		}
+		// Past the second band of either scale's words.
+		if (p.devastation >= WorldView.Scale.DEVASTATION.thresholds[HOOK_STATE_BAND - 1]
+				|| p.unrest >= WorldView.Scale.UNREST.thresholds[HOOK_STATE_BAND - 1]) {
+			out.add("The land is " + WorldView.Scale.DEVASTATION.word(p.devastation) + "; the people "
+					+ WorldView.Scale.UNREST.word(p.unrest) + ".");
+		}
+		out.addAll(WorldView.lines(w, e -> e.namedProvinces().contains(province), w.month - HOOK_MONTHS + 1,
+				HOOK_EVENTS, true));
+		return out.subList(0, Math.min(HOOK_LINES, out.size()));
+	}
+
+	static String band(World w, Band b) {
+		return WorldView.realmName(w.realm(b.realm())) + ": " + b.size() + " men"
+				+ (b.leader().isEmpty() ? "" : " under " + b.leader()) + ", " + b.doing();
+	}
+
+	static String siege(World w, Province p) {
+		return p.name + " is under siege by " + w.realm(p.siege.besieger).name + ", month " + p.siege.months + ".";
+	}
+
+	static String lair(Province p) {
+		return "A lair troubles " + p.name + ": " + strength(p.lair().tier()) + " of beasts.";
+	}
+
 	/** The first row of the table of section 4 that applies. */
 	static String dwellers(World w, Province p, PlaceKind kind) {
 		boolean beasts = has(p, TroubleKind.BEASTS) || p.lair() != null
@@ -118,7 +163,7 @@ final class Places {
 		return word + ", " + coin + " coin";
 	}
 
-	private static int years(World w, Place place) {
+	static int years(World w, Place place) {
 		return (w.month - place.since()) / WorldTuning.MONTHS_PER_YEAR;
 	}
 

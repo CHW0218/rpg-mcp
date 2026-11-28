@@ -41,7 +41,8 @@ class LoreBridgeTest {
 					"roads",
 					tx.count("SELECT COUNT(*) FROM location_connection WHERE campaign_id = ? AND kind = 'ROAD'", cid)));
 			long towns = Arrays.stream(w.provinces).filter(p -> !p.wild()).count();
-			assertEquals(Map.of("regions", 48L, "towns", towns, "roads", (long) Ground.routes(w).size()), kinds);
+			// One region per province, and the one the published region map is drawn for.
+			assertEquals(Map.of("regions", 48L + 1, "towns", towns, "roads", (long) Ground.routes(w).size()), kinds);
 			Row opening = engine.db()
 					.read(tx -> tx.get("location", tx.get("campaign", cid).lng("current_location_id")));
 			assertEquals(town(engine, campaign), opening.str("name"));
@@ -212,7 +213,7 @@ class LoreBridgeTest {
 	/**
 	 * A campaign ready to commit on the seed's world; the opening is the first candidate when null.
 	 */
-	private static String draft(Engine engine, long seed, String town, String region) {
+	static String draft(Engine engine, long seed, String town, Object region) {
 		String campaign = (String) engine.campaigns().create(op(), null, null).get("campaign");
 		Map<String, Object> summary = generate(engine, campaign, seed);
 		String opening = town != null ? town

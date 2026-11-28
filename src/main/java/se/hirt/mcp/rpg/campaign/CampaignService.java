@@ -639,8 +639,10 @@ public final class CampaignService {
 			initial.put("factions", initialNarrative(tx, campaignId, "FACTION_STATE", adventure.get("factions")));
 			initial.put("world_events", initialNarrative(tx, campaignId, "WORLD_EVENT", adventure.get("world_events")));
 			initial.put("quests", initialNarrative(tx, campaignId, "QUEST", adventure.get("quests")));
-			initial.put("world_map",
-					se.hirt.mcp.rpg.maps.WorldMapPreparation.initialize(tx, rules, campaignId, locationId, adventure));
+			// A world generated before commit draws the map once its places exist (Lore stage 4b, section 4).
+			boolean worldMap = lore.bridge.Bridge.drawsMap(tx, campaignId, adventure);
+			initial.put("world_map", worldMap ? null : se.hirt.mcp.rpg.maps.WorldMapPreparation.initialize(tx, rules,
+					campaignId, locationId, adventure));
 
 			// Campaign configuration freeze
 			var prefs = new LinkedHashMap<String, Object>();
@@ -663,6 +665,8 @@ public final class CampaignService {
 					Map.of("status", "CONSUMED", "revision", draftRow.lng("revision") + 1));
 			tx.touched(Ref.of(Ref.CAMPAIGN, campaignId), campaign.lng("revision") + 1);
 			lore.bridge.Bridge.onSetupCommit(tx, campaignId);
+			if (worldMap)
+				initial.put("world_map", lore.bridge.Bridge.worldMap(tx, rules, campaignId));
 
 			String checkpointRef = null;
 			if (!"IRONMAN".equals(draft.continuationPolicy())) {
