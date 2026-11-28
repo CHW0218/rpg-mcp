@@ -45,6 +45,14 @@ public final class Stats {
 	/** Sum over yearly samples of the share of provinces with devastation at or above 50. */
 	public double devastatedShareSum;
 	public int yearlySamples;
+	/**
+	 * Design stage 9, 5.3, by Trait: realm-months under a ruler who has it, wars declared and
+	 * alliances made under one; and by people, the rulers seated and how many had each trait.
+	 */
+	public final long[] temperMonths = new long[Trait.values().length];
+	public final int[] warsUnder = new int[Trait.values().length], alliancesUnder = new int[Trait.values().length];
+	public final int[] rulersOf = new int[WorldTuning.PEOPLES];
+	public final int[][] rulerTraits = new int[WorldTuning.PEOPLES][Trait.values().length];
 	/** One sample per year, in order. */
 	public final List<YearSample> years = new ArrayList<>();
 

@@ -11,6 +11,7 @@ public final class DiplomacyTuning {
 	// 7.2 KINGDOM and CITY acts
 	// by Cause: RECONQUEST, UNIFY, CLAIM, LIBERATE, SUBJUGATE, THRONE
 	public static final double ALLY_CHANCE = 0.3;
+	public static final double[] ALLY_TEMPER = {2, 0, 1}; // by side: TRUSTING (design stage 9, 5.2)
 	public static final int THREAT_RANGE = 2;
 	public static final double THREAT_MAX_OPINION = -20, THREAT_OWN_OPINION = -30, THREAT_STRENGTH_RATIO = 0.8;
 	public static final double PARTNER_MIN_OPINION = 10;
@@ -27,6 +28,7 @@ public final class DiplomacyTuning {
 	// 11.4 Migration, 17.11 Prosperity and 11.6 Claims
 	public static final int CLAIM_MIN_DIP = 3, CLAIM_YEARS = 25;
 	public static final double CLAIM_CHANCE = 0.15;
+	public static final double[] CLAIM_TEMPER = {2, 0, 1}; // by side: RESTLESS (design stage 9, 5.2)
 
 	/**
 	 * A core on land the realm does not own lasts 50 years among another people, 150 among its own.

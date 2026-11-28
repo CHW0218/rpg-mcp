@@ -59,7 +59,19 @@ public final class WorldTuning {
 	public static final double CHILD_CHANCE = 0.6, CADET_CHANCE = 0.5;
 	public static final int CHILD_AGE_DIE = 20, CHILD_AGE_OFFSET = 1, CADET_BASE_AGE = 20, CADET_AGE_DIE = 20;
 	public static final int START_LEGITIMACY = 50, START_LEGITIMACY_DIE = 20;
-	public static final int AMBITION_DIE = 4, AMBITION_OFFSET = 1;
+	public static final int AMBITION_DIE = 4, AMBITION_OFFSET = 1, AMBITION_MAX = 3;
+	public static final Law[] LAW = {Law.SINGLE_HEIR, Law.ELECTIVE, Law.SINGLE_HEIR, Law.ELECTIVE, Law.NONE}; // by people
+	// Design stage 9, 5.1: ways and temper. "By side" arrays: the first trait named, its pair, neither.
+	public static final Value[] LAW_HONOURS = {Value.LINEAGE, Value.OATHS, Value.FREEDOM}; // by Law
+	public static final int HONOURED = 3, SCORNED = 2, TEMPER_PAIRS = 3;
+	public static final double EVEN_ODDS = 0.5, TILT = 0.2;
+	public static final Trait[] LEANING = {Trait.SUSPICIOUS, Trait.TRUSTING, Trait.GRASPING, Trait.BOLD, Trait.DEVOUT,
+			Trait.CONTENT, Trait.OPEN_HANDED, Trait.PLAIN, Trait.RESTLESS, Trait.PROUD, Trait.GUARDED, Trait.PATIENT}; // by Value
+	// 5.2: what a ruler's temper decides, where shared code decides it
+	public static final double[] INCOME_TEMPER = {1.1, 0.92, 1}; // by side: GRASPING
+	public static final double[] GRUDGE_TEMPER = {1.5, 0.7, 1}; // by side: WRATHFUL
+	public static final double[] ZEALOT_TEMPER = {2, 1, 1}; // by side: DEVOUT
+	public static final int[] AMBITION_TEMPER = {1, -1, 0}; // by side: RESTLESS
 	public static final int GENERAL_MIL_DIE = 6, GENERAL_BASE_AGE = 25, GENERAL_AGE_DIE = 15;
 	public static final int START_TREASURY_MONTHS = 6;
 	public static final double START_MANPOWER_SHARE = 0.6;

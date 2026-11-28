@@ -68,7 +68,7 @@ public final class Court {
 				continue;
 			}
 			if (p.age(w.month) == WorldTuning.ADULT_AGE) {
-				p.ambition = Persons.ambition(w.dice);
+				p.ambition = Persons.ambition(w.dice, p);
 			}
 			children += p.parent == ruler.id ? 1 : 0;
 		}

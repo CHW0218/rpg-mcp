@@ -11,10 +11,12 @@ import lore.strategic.model.Law;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.Stats;
+import lore.strategic.model.Trait;
 import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 import lore.strategic.model.YearSample;
+import lore.strategic.shared.Persons;
 
 /** The measurements of spec 13: sampling during a run and the per-run results. */
 public final class Measures {
@@ -26,6 +28,9 @@ public final class Measures {
 		Stats s = w.stats;
 		int landed = w.landed().size();
 		s.landedRealmMonths += landed;
+		for (Realm r : w.landed()) {
+			Persons.temper(w, r).forEach(t -> s.temperMonths[t.ordinal()]++);
+		}
 		if (w.monthOfYear() != WorldTuning.MONTHS_PER_YEAR) {
 			return;
 		}
@@ -152,6 +157,29 @@ public final class Measures {
 					count(w, e -> e instanceof Event.TroubleBegan x && x.kind() == kind) * century));
 		}
 		out.add(untargeted("troubles standing, yearly mean", troublesStanding(w)));
+		temper(s, out);
+	}
+
+	/** Design stage 9, 5.3: what rulers did by temper, and the share of each trait among rulers. */
+	private static void temper(Stats s, List<Measurement> out) {
+		for (Trait t : List.of(Trait.BOLD, Trait.CAUTIOUS)) {
+			out.add(untargeted("wars declared per 100 realm-years, " + t, perCentury(s.warsUnder, s.temperMonths, t)));
+		}
+		for (Trait t : List.of(Trait.TRUSTING, Trait.SUSPICIOUS)) {
+			out.add(untargeted("alliances per 100 realm-years, " + t, perCentury(s.alliancesUnder, s.temperMonths, t)));
+		}
+		for (int people = 0; people < WorldTuning.WILD_PEOPLE; people++) {
+			for (Trait t : Trait.values()) {
+				int rulers = s.rulersOf[people];
+				out.add(untargeted("people " + people + ": rulers " + t + " (%)",
+						rulers == 0 ? 0 : WorldTuning.PERCENT * s.rulerTraits[people][t.ordinal()] / rulers));
+			}
+		}
+	}
+
+	private static double perCentury(int[] count, long[] months, Trait t) {
+		long m = months[t.ordinal()];
+		return m == 0 ? 0 : count[t.ordinal()] * WorldTuning.CENTURY_YEARS * WorldTuning.MONTHS_PER_YEAR / (double) m;
 	}
 
 	/** The troubles standing at each year's end, from the events, averaged over the years. */

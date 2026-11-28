@@ -23,7 +23,7 @@ public final class Succession {
 
 	/** The law of the realm's house's people; HORDE, COMPANY and REBELS follow NONE. */
 	public static Law law(World w, Realm r) {
-		return r.kind.landed() ? PeopleTuning.LAW[w.houses.get(r.house).people()] : Law.NONE;
+		return r.kind.landed() ? WorldTuning.LAW[w.houses.get(r.house).people()] : Law.NONE;
 	}
 
 	/** The heir by the realm's law (b.3), or null. */

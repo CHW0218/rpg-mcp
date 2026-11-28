@@ -1,8 +1,13 @@
 package lore.strategic.gen;
 
+import java.util.ArrayList;
+import java.util.List;
 import lore.strategic.model.Province;
 import lore.strategic.model.SeededDice;
+import lore.strategic.model.Value;
+import lore.strategic.model.Ways;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 import lore.strategic.shared.Ambitions;
 import lore.strategic.shared.Names;
 
@@ -19,11 +24,33 @@ public final class WorldGen {
 		World w = new World(seed, new SeededDice(seed), crisisYear);
 		Landscape.shape(w);
 		Homelands.settle(w);
+		ways(w);
 		RealmSetup.found(w);
 		Ambitions.chooseAll(w);
 		name(w);
 		w.stats.recordOwners(0, w.provinces);
 		return w;
+	}
+
+	/**
+	 * Each people's ways: the value its law of succession fixes, then the other honours and the
+	 * scorns drawn from the rest (design stage 9, 5.1).
+	 */
+	private static void ways(World w) {
+		for (int people = 0; people < WorldTuning.PEOPLES; people++) {
+			Value fixed = WorldTuning.LAW_HONOURS[WorldTuning.LAW[people].ordinal()];
+			List<Value> rest = new ArrayList<>(List.of(Value.values()));
+			rest.remove(fixed);
+			List<Value> honours = new ArrayList<>(List.of(fixed));
+			List<Value> scorns = new ArrayList<>();
+			while (honours.size() < WorldTuning.HONOURED) {
+				honours.add(rest.remove(w.dice.d(rest.size()) - 1));
+			}
+			while (scorns.size() < WorldTuning.SCORNED) {
+				scorns.add(rest.remove(w.dice.d(rest.size()) - 1));
+			}
+			w.ways[people] = new Ways(List.copyOf(honours), List.copyOf(scorns));
+		}
 	}
 
 	/**

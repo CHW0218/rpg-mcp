@@ -1,15 +1,23 @@
 package lore.strategic.shared;
 
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
 import lore.strategic.model.Dice;
 import lore.strategic.model.House;
 import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
+import lore.strategic.model.Trait;
+import lore.strategic.model.Value;
+import lore.strategic.model.Ways;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 
 /**
- * Creating people (spec 2.4). Dice order for every person: age (if rolled), mil, dip, adm, zealot,
- * name.
+ * Creating people (spec 2.4). Dice order for every person: age (if rolled), mil, dip, adm, temper,
+ * zealot, name.
  */
 public final class Persons {
 	private Persons() {
@@ -23,7 +31,7 @@ public final class Persons {
 	/** A ruler of the given age: three rolled stats and the zealot roll. */
 	public static Person ruler(World w, int people, int age) {
 		Person p = rolled(w, people, age, stat(w.dice));
-		p.zealot = w.dice.chance(WorldTuning.ZEALOT_CHANCE);
+		p.zealot = zealot(w, p);
 		p.name = Names.person(w, people);
 		return p;
 	}
@@ -38,13 +46,17 @@ public final class Persons {
 	/** A KINGDOM's general: aged 25 + d15, mil d6, then an ambition. */
 	public static Person general(World w, int people) {
 		Person p = leader(w, people, w.dice.d(WorldTuning.GENERAL_MIL_DIE));
-		p.ambition = ambition(w.dice);
+		p.ambition = ambition(w.dice, p);
 		return p;
 	}
 
-	/** d4 - 1 (stage 1 spec b.1). */
-	public static int ambition(Dice dice) {
-		return dice.d(WorldTuning.AMBITION_DIE) - WorldTuning.AMBITION_OFFSET;
+	/**
+	 * d4 - 1 (stage 1 spec b.1), +1 if restless and -1 if content, within 0 to 3 (stage 9, 5.2).
+	 */
+	public static int ambition(Dice dice, Person p) {
+		int rolled = dice.d(WorldTuning.AMBITION_DIE) - WorldTuning.AMBITION_OFFSET;
+		return Math.clamp(rolled + WorldTuning.AMBITION_TEMPER[side(p.temper, Trait.RESTLESS)], 0,
+				WorldTuning.AMBITION_MAX);
 	}
 
 	/** A new member of the realm's house; an adult also has an ambition (stage 1 spec b.1). */
@@ -53,7 +65,7 @@ public final class Persons {
 		p.house = r.house;
 		p.parent = parent;
 		if (age >= WorldTuning.ADULT_AGE) {
-			p.ambition = ambition(w.dice);
+			p.ambition = ambition(w.dice, p);
 		}
 		r.kin.add(p.id);
 		return p;
@@ -81,7 +93,57 @@ public final class Persons {
 		p.mil = mil;
 		p.dip = stat(w.dice);
 		p.adm = stat(w.dice);
+		temper(w, p);
 		return p;
+	}
+
+	/**
+	 * Three of the eight pairs by the dice; in each, the first side at even odds, tilted 0.2 toward
+	 * a trait its people honours and away from one it scorns (design stage 9, 5.1).
+	 */
+	private static void temper(World w, Person p) {
+		List<Integer> pairs = new ArrayList<>(IntStream.range(0, Trait.values().length / 2).boxed().toList());
+		for (int i = 0; i < WorldTuning.TEMPER_PAIRS; i++) {
+			int pair = pairs.remove(w.dice.d(pairs.size()) - 1);
+			Trait first = Trait.values()[2 * pair];
+			Trait second = Trait.values()[2 * pair + 1];
+			Ways ways = w.ways[p.people];
+			double odds = WorldTuning.EVEN_ODDS + tilt(ways, first) - tilt(ways, second);
+			p.temper.add(w.dice.chance(odds) ? first : second);
+		}
+	}
+
+	private static double tilt(Ways ways, Trait t) {
+		long honoured = ways.honours().stream().filter(v -> leaning(v) == t).count();
+		long scorned = ways.scorns().stream().filter(v -> leaning(v) == t).count();
+		return WorldTuning.TILT * (honoured - scorned);
+	}
+
+	private static Trait leaning(Value v) {
+		return WorldTuning.LEANING[v.ordinal()];
+	}
+
+	/**
+	 * The temper of the realm's ruler; a realm with no ruler or in regency has none (stage 9, 5.2).
+	 */
+	public static Set<Trait> temper(World w, Realm r) {
+		Person ruler = w.person(r.ruler);
+		return ruler == null || r.regency ? EnumSet.noneOf(Trait.class) : ruler.temper;
+	}
+
+	/** The index into a "by side" table: 0 holds the trait, 1 the other of its pair, 2 neither. */
+	public static int side(Set<Trait> temper, Trait t) {
+		return temper.contains(t) ? 0 : temper.contains(Trait.values()[t.ordinal() ^ 1]) ? 1 : 2;
+	}
+
+	/** The side of the realm's ruler. */
+	public static int side(World w, Realm r, Trait t) {
+		return side(temper(w, r), t);
+	}
+
+	/** The zealot roll at crowning, doubled for the devout. */
+	private static boolean zealot(World w, Person p) {
+		return w.dice.chance(WorldTuning.ZEALOT_CHANCE * WorldTuning.ZEALOT_TEMPER[side(p.temper, Trait.DEVOUT)]);
 	}
 
 	/**
@@ -89,7 +151,7 @@ public final class Persons {
 	 * zealot flag.
 	 */
 	public static void crown(World w, Realm r, Person p) {
-		p.zealot = w.dice.chance(WorldTuning.ZEALOT_CHANCE);
+		p.zealot = zealot(w, p);
 		Changes.ruler(w, r, p);
 	}
 }

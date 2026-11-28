@@ -3,9 +3,11 @@ package lore.strategic.war;
 import java.util.ArrayList;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
+import lore.strategic.model.Trait;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Persons;
 
 /** Tick step 9 (spec 8.4): the war score and when a war ends. */
 public final class Peace {
@@ -32,11 +34,11 @@ public final class Peace {
 		int age = w.month - war.start;
 		Realm defender = w.realm(war.defender);
 		boolean longWar = age >= WarTuning.LONG_WAR_MONTHS;
-		if (score >= WarTuning.WIN_SCORE_MIN && (score >= WarTuning.DECISIVE_SCORE || longWar
-				|| defender.exhaustion >= WarTuning.WEARY_EXHAUSTION)) {
+		if (score >= WarTuning.WIN_SCORE_MIN
+				&& (score >= WarTuning.DECISIVE_SCORE || longWar || defender.exhaustion >= yields(w, defender))) {
 			PeaceTerms.attackerWins(w, war, score);
-		} else if (score <= -WarTuning.WIN_SCORE_MIN && (score <= -WarTuning.DECISIVE_SCORE || longWar
-				|| attacker.exhaustion >= WarTuning.WEARY_EXHAUSTION)) {
+		} else if (score <= -WarTuning.WIN_SCORE_MIN
+				&& (score <= -WarTuning.DECISIVE_SCORE || longWar || attacker.exhaustion >= yields(w, attacker))) {
 			PeaceTerms.defenderWins(w, war, -score);
 		} else if ((age >= WarTuning.WHITE_PEACE_MONTHS && Math.abs(score) < WarTuning.WIN_SCORE_MIN)
 				|| (attacker.exhaustion >= WarTuning.WHITE_PEACE_EXHAUSTION
@@ -49,6 +51,11 @@ public final class Peace {
 				PeaceTerms.whitePeace(w, war);
 			}
 		}
+	}
+
+	/** The exhaustion at which a losing leader accepts defeat: 8, +3 if proud, -2 if humble. */
+	private static double yields(World w, Realm r) {
+		return WarTuning.WEARY_EXHAUSTION + WarTuning.YIELD_TEMPER[Persons.side(w, r, Trait.PROUD)];
 	}
 
 	/** clamp(occupation score + battle score, -100, 100). */
