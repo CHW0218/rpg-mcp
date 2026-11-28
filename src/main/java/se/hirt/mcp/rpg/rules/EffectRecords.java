@@ -60,9 +60,21 @@ public final class EffectRecords {
 		HIT, MISS
 	}
 
-	/** Capabilities the game master reads; none of them changes a roll the engine makes. */
+	/**
+	 * Capabilities: the engine skips Opportunity Attacks against a creature that moves out of reach
+	 * with {@code NO_OPPORTUNITY_ATTACKS_WHEN_LEAVING}; the rest the game master reads.
+	 */
 	public enum Flag {
-		AMPHIBIOUS, SPIDER_CLIMB
+		AMPHIBIOUS,
+		SPIDER_CLIMB,
+		NO_OPPORTUNITY_ATTACKS_WHEN_LEAVING,
+		FLYBY,
+		BREATHES_ONLY_WATER,
+		AMORPHOUS,
+		IMMUTABLE_FORM,
+		SIEGE_MONSTER,
+		ICE_WALK,
+		WEB_WALKER
 	}
 
 	public sealed interface Rec permits Modifier, On, HasFlag {
@@ -77,7 +89,7 @@ public final class EffectRecords {
 	public record HasFlag(Flag flag) implements Rec {
 	}
 
-	public sealed interface Effect permits Save, Condition, Damage {
+	public sealed interface Effect permits Save, Condition, Damage, Status {
 	}
 
 	/**
@@ -86,7 +98,12 @@ public final class EffectRecords {
 	public record Save(Ability ability, Integer dc, List<Condition> onFail) implements Effect {
 	}
 
-	public record Condition(String name, String maxSize, Integer escapeDc) implements Effect {
+	/** A condition; {@code untilSourceTurn}: it ends at the start of the source's next turn. */
+	public record Condition(String name, String maxSize, Integer escapeDc, boolean untilSourceTurn) implements Effect {
+	}
+
+	/** A speed change that ends at the start of the source's next turn; one of a name at a time. */
+	public record Status(String name, int speed) implements Effect {
 	}
 
 	/**
@@ -96,7 +113,8 @@ public final class EffectRecords {
 	public record Damage(TreeMap<Integer, String> dice, String type) implements Effect {
 	}
 
-	public sealed interface Pred permits AllyWithin, Within, Bloodied, WeaponHas, RollHas, WearingArmor, All, Any, Not {
+	public sealed interface Pred permits AllyWithin, Within, Bloodied, WeaponHas, RollHas, WearingArmor, SourceIsSpell,
+			Charged, TargetSizeAtMost, All, Any, Not {
 	}
 
 	public record AllyWithin(int feet) implements Pred {
@@ -118,6 +136,20 @@ public final class EffectRecords {
 	}
 
 	public record WearingArmor() implements Pred {
+	}
+
+	/** The saving throw is against a spell. */
+	public record SourceIsSpell() implements Pred {
+	}
+
+	/**
+	 * On the grid, the bearer's last act this round was a straight move of this many feet toward
+	 * the target.
+	 */
+	public record Charged(int feet) implements Pred {
+	}
+
+	public record TargetSizeAtMost(String size) implements Pred {
 	}
 
 	public record All(List<Pred> of) implements Pred {
@@ -172,7 +204,13 @@ public final class EffectRecords {
 					effects(m.get("on_fail")).stream().map(Condition.class::cast).toList());
 			case "condition" ->
 				new Condition(upper(m.get("name")), m.get("max_size") == null ? null : upper(m.get("max_size")),
-						m.get("escape_dc") instanceof Number n ? n.intValue() : null);
+						m.get("escape_dc") instanceof Number n ? n.intValue() : null, untilSourceTurn(m.get("until")));
+			case "status" -> {
+				if (!untilSourceTurn(m.get("until"))) {
+					throw new IllegalArgumentException("a status ends at source_turn_start");
+				}
+				yield new Status(String.valueOf(m.get("name")), ((Number) m.get("speed")).intValue());
+			}
 			case "damage" -> new Damage(dice(m.get("dice")), String.valueOf(m.get("type")));
 			default -> throw new IllegalArgumentException("unknown effect " + e.getKey());
 			});
@@ -189,6 +227,14 @@ public final class EffectRecords {
 			throw new IllegalArgumentException("a DC is a number or 8+mod+pb: " + dc);
 		}
 		return null;
+	}
+
+	/** The one turn bound a record states: the start of the source's next turn. */
+	private static boolean untilSourceTurn(Object until) {
+		if (until != null && !"source_turn_start".equals(until)) {
+			throw new IllegalArgumentException("until is source_turn_start: " + until);
+		}
+		return until != null;
 	}
 
 	private static TreeMap<Integer, String> dice(Object dice) {
@@ -219,6 +265,9 @@ public final class EffectRecords {
 		case "weapon_has" -> new WeaponHas(String.valueOf(v));
 		case "roll" -> new RollHas(Op.valueOf(upper(v)));
 		case "wearing_armor" -> new WearingArmor();
+		case "source_is_spell" -> new SourceIsSpell();
+		case "charged" -> new Charged(((Number) v).intValue());
+		case "target_size_at_most" -> new TargetSizeAtMost(upper(v));
 		case "all" -> new All(((List<?>) v).stream().map(EffectRecords::pred).toList());
 		case "any" -> new Any(((List<?>) v).stream().map(EffectRecords::pred).toList());
 		case "not" -> new Not(pred(v));

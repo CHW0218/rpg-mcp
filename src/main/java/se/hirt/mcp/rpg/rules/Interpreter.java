@@ -32,6 +32,9 @@ import se.hirt.mcp.rpg.character.Origins;
 import se.hirt.mcp.rpg.character.RuntimeService;
 import se.hirt.mcp.rpg.content.RulesData;
 import se.hirt.mcp.rpg.maps.GridCombat;
+import se.hirt.mcp.rpg.maps.SceneService;
+import se.hirt.mcp.rpg.spatial.Geometry.Footprint;
+import se.hirt.mcp.rpg.spatial.SpatialRules;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.progression.ClassFeatures;
@@ -73,13 +76,19 @@ public final class Interpreter {
 	 * bearer), whether they are within 5 feet, the weapon, the attack roll's mode, worn armor.
 	 */
 	public record Situation(Tx tx, RulesData rules, Long encounterId, Row self, Row other, boolean close,
-			Set<String> weapon, Op mode, boolean armored) {
+			Set<String> weapon, Op mode, boolean armored, boolean spell) {
 		Situation turned() {
-			return new Situation(tx, rules, encounterId, other, self, close, weapon, mode, armored);
+			return new Situation(tx, rules, encounterId, other, self, close, weapon, mode, armored, spell);
 		}
 	}
 
-	record Test(boolean holds, String why) {
+	/**
+	 * A predicate's answer; {@code untold} says why it cannot be told here (then it does not hold).
+	 */
+	record Test(boolean holds, String why, String untold) {
+		Test(boolean holds, String why) {
+			this(holds, why, null);
+		}
 	}
 
 	private Interpreter() {
@@ -115,6 +124,13 @@ public final class Interpreter {
 				EffectRecords.records(entry.get("effects")), level, key == null ? key(name) : key, role);
 	}
 
+	/** The name of the creature's source that carries the flag (Agile), if one does. */
+	public static Optional<String> flagged(Tx tx, RulesData rules, Row c, Flag flag) {
+		return sources(tx, rules, c).stream()
+				.filter(src -> src.records().stream().anyMatch(r -> r instanceof HasFlag f && f.flag() == flag))
+				.map(Source::name).findFirst();
+	}
+
 	/** The attacker's and the target's records on one attack roll. */
 	public static Tilt attack(Situation s) {
 		var t = new ArrayList<>(List.of(tilt(Target.ATTACK, null, Side.SELF, s),
@@ -123,9 +139,10 @@ public final class Interpreter {
 	}
 
 	/** The bearer's records on its own saving throw, ability check or Armor Class. */
-	public static Tilt own(Tx tx, RulesData rules, Row c, Target target, Ability ability, boolean armored) {
+	public static Tilt own(
+		Tx tx, RulesData rules, Row c, Target target, Ability ability, boolean armored, boolean spell) {
 		return tilt(target, ability, Side.SELF,
-				new Situation(tx, rules, null, c, null, false, Set.of(), null, armored));
+				new Situation(tx, rules, null, c, null, false, Set.of(), null, armored, spell));
 	}
 
 	private static Tilt tilt(Target target, Ability ability, Side side, Situation s) {
@@ -139,6 +156,9 @@ public final class Interpreter {
 					continue;
 				}
 				Test t = test(m.when(), s);
+				if (t.untold() != null) {
+					because.add(new Because(src.name(), "not applied", t.untold()));
+				}
 				if (!t.holds()) {
 					continue;
 				}
@@ -170,6 +190,8 @@ public final class Interpreter {
 		Tx tx = s.tx();
 		return switch (p) {
 		case null -> new Test(true, "");
+		case AllyWithin a when s.encounterId() == null ->
+			new Test(false, "", "outside an encounter: whether an ally is beside the target is the GM's to rule");
 		case AllyWithin a ->
 			allyWithin(s, a.feet()).map(n -> new Test(true, n + " is beside the target")).orElse(new Test(false, ""));
 		case Within w -> new Test(s.close(), s.close() ? "attacker within 5 feet" : "attacker beyond 5 feet");
@@ -179,15 +201,24 @@ public final class Interpreter {
 		case RollHas r ->
 			new Test(r.mode() == s.mode(), r.mode() == s.mode() && r.mode() == Op.ADV ? "advantage on the attack" : "");
 		case WearingArmor a -> new Test(s.armored(), "");
+		case SourceIsSpell a -> new Test(s.spell(), "against a spell");
+		case Charged c -> charged(s, c.feet());
+		case TargetSizeAtMost z -> new Test(SIZES.indexOf(size(s.rules(), s.other())) <= SIZES.indexOf(z.size()), "");
 		case All a -> {
 			var tests = a.of().stream().map(x -> test(x, s)).toList();
+			boolean no = tests.stream().anyMatch(t -> !t.holds() && t.untold() == null);
 			yield new Test(tests.stream().allMatch(Test::holds),
-					String.join(", ", tests.stream().map(Test::why).filter(w -> !w.isEmpty()).toList()));
+					String.join(", ", tests.stream().map(Test::why).filter(w -> !w.isEmpty()).toList()),
+					no ? null : tests.stream().map(Test::untold).filter(Objects::nonNull).findFirst().orElse(null));
 		}
-		case Any a -> a.of().stream().map(x -> test(x, s)).filter(Test::holds).findFirst().orElse(new Test(false, ""));
+		case Any a -> {
+			var tests = a.of().stream().map(x -> test(x, s)).toList();
+			yield tests.stream().filter(Test::holds).findFirst()
+					.orElse(tests.stream().filter(t -> t.untold() != null).findFirst().orElse(new Test(false, "")));
+		}
 		case Not n -> {
 			Test t = test(n.of(), s);
-			yield new Test(!t.holds(), t.holds() ? "" : t.why());
+			yield t.untold() != null ? t : new Test(!t.holds(), t.holds() ? "" : t.why());
 		}
 		};
 	}
@@ -199,9 +230,6 @@ public final class Interpreter {
 	 */
 	private static Optional<String> allyWithin(Situation s, int feet) {
 		Tx tx = s.tx();
-		if (s.encounterId() == null) {
-			return Optional.empty();
-		}
 		Row encounter = tx.get("encounter", s.encounterId());
 		Row self = participant(tx, s.encounterId(), s.self().id());
 		Row other = participant(tx, s.encounterId(), s.other().id());
@@ -221,6 +249,34 @@ public final class Interpreter {
 			}
 		}
 		return Optional.empty();
+	}
+
+	/**
+	 * Whether the bearer's last act this round was a move of at least {@code feet} in a straight
+	 * line toward the other creature (on the grid: every step brought it 5 feet closer).
+	 */
+	private static Test charged(Situation s, int feet) {
+		Tx tx = s.tx();
+		Row encounter = tx.get("encounter", s.encounterId());
+		if (!GridCombat.isGrid(encounter)) {
+			return new Test(false, "", "no map: whether " + s.self().str("name") + " charged is the GM's to rule");
+		}
+		Row last = tx.queryOne("SELECT * FROM encounter_log WHERE encounter_id = ? AND actor_character_id = ? "
+				+ "ORDER BY id DESC LIMIT 1", s.encounterId(), s.self().id()).orElse(null);
+		if (last == null || !"MOVE".equals(last.str("kind")) || last.lng("round") != encounter.lng("round")
+				|| !(last.map("payload_json").get("from_ft") instanceof List<?> from)) {
+			return new Test(false, "");
+		}
+		Footprint to = SceneService.footprint(GridCombat.actor(tx, encounter, s.self().id()));
+		Footprint start = to
+				.at(SceneService.point(((Number) from.get(0)).doubleValue(), ((Number) from.get(1)).doubleValue()));
+		Footprint target = SceneService.footprint(GridCombat.actor(tx, encounter, s.other().id()));
+		long moved = Math.max(Math.abs(to.origin().x() - start.origin().x()),
+				Math.abs(to.origin().y() - start.origin().y()));
+		boolean straight = moved == ((List<?>) last.map("payload_json").get("path_ft")).size() * 60L
+				&& SpatialRules.distance(start, target) - SpatialRules.distance(to, target) == moved;
+		return new Test(straight && moved >= feet * 12L,
+				s.self().str("name") + " moved " + moved / 12 + " feet straight toward " + s.other().str("name"));
 	}
 
 	/** A creature's size: its stat block's, else Medium. */

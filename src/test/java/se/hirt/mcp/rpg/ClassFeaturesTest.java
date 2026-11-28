@@ -78,7 +78,7 @@ class ClassFeaturesTest {
 	}
 
 	/** A Scout companion taking its first class level, with the given extra level-up choices. */
-	private static String classed(Engine engine, String campaign, String cls, Map<String, Object> extra) {
+	static String classed(Engine engine, String campaign, String cls, Map<String, Object> extra) {
 		String npc = (String) engine.runtime()
 				.materialize(op(), campaign, "Scout", cls + " Scout", null, null, null, null, false).get("character");
 		Map<String, Object> skillChoices = m(

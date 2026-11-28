@@ -1,7 +1,7 @@
 {
   "kind": "RULE",
   "citation": "SRD 5.2.1, Equipment - Mastery Properties (p.90)",
-  "verify": "Text copied from the SRD 5.2.1 PDF (pdftotext) on 2026-11-28. Graze and Topple carry effect records the engine applies; the others are text for the GM.",
+  "verify": "Text copied from the SRD 5.2.1 PDF (pdftotext) on 2026-11-28. Graze, Slow and Topple carry effect records the engine applies; the others are text for the GM.",
   "entries": [
     {
       "id": "srd5e:rule/cleave",
@@ -75,7 +75,23 @@
         "summary": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn't exceed 10 feet.",
         "text": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn't exceed 10 feet.",
         "text_is_paraphrase": false,
-        "tag": "MASTERY"
+        "tag": "MASTERY",
+        "effects": [
+          {
+            "on": {
+              "event": "hit",
+              "do": [
+                {
+                  "status": {
+                    "name": "slow",
+                    "speed": -10,
+                    "until": "source_turn_start"
+                  }
+                }
+              ]
+            }
+          }
+        ]
       }
     },
     {

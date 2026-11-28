@@ -135,10 +135,10 @@ class EffectsTest {
 
 	/**
 	 * Boar (SRD 5.2.1): "While Bloodied, the boar has Advantage on attack rolls"; the Gore's charge
-	 * rider has no record and comes back as text.
+	 * rider holds only after a charge.
 	 */
 	@Test
-	void aBloodiedBoarAttacksWithAdvantageAndItsChargeIsLeftAsText() throws Exception {
+	void aBloodiedBoarAttacksWithAdvantageAndWithoutAChargeItsGoreIsPlain() throws Exception {
 		try (Engine engine = TestCampaigns.engine(TestCampaigns.tempDb("effects-boar"))) {
 			Fight f = fight(engine, "Boar", 5);
 			engine.runtime().applyRuntimeChange(op(), f.campaign, f.creature,
@@ -148,9 +148,8 @@ class EffectsTest {
 			assertEquals("ADVANTAGE", gore.get("advantage"));
 			assertEquals(Map.of("source", "Bloodied Fury", "effect", "adv", "because", "Boar 1 is Bloodied"),
 					list(gore.get("because")).get(0));
-			assertEquals(List.of("Boar 1, Gore: If the target is a Medium or smaller creature and the boar moved 20+"
-					+ " feet straight toward it immediately before the hit, the target takes an extra 3 (1d6) Piercing"
-					+ " damage and has the Prone condition."), gore.get("unmodelled"));
+			assertNull(gore.get("on_hit"), "the boar did not charge");
+			assertNull(gore.get("unmodelled"));
 		}
 	}
 
@@ -218,8 +217,13 @@ class EffectsTest {
 						text.add(a.get("name") + " (rider)");
 				}
 			}
-			if (p.get("multiattack") instanceof Map<?, ?> multi)
+			if (p.get("multiattack") instanceof Map<?, ?> multi) {
 				counts.merge("multiattack " + (multi.get("attacks") != null ? "records" : "text"), 1, Integer::sum);
+				if (multi.get("attacks") != null)
+					assertEquals(multi.get("count"),
+							list(multi.get("attacks")).stream().mapToInt(x -> ((Number) x.get("n")).intValue()).sum(),
+							e.get("name") + ": count is the attacks'");
+			}
 			if (WORLD_TABLE.contains(e.get("name").toString()))
 				worldText.put(e.get("name").toString(), text);
 		}
@@ -232,9 +236,17 @@ class EffectsTest {
 		assertEquals(9, counts.get("rules.json entries with records"), "the nine conditions of design §4 step 5");
 	}
 
-	private record Fight(Engine engine, String campaign, String encounter, String creature, ScriptedRollService dice) {
+	record Fight(Engine engine, String campaign, String encounter, String creature, ScriptedRollService dice) {
 		Map<String, Object> attack(Map<String, Object> action) {
 			return engine.encounters().perform(op(), campaign, encounter, creature, action, false);
+		}
+
+		String ally() {
+			return "character:" + (Long.parseLong(creature.substring("character:".length())) + 1);
+		}
+
+		String conditions(String ref) {
+			return String.valueOf(engine.characters().characterSheet(campaign, ref, "PLAY").get("conditions"));
 		}
 
 		String name(String ref) {
@@ -246,7 +258,7 @@ class EffectsTest {
 	 * The party's first character against a creature (and an ally of it beside the target) at a
 	 * distance.
 	 */
-	private static Fight fight(Engine engine, String creature, int feet, String ... allies) throws Exception {
+	static Fight fight(Engine engine, String creature, int feet, String ... allies) throws Exception {
 		String campaign = TestCampaigns.committedCampaign(engine);
 		engine.sessions().bootstrap(op(), campaign, null);
 		String foe = (String) engine.runtime()
@@ -274,12 +286,12 @@ class EffectsTest {
 	}
 
 	@SuppressWarnings("unchecked")
-	private static Map<String, Object> m(Object o) {
+	static Map<String, Object> m(Object o) {
 		return (Map<String, Object>) o;
 	}
 
 	@SuppressWarnings("unchecked")
-	private static List<Map<String, Object>> list(Object o) {
+	static List<Map<String, Object>> list(Object o) {
 		return o == null ? List.of() : (List<Map<String, Object>>) o;
 	}
 }

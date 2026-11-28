@@ -595,15 +595,20 @@ public final class Effects {
 		return converted;
 	}
 
-	/** Older unbound start-of-turn durations follow their recipient's next reached turn. */
+	/**
+	 * Ends the durations bound to the start of this participant's turn: its own (older unbound ones
+	 * included) and those it laid on other creatures ("until the start of the wolf's next turn").
+	 */
 	public static int expireAtTurnStart(Tx tx, long encounterId, long participantId) {
 		int removed = 0;
+		long characterId = tx.get("encounter_participant", participantId).lng("character_id");
 		for (Row e : tx.query(
-				"SELECT * FROM active_effect WHERE character_id = (SELECT character_id FROM encounter_participant WHERE id = ? AND encounter_id = ?) AND duration_json IS NOT NULL",
-				participantId, encounterId)) {
+				"SELECT * FROM active_effect WHERE campaign_id = (SELECT campaign_id FROM encounter WHERE id = ?) AND duration_json IS NOT NULL ORDER BY id",
+				encounterId)) {
 			Map<String, Object> d = e.map("duration_json");
-			if ("START_OF_TURN".equals(d.get("until")) && matchesScope(d.get("encounter"), encounterId)
-					&& matchesScope(d.get("participant"), participantId)) {
+			boolean bound = e.lng("character_id") == characterId ? matchesScope(d.get("participant"), participantId)
+					: d.get("participant") instanceof Number n && n.longValue() == participantId;
+			if ("START_OF_TURN".equals(d.get("until")) && matchesScope(d.get("encounter"), encounterId) && bound) {
 				end(tx, e);
 				removed++;
 			}

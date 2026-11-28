@@ -1563,7 +1563,12 @@
     "traits": [
      {
       "name": "Ice Walk",
-      "text": "The dragon can move across and climb icy surfaces without needing to make an ability check. Additionally, Difficult Terrain composed of ice or snow doesn't cost it extra movement."
+      "text": "The dragon can move across and climb icy surfaces without needing to make an ability check. Additionally, Difficult Terrain composed of ice or snow doesn't cost it extra movement.",
+      "effects": [
+       {
+        "flag": "ice_walk"
+       }
+      ]
      },
      {
       "name": "Legendary Resistance",
@@ -1741,7 +1746,7 @@
         "type": "thunder"
        }
       ],
-      "text": "Strength Saving Throw: DC 13, one Medium or smaller creature in the elemental's space. Failure: 24 (4d10 + 2) Thunder damage, and the target is pushed up to 20 feet straight away from the elemental and has the Prone condition. Success: Half damage only. Animated Objects"
+      "text": "Strength Saving Throw: DC 13, one Medium or smaller creature in the elemental's space. Failure: 24 (4d10 + 2) Thunder damage, and the target is pushed up to 20 feet straight away from the elemental and has the Prone condition. Success: Half damage only."
      }
     ]
    }
@@ -2239,7 +2244,7 @@
      },
      {
       "name": "Scorching Sands",
-      "text": "Dexterity Saving Throw: DC 20, one creature the dragon can see within 120 feet. Failure: 36 (8d8) Fire damage, and the target's Speed is halved until the end of its next turn. Failure or Success: The dragon can't take this action again until the start of its next turn. Bronze Dragons"
+      "text": "Dexterity Saving Throw: DC 20, one creature the dragon can see within 120 feet. Failure: 36 (8d8) Fire damage, and the target's Speed is halved until the end of its next turn. Failure or Success: The dragon can't take this action again until the start of its next turn."
      }
     ],
     "legendary_action_uses": 3,
@@ -2401,7 +2406,7 @@
      },
      {
       "name": "Thunderclap",
-      "text": "Constitution Saving Throw: DC 22, each creature in a 20-foot-radius Sphere centered on a point the dragon can see within 120 feet. Failure: 13 (3d8) Thunder damage, and the target has the Deafened condition until the end of its next turn. Bugbears"
+      "text": "Constitution Saving Throw: DC 22, each creature in a 20-foot-radius Sphere centered on a point the dragon can see within 120 feet. Failure: 13 (3d8) Thunder damage, and the target has the Deafened condition until the end of its next turn."
      }
     ],
     "legendary_action_uses": 3,
@@ -3151,7 +3156,7 @@
      },
      {
       "name": "Pounce",
-      "text": "The dragon moves up to half its Speed, and it makes one Rend attack. Skeletons"
+      "text": "The dragon moves up to half its Speed, and it makes one Rend attack."
      }
     ],
     "legendary_action_uses": 3,
@@ -3215,7 +3220,12 @@
     "traits": [
      {
       "name": "Ice Walk",
-      "text": "The dragon can move across and climb icy surfaces without needing to make an ability check. Additionally, Difficult Terrain composed of ice or snow doesn't cost it extra movement."
+      "text": "The dragon can move across and climb icy surfaces without needing to make an ability check. Additionally, Difficult Terrain composed of ice or snow doesn't cost it extra movement.",
+      "effects": [
+       {
+        "flag": "ice_walk"
+       }
+      ]
      },
      {
       "name": "Legendary Resistance",
@@ -3871,7 +3881,19 @@
     "traits": [
      {
       "name": "Magic Resistance",
-      "text": "The archmage has Advantage on saving throws against spells and other magical effects."
+      "text": "The archmage has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -4016,7 +4038,22 @@
         "type": "poison"
        }
       ],
-      "text": ", and the target has the Poisoned condition until the start of the assassin's next turn."
+      "text": ", and the target has the Poisoned condition until the start of the assassin's next turn.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "poisoned",
+            "until": "source_turn_start"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Light Crossbow",
@@ -4042,7 +4079,7 @@
      {
       "name": "Cunning Action",
       "kind": "OTHER",
-      "text": "The assassin takes the Dash, Disengage, or Hide action. Awakened Plants"
+      "text": "The assassin takes the Dash, Disengage, or Hide action."
      }
     ]
    }
@@ -4202,8 +4239,7 @@
         "dice": "1d8+2",
         "type": "slashing"
        }
-      ],
-      "text": "Azer"
+      ]
      }
     ]
    }
@@ -4476,11 +4512,23 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The balor has Advantage on saving throws against spells and other magical effects."
+      "text": "The balor has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The balor makes one Flame Whip attack and one Lightning Blade attack.",
      "attacks": [
       {
@@ -4533,7 +4581,7 @@
      {
       "name": "Teleport",
       "kind": "OTHER",
-      "text": "The balor teleports itself or a willing demon within 10 feet of itself up to 60 feet to an unoccupied space the balor can see. Bandits"
+      "text": "The balor teleports itself or a willing demon within 10 feet of itself up to 60 feet to an unoccupied space the balor can see."
      }
     ]
    }
@@ -4766,11 +4814,23 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The devil has Advantage on saving throws against spells and other magical effects."
+      "text": "The devil has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The devil makes one Claws attack and one Tail attack, or it makes two Hurl Flame attacks.",
      "attacks": [
       {
@@ -4992,11 +5052,23 @@
     "traits": [
      {
       "name": "Magic Resistance",
-      "text": "The devil has Advantage on saving throws against spells and other magical effects."
+      "text": "The devil has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The devil makes one Beard attack and one Infernal Glaive attack.",
      "attacks": [
       {
@@ -5217,8 +5289,7 @@
         "dice": "1d12+3",
         "type": "slashing"
        }
-      ],
-      "text": "Black Dragons"
+      ]
      }
     ]
    }
@@ -5447,7 +5518,12 @@
     "traits": [
      {
       "name": "Amorphous",
-      "text": "The pudding can move through a space as narrow as 1 inch without expending extra movement to do so."
+      "text": "The pudding can move through a space as narrow as 1 inch without expending extra movement to do so.",
+      "effects": [
+       {
+        "flag": "amorphous"
+       }
+      ]
      },
      {
       "name": "Corrosive Form",
@@ -5545,7 +5621,7 @@
       "name": "Teleport",
       "recharge": "4-6",
       "kind": "OTHER",
-      "text": "The dog teleports up to 40 feet to an unoccupied space it can see. Blue Dragons"
+      "text": "The dog teleports up to 40 feet to an unoccupied space it can see."
      }
     ]
    }
@@ -5780,7 +5856,37 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Medium or smaller creature and the boar moved 20+ feet straight toward it immediately before the hit, the target takes an extra 3 (1d6) Piercing damage and has the Prone condition."
+      "text": "If the target is a Medium or smaller creature and the boar moved 20+ feet straight toward it immediately before the hit, the target takes an extra 3 (1d6) Piercing damage and has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "medium"
+           }
+          ]
+         },
+         "do": [
+          {
+           "damage": {
+            "dice": "1d6",
+            "type": "piercing"
+           }
+          },
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -5849,11 +5955,23 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The devil has Advantage on saving throws against spells and other magical effects."
+      "text": "The devil has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
-     "count": 2,
+     "count": 3,
      "text": "The devil makes two Claw attacks and one Infernal Sting attack.",
      "attacks": [
       {
@@ -5894,7 +6012,7 @@
         "type": "poison"
        }
       ],
-      "text": ", and the target has the Poisoned condition until the start of the devil's next turn. While Poisoned, the target can't regain Hit Points. Brass Dragons"
+      "text": ", and the target has the Poisoned condition until the start of the devil's next turn. While Poisoned, the target can't regain Hit Points."
      }
     ]
    }
@@ -6149,7 +6267,7 @@
     "xp_value": 200,
     "proficiency_bonus": 2,
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The bear makes one Bite attack and one Claw attack.",
      "attacks": [
       {
@@ -6495,7 +6613,7 @@
      {
       "name": "Leap",
       "kind": "OTHER",
-      "text": "The bulette jumps up to 30 feet by spending 10 feet of movement. Centaur"
+      "text": "The bulette jumps up to 30 feet by spending 10 feet of movement."
      }
     ]
    }
@@ -6772,7 +6890,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The devil has Advantage on saving throws against spells and other magical effects."
+      "text": "The devil has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -6854,7 +6984,7 @@
     "xp_value": 2300,
     "proficiency_bonus": 3,
     "multiattack": {
-     "count": 1,
+     "count": 3,
      "text": "The chimera makes one Ram attack, one Bite attack, and one Claw attack. It can replace the Claw attack with a use of Fire Breath if available.",
      "attacks": [
       {
@@ -7115,11 +7245,28 @@
      },
      {
       "name": "Immutable Form",
-      "text": "The golem can't shape-shift."
+      "text": "The golem can't shape-shift.",
+      "effects": [
+       {
+        "flag": "immutable_form"
+       }
+      ]
      },
      {
       "name": "Magic Resistance",
-      "text": "The golem has Advantage on saving throws against spells and other magical effects."
+      "text": "The golem has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -7211,7 +7358,7 @@
      }
     ],
     "multiattack": {
-     "count": 1,
+     "count": 3,
      "text": "The cloaker makes one Attach attack and two Tail attacks.",
      "attacks": [
       {
@@ -7757,7 +7904,7 @@
       "name": "Divine Aid",
       "uses": "2/Day",
       "kind": "OTHER",
-      "text": "The couatl casts Bless, Lesser Restoration, or Sanctuary, requiring no spell components and using the same spellcasting ability as Spellcasting. Crawling Claw"
+      "text": "The couatl casts Bless, Lesser Restoration, or Sanctuary, requiring no spell components and using the same spellcasting ability as Spellcasting."
      }
     ]
    }
@@ -8194,7 +8341,12 @@
     "traits": [
      {
       "name": "Agile",
-      "text": "The deer doesn't provoke an Opportunity Attack when it moves out of an enemy's reach."
+      "text": "The deer doesn't provoke an Opportunity Attack when it moves out of an enemy's reach.",
+      "effects": [
+       {
+        "flag": "no_opportunity_attacks_when_leaving"
+       }
+      ]
      }
     ],
     "actions": [
@@ -8274,7 +8426,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The deva has Advantage on saving throws against spells and other magical effects."
+      "text": "The deva has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -8459,7 +8623,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The djinni has Advantage on saving throws against spells and other magical effects."
+      "text": "The djinni has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Wishes",
@@ -8954,7 +9130,12 @@
      },
      {
       "name": "Web Walker",
-      "text": "The drider ignores movement restrictions caused by webs, and the drider knows the location of any other creature in contact with the same web."
+      "text": "The drider ignores movement restrictions caused by webs, and the drider knows the location of any other creature in contact with the same web.",
+      "effects": [
+       {
+        "flag": "web_walker"
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -9157,7 +9338,19 @@
     "traits": [
      {
       "name": "Magic Resistance",
-      "text": "The dryad has Advantage on saving throws against spells and other magical effects."
+      "text": "The dryad has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Speak with Beasts and Plants",
@@ -9166,7 +9359,19 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The dryad makes one Vine Lash or Thorn Burst attack, and it can use Spellcasting to cast Charm Monster."
+     "text": "The dryad makes one Vine Lash or Thorn Burst attack, and it can use Spellcasting to cast Charm Monster.",
+     "attacks": [
+      {
+       "name": "Vine Lash",
+       "n": 1
+      }
+     ],
+     "or": [
+      {
+       "replace": "Vine Lash",
+       "with": "Thorn Burst"
+      }
+     ]
     },
     "actions": [
      {
@@ -9410,7 +9615,12 @@
      },
      {
       "name": "Siege Monster",
-      "text": "The elemental deals double damage to objects and structures."
+      "text": "The elemental deals double damage to objects and structures.",
+      "effects": [
+       {
+        "flag": "siege_monster"
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -9528,7 +9738,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The efreeti has Advantage on saving throws against spells and other magical effects."
+      "text": "The efreeti has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Wishes",
@@ -9644,7 +9866,31 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Huge or smaller creature and the elephant moved 20+ feet straight toward it immediately before the hit, the target has the Prone condition."
+      "text": "If the target is a Huge or smaller creature and the elephant moved 20+ feet straight toward it immediately before the hit, the target has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "huge"
+           }
+          ]
+         },
+         "do": [
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ],
     "bonus_actions": [
@@ -9716,7 +9962,37 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Large or smaller creature and the elk moved 20+ feet straight toward it immediately before the hit, the target takes an extra 3 (1d6) Bludgeoning damage and has the Prone condition."
+      "text": "If the target is a Large or smaller creature and the elk moved 20+ feet straight toward it immediately before the hit, the target takes an extra 3 (1d6) Bludgeoning damage and has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "large"
+           }
+          ]
+         },
+         "do": [
+          {
+           "damage": {
+            "dice": "1d6",
+            "type": "bludgeoning"
+           }
+          },
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -9784,7 +10060,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The erinyes has Advantage on saving throws against spells and other magical effects."
+      "text": "The erinyes has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Magic Rope",
@@ -9896,11 +10184,16 @@
      },
      {
       "name": "Web Walker",
-      "text": "The ettercap ignores movement restrictions caused by webs, and the ettercap knows the location of any other creature in contact with the same web."
+      "text": "The ettercap ignores movement restrictions caused by webs, and the ettercap knows the location of any other creature in contact with the same web.",
+      "effects": [
+       {
+        "flag": "web_walker"
+       }
+      ]
      }
     ],
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The ettercap makes one Bite attack and one Claw attack.",
      "attacks": [
       {
@@ -9929,7 +10222,22 @@
         "type": "poison"
        }
       ],
-      "text": ", and the target has the Poisoned condition until the start of the ettercap's next turn."
+      "text": ", and the target has the Poisoned condition until the start of the ettercap's next turn.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "poisoned",
+            "until": "source_turn_start"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Claw",
@@ -10016,7 +10324,7 @@
     "xp_value": 1100,
     "proficiency_bonus": 2,
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The ettin makes one Battleaxe attack and one Morningstar attack.",
      "attacks": [
       {
@@ -10333,7 +10641,12 @@
      },
      {
       "name": "Immutable Form",
-      "text": "The golem can't shape-shift."
+      "text": "The golem can't shape-shift.",
+      "effects": [
+       {
+        "flag": "immutable_form"
+       }
+      ]
      },
      {
       "name": "Lightning Absorption",
@@ -10341,7 +10654,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The golem has Advantage on saving throws against spells and other magical effects."
+      "text": "The golem has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -10411,7 +10736,12 @@
     "traits": [
      {
       "name": "Flyby",
-      "text": "The snake doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+      "text": "The snake doesn't provoke an Opportunity Attack when it flies out of an enemy's reach.",
+      "effects": [
+       {
+        "flag": "flyby"
+       }
+      ]
      }
     ],
     "actions": [
@@ -10607,7 +10937,7 @@
       "name": "War Cry",
       "recharge": "5-6",
       "kind": "OTHER",
-      "text": "The giant or one creature of its choice that can see or hear it gains 16 (2d10 + 5) Temporary Hit Points and has Advantage on attack rolls until the start of the giant's next turn. Fungi"
+      "text": "The giant or one creature of its choice that can see or hear it gains 16 (2d10 + 5) Temporary Hit Points and has Advantage on attack rolls until the start of the giant's next turn."
      }
     ]
    }
@@ -10662,7 +10992,12 @@
     "traits": [
      {
       "name": "Flyby",
-      "text": "The gargoyle doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+      "text": "The gargoyle doesn't provoke an Opportunity Attack when it flies out of an enemy's reach.",
+      "effects": [
+       {
+        "flag": "flyby"
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -11305,7 +11640,37 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Large or smaller creature and the boar moved 20+ feet straight toward it immediately before the hit, the target takes an extra 7 (2d6) Piercing damage and has the Prone condition."
+      "text": "If the target is a Large or smaller creature and the boar moved 20+ feet straight toward it immediately before the hit, the target takes an extra 7 (2d6) Piercing damage and has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "large"
+           }
+          ]
+         },
+         "do": [
+          {
+           "damage": {
+            "dice": "2d6",
+            "type": "piercing"
+           }
+          },
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -11355,7 +11720,22 @@
         "type": "piercing"
        }
       ],
-      "text": ", and the target has the Poisoned condition until the start of the centipede's next turn."
+      "text": ", and the target has the Poisoned condition until the start of the centipede's next turn.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "poisoned",
+            "until": "source_turn_start"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -11545,7 +11925,7 @@
      }
     ],
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The crocodile makes one Bite attack and one Tail attack.",
      "attacks": [
       {
@@ -11739,7 +12119,37 @@
         "type": "radiant"
        }
       ],
-      "text": "If the target is a Huge or smaller creature and the elk moved 20+ feet straight toward it immediately before the hit, the target takes an extra 5 (2d4) Bludgeoning damage and has the Prone condition."
+      "text": "If the target is a Huge or smaller creature and the elk moved 20+ feet straight toward it immediately before the hit, the target takes an extra 5 (2d4) Bludgeoning damage and has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "huge"
+           }
+          ]
+         },
+         "do": [
+          {
+           "damage": {
+            "dice": "2d4",
+            "type": "bludgeoning"
+           }
+          },
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -11943,7 +12353,37 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Large or smaller creature and the goat moved 20+ feet straight toward it immediately before the hit, the target takes an extra 5 (2d4) Bludgeoning damage and has the Prone condition."
+      "text": "If the target is a Large or smaller creature and the goat moved 20+ feet straight toward it immediately before the hit, the target takes an extra 5 (2d4) Bludgeoning damage and has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "large"
+           }
+          ]
+         },
+         "do": [
+          {
+           "damage": {
+            "dice": "2d4",
+            "type": "bludgeoning"
+           }
+          },
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -12190,7 +12630,12 @@
     "traits": [
      {
       "name": "Flyby",
-      "text": "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+      "text": "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach.",
+      "effects": [
+       {
+        "flag": "flyby"
+       }
+      ]
      }
     ],
     "actions": [
@@ -12319,7 +12764,7 @@
     "xp_value": 700,
     "proficiency_bonus": 2,
     "multiattack": {
-     "count": 2,
+     "count": 3,
      "text": "The scorpion makes two Claw attacks and one Sting attack.",
      "attacks": [
       {
@@ -12400,7 +12845,12 @@
     "traits": [
      {
       "name": "Water Breathing",
-      "text": "The seahorse can breathe only underwater."
+      "text": "The seahorse can breathe only underwater.",
+      "effects": [
+       {
+        "flag": "breathes_only_water"
+       }
+      ]
      }
     ],
     "actions": [
@@ -12466,7 +12916,12 @@
     "traits": [
      {
       "name": "Water Breathing",
-      "text": "The shark can breathe only underwater."
+      "text": "The shark can breathe only underwater.",
+      "effects": [
+       {
+        "flag": "breathes_only_water"
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -12545,7 +13000,12 @@
      },
      {
       "name": "Web Walker",
-      "text": "The spider ignores movement restrictions caused by webs, and it knows the location of any other creature in contact with the same web."
+      "text": "The spider ignores movement restrictions caused by webs, and it knows the location of any other creature in contact with the same web.",
+      "effects": [
+       {
+        "flag": "web_walker"
+       }
+      ]
      }
     ],
     "actions": [
@@ -12838,7 +13298,12 @@
     "traits": [
      {
       "name": "Flyby",
-      "text": "The wasp doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+      "text": "The wasp doesn't provoke an Opportunity Attack when it flies out of an enemy's reach.",
+      "effects": [
+       {
+        "flag": "flyby"
+       }
+      ]
      }
     ],
     "actions": [
@@ -13129,7 +13594,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The glabrezu has Advantage on saving throws against spells and other magical effects."
+      "text": "The glabrezu has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -13287,7 +13764,7 @@
      {
       "name": "Parry",
       "kind": "OTHER",
-      "text": "Trigger: The gladiator is hit by a melee attack roll while holding a weapon. Response: The gladiator adds 3 to its AC against that attack, possibly causing it to miss. Gnoll"
+      "text": "Trigger: The gladiator is hit by a melee attack roll while holding a weapon. Response: The gladiator adds 3 to its AC against that attack, possibly causing it to miss."
      }
     ]
    }
@@ -13361,7 +13838,7 @@
       "name": "Rampage",
       "uses": "1/Day",
       "kind": "OTHER",
-      "text": "Immediately after dealing damage to a creature that is already Bloodied, the gnoll moves up to half its Speed, and it makes one Rend attack. Goblins"
+      "text": "Immediately after dealing damage to a creature that is already Bloodied, the gnoll moves up to half its Speed, and it makes one Rend attack."
      }
     ]
    }
@@ -13534,7 +14011,7 @@
      {
       "name": "Redirect Attack",
       "kind": "OTHER",
-      "text": "Trigger: A creature the goblin can see makes an attack roll against it. Response: The goblin chooses a Small or Medium ally within 5 feet of itself. The goblin and that ally swap places, and the ally becomes the target of the attack instead. Gold Dragons"
+      "text": "Trigger: A creature the goblin can see makes an attack roll against it. Response: The goblin chooses a Small or Medium ally within 5 feet of itself. The goblin and that ally swap places, and the ally becomes the target of the attack instead."
      }
     ]
    }
@@ -13853,7 +14330,31 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Large or smaller creature and the gorgon moved 20+ feet straight toward it immediately before the hit, the target has the Prone condition."
+      "text": "If the target is a Large or smaller creature and the gorgon moved 20+ feet straight toward it immediately before the hit, the target has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "large"
+           }
+          ]
+         },
+         "do": [
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Petrifying Breath",
@@ -13938,7 +14439,12 @@
     "traits": [
      {
       "name": "Amorphous",
-      "text": "The ooze can move through a space as narrow as 1 inch without expending extra movement to do so."
+      "text": "The ooze can move through a space as narrow as 1 inch without expending extra movement to do so.",
+      "effects": [
+       {
+        "flag": "amorphous"
+       }
+      ]
      },
      {
       "name": "Corrosive Form",
@@ -13957,7 +14463,7 @@
         "type": "acid"
        }
       ],
-      "text": "Nonmagical armor worn by the target takes a -1 penalty to the AC it offers. The armor is destroyed if the penalty reduces its AC to 10. The penalty can be removed by casting the Mending spell on the armor. Green Dragons"
+      "text": "Nonmagical armor worn by the target takes a -1 penalty to the AC it offers. The armor is destroyed if the penalty reduces its AC to 10. The penalty can be removed by casting the Mending spell on the armor."
      }
     ]
    }
@@ -14210,7 +14716,7 @@
     "xp_value": 450,
     "proficiency_bonus": 2,
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The grick makes one Beak attack and one Tentacles attack.",
      "attacks": [
       {
@@ -14424,8 +14930,7 @@
         "dice": "1d6+1",
         "type": "piercing"
        }
-      ],
-      "text": "Melee or Ranged Attack Roll; 1d8+1 Piercing if used with two hands to make a melee attack."
+      ]
      }
     ]
    }
@@ -14698,7 +15203,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The half-dragon makes two Claw attacks."
+     "text": "The half-dragon makes two Claw attacks.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -15011,7 +15522,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The hezrou has Advantage on saving throws against spells and other magical effects."
+      "text": "The hezrou has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Stench",
@@ -15194,7 +15717,12 @@
     "traits": [
      {
       "name": "Flyby",
-      "text": "The hippogriff doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+      "text": "The hippogriff doesn't provoke an Opportunity Attack when it flies out of an enemy's reach.",
+      "effects": [
+       {
+        "flag": "flyby"
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -15218,8 +15746,7 @@
         "dice": "1d8+3",
         "type": "slashing"
        }
-      ],
-      "text": "Hobgoblins"
+      ]
      }
     ]
    }
@@ -15623,7 +16150,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The devil has Advantage on saving throws against spells and other magical effects."
+      "text": "The devil has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -15738,7 +16277,12 @@
     "traits": [
      {
       "name": "Water Breathing",
-      "text": "The shark can breathe only underwater."
+      "text": "The shark can breathe only underwater.",
+      "effects": [
+       {
+        "flag": "breathes_only_water"
+       }
+      ]
      }
     ],
     "actions": [
@@ -15817,7 +16361,7 @@
      }
     ],
     "multiattack": {
-     "count": 2,
+     "count": 5,
      "text": "The hydra makes as many Bite attacks as it has heads."
     },
     "actions": [
@@ -15967,7 +16511,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The devil has Advantage on saving throws against spells and other magical effects."
+      "text": "The devil has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -16192,7 +16748,19 @@
     "traits": [
      {
       "name": "Magic Resistance",
-      "text": "The imp has Advantage on saving throws against spells and other magical effects."
+      "text": "The imp has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -16502,11 +17070,28 @@
      },
      {
       "name": "Immutable Form",
-      "text": "The golem can't shape-shift."
+      "text": "The golem can't shape-shift.",
+      "effects": [
+       {
+        "flag": "immutable_form"
+       }
+      ]
      },
      {
       "name": "Magic Resistance",
-      "text": "The golem has Advantage on saving throws against spells and other magical effects."
+      "text": "The golem has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -16794,7 +17379,7 @@
      {
       "name": "Parry",
       "kind": "OTHER",
-      "text": "Trigger: The knight is hit by a melee attack roll while holding a weapon. Response: The knight adds 2 to its AC against that attack, possibly causing it to miss. Kobold"
+      "text": "Trigger: The knight is hit by a melee attack roll while holding a weapon. Response: The knight adds 2 to its AC against that attack, possibly causing it to miss."
      }
     ]
    }
@@ -16959,7 +17544,12 @@
      },
      {
       "name": "Siege Monster",
-      "text": "The kraken deals double damage to objects and structures."
+      "text": "The kraken deals double damage to objects and structures.",
+      "effects": [
+       {
+        "flag": "siege_monster"
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -17341,7 +17931,22 @@
         "type": "cold"
        }
       ],
-      "text": ", and the target has the Paralyzed condition until the start of the lich's next turn."
+      "text": ", and the target has the Paralyzed condition until the start of the lich's next turn.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "paralyzed",
+            "until": "source_turn_start"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Spellcasting",
@@ -17367,7 +17972,7 @@
      },
      {
       "name": "Frightening Gaze",
-      "text": "The lich casts Fear, using the same spellcasting ability as Spellcasting. The lich can't take this action again until the start of its next turn. Mages"
+      "text": "The lich casts Fear, using the same spellcasting ability as Spellcasting. The lich can't take this action again until the start of its next turn."
      }
     ],
     "legendary_action_uses": 3,
@@ -17856,7 +18461,31 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Huge or smaller creature and the mammoth moved 20+ feet straight toward it immediately before the hit, the target has the Prone condition."
+      "text": "If the target is a Huge or smaller creature and the mammoth moved 20+ feet straight toward it immediately before the hit, the target has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "huge"
+           }
+          ]
+         },
+         "do": [
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ],
     "bonus_actions": [
@@ -18028,7 +18657,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The marilith has Advantage on saving throws against spells and other magical effects."
+      "text": "The marilith has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Reactive",
@@ -18211,7 +18852,7 @@
     "xp_value": 2300,
     "proficiency_bonus": 3,
     "multiattack": {
-     "count": 2,
+     "count": 3,
      "text": "The medusa makes two Claw attacks and one Snake Hair attack, or it makes three Poison Ray attacks.",
      "attacks": [
       {
@@ -18274,7 +18915,7 @@
       "name": "Petrifying Gaze",
       "recharge": "5-6",
       "kind": "OTHER",
-      "text": "Constitution Saving Throw: DC 13, each creature in a 30-foot Cone. If the medusa sees its reflection in the Cone, the medusa must make this save. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition. Mephits"
+      "text": "Constitution Saving Throw: DC 13, each creature in a 30-foot Cone. If the medusa sees its reflection in the Cone, the medusa must make this save. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition."
      }
     ]
    }
@@ -18401,7 +19042,23 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The merrow makes two attacks, using Bite, Claw, or Harpoon in any combination."
+     "text": "The merrow makes two attacks, using Bite, Claw, or Harpoon in any combination.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Bite",
+       "with": "Claw"
+      },
+      {
+       "replace": "Bite",
+       "with": "Harpoon"
+      }
+     ]
     },
     "actions": [
      {
@@ -18596,7 +19253,37 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Large or smaller creature and the skeleton moved 20+ feet straight toward it immediately before the hit, the target takes an extra 9 (2d8) Piercing damage and has the Prone condition."
+      "text": "If the target is a Large or smaller creature and the skeleton moved 20+ feet straight toward it immediately before the hit, the target takes an extra 9 (2d8) Piercing damage and has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "large"
+           }
+          ]
+         },
+         "do": [
+          {
+           "damage": {
+            "dice": "2d8",
+            "type": "piercing"
+           }
+          },
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Slam",
@@ -18681,7 +19368,37 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Large or smaller creature and the minotaur moved 10+ feet straight toward it immediately before the hit, the target takes an extra 10 (3d6) Piercing damage and has the Prone condition. Mummies"
+      "text": "If the target is a Large or smaller creature and the minotaur moved 10+ feet straight toward it immediately before the hit, the target takes an extra 10 (3d6) Piercing damage and has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 10
+           },
+           {
+            "target_size_at_most": "large"
+           }
+          ]
+         },
+         "do": [
+          {
+           "damage": {
+            "dice": "3d6",
+            "type": "piercing"
+           }
+          },
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -18908,7 +19625,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The mummy has Advantage on saving throws against spells and other magical effects."
+      "text": "The mummy has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Undead Restoration",
@@ -18917,7 +19646,19 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The mummy makes one Rotting Fist or Channel Negative Energy attack, and it uses Dreadful Glare."
+     "text": "The mummy makes one Rotting Fist or Channel Negative Energy attack, and it uses Dreadful Glare.",
+     "attacks": [
+      {
+       "name": "Rotting Fist",
+       "n": 1
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rotting Fist",
+       "with": "Channel Negative Energy"
+      }
+     ]
     },
     "actions": [
      {
@@ -19063,7 +19804,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The nalfeshnee has Advantage on saving throws against spells and other magical effects."
+      "text": "The nalfeshnee has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -19187,7 +19940,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The hag has Advantage on saving throws against spells and other magical effects."
+      "text": "The hag has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Soul Bag",
@@ -19433,7 +20198,12 @@
     "traits": [
      {
       "name": "Amorphous",
-      "text": "The jelly can move through a space as narrow as 1 inch without expending extra movement to do so."
+      "text": "The jelly can move through a space as narrow as 1 inch without expending extra movement to do so.",
+      "effects": [
+       {
+        "flag": "amorphous"
+       }
+      ]
      },
      {
       "name": "Spider Climb",
@@ -19512,7 +20282,12 @@
      },
      {
       "name": "Water Breathing",
-      "text": "The octopus can breathe only underwater."
+      "text": "The octopus can breathe only underwater.",
+      "effects": [
+       {
+        "flag": "breathes_only_water"
+       }
+      ]
      }
     ],
     "actions": [
@@ -19668,8 +20443,7 @@
         "dice": "2d8+4",
         "type": "bludgeoning"
        }
-      ],
-      "text": "Animals"
+      ]
      }
     ]
    }
@@ -19783,7 +20557,22 @@
         "type": "psychic"
        }
       ],
-      "text": ", and the target has the Frightened condition until the start of the oni's next turn."
+      "text": ", and the target has the Frightened condition until the start of the oni's next turn.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "frightened",
+            "until": "source_turn_start"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Shape-Shift",
@@ -19844,7 +20633,7 @@
     "xp_value": 1800,
     "proficiency_bonus": 3,
     "multiattack": {
-     "count": 1,
+     "count": 3,
      "text": "The otyugh makes one Bite attack and two Tentacle attacks.",
      "attacks": [
       {
@@ -19945,7 +20734,12 @@
     "traits": [
      {
       "name": "Flyby",
-      "text": "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+      "text": "The owl doesn't provoke an Opportunity Attack when it flies out of an enemy's reach.",
+      "effects": [
+       {
+        "flag": "flyby"
+       }
+      ]
      }
     ],
     "actions": [
@@ -20205,7 +20999,12 @@
      },
      {
       "name": "Web Walker",
-      "text": "The spider ignores movement restrictions caused by webs, and the spider knows the location of any other creature in contact with the same web."
+      "text": "The spider ignores movement restrictions caused by webs, and the spider knows the location of any other creature in contact with the same web.",
+      "effects": [
+       {
+        "flag": "web_walker"
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -20241,7 +21040,7 @@
      {
       "name": "Ethereal Jaunt",
       "kind": "OTHER",
-      "text": "The spider teleports from the Material Plane to the Ethereal Plane or vice versa. Pirates"
+      "text": "The spider teleports from the Material Plane to the Ethereal Plane or vice versa."
      }
     ]
    }
@@ -20282,7 +21081,12 @@
     "traits": [
      {
       "name": "Water Breathing",
-      "text": "The piranha can breathe only underwater."
+      "text": "The piranha can breathe only underwater.",
+      "effects": [
+       {
+        "flag": "breathes_only_water"
+       }
+      ]
      }
     ],
     "actions": [
@@ -20580,11 +21384,23 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The pit fiend has Advantage on saving throws against spells and other magical effects."
+      "text": "The pit fiend has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
-     "count": 1,
+     "count": 4,
      "text": "The pit fiend makes one Bite attack, two Devilish Claw attacks, and one Fiery Mace attack.",
      "attacks": [
       {
@@ -20718,12 +21534,30 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The planetar has Advantage on saving throws against spells and other magical effects."
+      "text": "The planetar has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 3,
-     "text": "The planetar makes three Radiant Sword attacks or uses Holy Burst twice."
+     "text": "The planetar makes three Radiant Sword attacks or uses Holy Burst twice.",
+     "attacks": [
+      {
+       "name": "Radiant Sword",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -20771,7 +21605,7 @@
       "name": "Divine Aid",
       "uses": "2/Day",
       "kind": "OTHER",
-      "text": "The planetar casts Cure Wounds, Invisibility, Lesser Restoration, or Remove Curse, using the same spellcasting ability as Spellcasting. Priests"
+      "text": "The planetar casts Cure Wounds, Invisibility, Lesser Restoration, or Remove Curse, using the same spellcasting ability as Spellcasting."
      }
     ]
    }
@@ -21219,7 +22053,19 @@
     "traits": [
      {
       "name": "Magic Resistance",
-      "text": "The pseudodragon has Advantage on saving throws against spells and other magical effects."
+      "text": "The pseudodragon has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -21304,7 +22150,12 @@
     "traits": [
      {
       "name": "Flyby",
-      "text": "The pteranodon doesn't provoke an Opportunity Attack when it flies out of an enemy's reach."
+      "text": "The pteranodon doesn't provoke an Opportunity Attack when it flies out of an enemy's reach.",
+      "effects": [
+       {
+        "flag": "flyby"
+       }
+      ]
      }
     ],
     "actions": [
@@ -21368,7 +22219,7 @@
      }
     ],
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The worm makes one Bite attack and one Tail Stinger attack.",
      "attacks": [
       {
@@ -21481,7 +22332,19 @@
     "traits": [
      {
       "name": "Magic Resistance",
-      "text": "The quasit has Advantage on saving throws against spells and other magical effects."
+      "text": "The quasit has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -21496,7 +22359,22 @@
         "type": "slashing"
        }
       ],
-      "text": ", and the target has the Poisoned condition until the start of the quasit's next turn."
+      "text": ", and the target has the Poisoned condition until the start of the quasit's next turn.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "poisoned",
+            "until": "source_turn_start"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Invisibility",
@@ -21674,7 +22552,12 @@
     "traits": [
      {
       "name": "Agile",
-      "text": "The rat doesn't provoke an Opportunity Attack when it moves out of an enemy's reach."
+      "text": "The rat doesn't provoke an Opportunity Attack when it moves out of an enemy's reach.",
+      "effects": [
+       {
+        "flag": "no_opportunity_attacks_when_leaving"
+       }
+      ]
      }
     ],
     "actions": [
@@ -21904,7 +22787,12 @@
      },
      {
       "name": "Water Breathing",
-      "text": "The shark can breathe only underwater."
+      "text": "The shark can breathe only underwater.",
+      "effects": [
+       {
+        "flag": "breathes_only_water"
+       }
+      ]
      }
     ],
     "actions": [
@@ -22044,7 +22932,37 @@
         "type": "piercing"
        }
       ],
-      "text": "If target is a Large or smaller creature and the rhinoceros moved 20+ feet straight toward it immediately before the hit, the target takes an extra 9 (2d8) Piercing damage and has the Prone condition."
+      "text": "If target is a Large or smaller creature and the rhinoceros moved 20+ feet straight toward it immediately before the hit, the target takes an extra 9 (2d8) Piercing damage and has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "large"
+           }
+          ]
+         },
+         "do": [
+          {
+           "damage": {
+            "dice": "2d8",
+            "type": "piercing"
+           }
+          },
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -22237,11 +23155,15 @@
      }
     ],
     "multiattack": {
-     "count": 2,
+     "count": 4,
      "text": "The roper makes two Tentacle attacks, uses Reel, and makes two Bite attacks.",
      "attacks": [
       {
        "name": "Tentacle",
+       "n": 2
+      },
+      {
+       "name": "Bite",
        "n": 2
       }
      ]
@@ -22351,7 +23273,7 @@
      {
       "name": "Reflexive Antennae",
       "kind": "OTHER",
-      "text": "Trigger: An attack roll hits the rust monster. Response: The rust monster uses Antennae. Sahuagin"
+      "text": "Trigger: An attack roll hits the rust monster. Response: The rust monster uses Antennae."
      }
     ]
    }
@@ -22675,7 +23597,19 @@
     "traits": [
      {
       "name": "Magic Resistance",
-      "text": "The satyr has Advantage on saving throws against spells and other magical effects."
+      "text": "The satyr has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -22979,7 +23913,12 @@
     "traits": [
      {
       "name": "Water Breathing",
-      "text": "The seahorse can breathe only underwater."
+      "text": "The seahorse can breathe only underwater.",
+      "effects": [
+       {
+        "flag": "breathes_only_water"
+       }
+      ]
      }
     ],
     "actions": [
@@ -23054,7 +23993,12 @@
     "traits": [
      {
       "name": "Amorphous",
-      "text": "The shadow can move through a space as narrow as 1 inch without expending extra movement to do so."
+      "text": "The shadow can move through a space as narrow as 1 inch without expending extra movement to do so.",
+      "effects": [
+       {
+        "flag": "amorphous"
+       }
+      ]
      },
      {
       "name": "Sunlight Weakness",
@@ -23279,7 +24223,7 @@
      {
       "name": "Protection",
       "kind": "OTHER",
-      "text": "Trigger: An attack roll hits the wearer of the guardian's amulet while the wearer is within 5 feet of the guardian. Response: The wearer gains a +5 bonus to AC, including against the triggering attack and possibly causing it to miss, until the start of the guardian's next turn. Silver Dragons"
+      "text": "Trigger: An attack roll hits the wearer of the guardian's amulet while the wearer is within 5 feet of the guardian. Response: The wearer gains a +5 bonus to AC, including against the triggering attack and possibly causing it to miss, until the start of the guardian's next turn."
      }
     ]
    }
@@ -23573,7 +24517,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The solar has Advantage on saving throws against spells and other magical effects."
+      "text": "The solar has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -23737,7 +24693,7 @@
         "type": "necrotic"
        }
       ],
-      "text": "If the target is a creature, its Hit Point maximum decreases by an amount equal to the damage taken. Sphinxes"
+      "text": "If the target is a creature, its Hit Point maximum decreases by an amount equal to the damage taken."
      }
     ]
    }
@@ -24083,7 +25039,19 @@
     "traits": [
      {
       "name": "Magic Resistance",
-      "text": "The sphinx has Advantage on saving throws against spells and other magical effects."
+      "text": "The sphinx has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -24162,7 +25130,12 @@
      },
      {
       "name": "Web Walker",
-      "text": "The spider ignores movement restrictions caused by webs, and the spider knows the location of any other creature in contact with the same web."
+      "text": "The spider ignores movement restrictions caused by webs, and the spider knows the location of any other creature in contact with the same web.",
+      "effects": [
+       {
+        "flag": "web_walker"
+       }
+      ]
      }
     ],
     "actions": [
@@ -24364,7 +25337,22 @@
         "type": "piercing"
        }
       ],
-      "text": ", and the target has the Charmed condition until the start of the sprite's next turn."
+      "text": ", and the target has the Charmed condition until the start of the sprite's next turn.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "charmed",
+            "until": "source_turn_start"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Heart Sight",
@@ -24572,7 +25560,7 @@
         "type": "fire"
        }
       ],
-      "text": "Constitution Saving Throw: DC 10, each creature in a 15-foot Cone. Failure: 5 (2d4) Fire damage, and the target's Speed decreases by 10 feet until the end of the mephit's next turn. Success: Half damage only. Failure or Success: Being underwater doesn't grant Resistance to this Fire damage. Merfolk"
+      "text": "Constitution Saving Throw: DC 10, each creature in a 15-foot Cone. Failure: 5 (2d4) Fire damage, and the target's Speed decreases by 10 feet until the end of the mephit's next turn. Success: Half damage only. Failure or Success: Being underwater doesn't grant Resistance to this Fire damage."
      }
     ]
    }
@@ -24793,11 +25781,28 @@
     "traits": [
      {
       "name": "Immutable Form",
-      "text": "The golem can't shape-shift."
+      "text": "The golem can't shape-shift.",
+      "effects": [
+       {
+        "flag": "immutable_form"
+       }
+      ]
      },
      {
       "name": "Magic Resistance",
-      "text": "The golem has Advantage on saving throws against spells and other magical effects."
+      "text": "The golem has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -25265,7 +26270,7 @@
         "type": "necrotic"
        }
       ],
-      "text": ", or 11 (2d8 + 2) Necrotic damage if the swarm is Bloodied. If the target is a Medium or smaller creature, it has the Prone condition. Cultists"
+      "text": ", or 11 (2d8 + 2) Necrotic damage if the swarm is Bloodied. If the target is a Medium or smaller creature, it has the Prone condition."
      }
     ]
    }
@@ -25399,7 +26404,12 @@
      },
      {
       "name": "Water Breathing",
-      "text": "The swarm can breathe only underwater."
+      "text": "The swarm can breathe only underwater.",
+      "effects": [
+       {
+        "flag": "breathes_only_water"
+       }
+      ]
      }
     ],
     "actions": [
@@ -25718,7 +26728,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The tarrasque has Advantage on saving throws against spells and other magical effects."
+      "text": "The tarrasque has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Reflective Carapace",
@@ -25726,16 +26748,31 @@
      },
      {
       "name": "Siege Monster",
-      "text": "The tarrasque deals double damage to objects and structures."
+      "text": "The tarrasque deals double damage to objects and structures.",
+      "effects": [
+       {
+        "flag": "siege_monster"
+       }
+      ]
      }
     ],
     "multiattack": {
-     "count": 1,
+     "count": 4,
      "text": "The tarrasque makes one Bite attack and three other attacks, using Claw or Tail in any combination.",
      "attacks": [
       {
        "name": "Bite",
        "n": 1
+      },
+      {
+       "name": "Claw",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Claw",
+       "with": "Tail"
       }
      ]
     },
@@ -25833,7 +26870,7 @@
      },
      {
       "name": "World-Shaking Movement",
-      "text": "The tarrasque moves up to its Speed. At the end of this movement, the tarrasque creates an instantaneous shock wave in a 60-foot Emanation originating from itself. Creatures in that area lose Concentration and, if Medium or smaller, have the Prone condition. The tarrasque can't take this action again until the start of its next turn. Toughs"
+      "text": "The tarrasque moves up to its Speed. At the end of this movement, the tarrasque creates an instantaneous shock wave in a 60-foot Emanation originating from itself. Creatures in that area lose Concentration and, if Medium or smaller, have the Prone condition. The tarrasque can't take this action again until the start of its next turn."
      }
     ],
     "legendary_action_uses": 3,
@@ -26162,7 +27199,12 @@
     "traits": [
      {
       "name": "Siege Monster",
-      "text": "The treant deals double damage to objects and structures."
+      "text": "The treant deals double damage to objects and structures.",
+      "effects": [
+       {
+        "flag": "siege_monster"
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -26266,7 +27308,37 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is Huge or smaller and the triceratops moved 20+ feet straight toward it immediately before the hit, the target takes an extra 9 (2d8) Piercing damage and has the Prone condition."
+      "text": "If the target is Huge or smaller and the triceratops moved 20+ feet straight toward it immediately before the hit, the target takes an extra 9 (2d8) Piercing damage and has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "huge"
+           }
+          ]
+         },
+         "do": [
+          {
+           "damage": {
+            "dice": "2d8",
+            "type": "piercing"
+           }
+          },
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -26451,7 +27523,7 @@
     "xp_value": 3900,
     "proficiency_bonus": 3,
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The tyrannosaurus makes one Bite attack and one Tail attack.",
      "attacks": [
       {
@@ -26562,11 +27634,23 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The unicorn has Advantage on saving throws against spells and other magical effects."
+      "text": "The unicorn has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The unicorn makes one Hooves attack and one Radiant Horn attack.",
      "attacks": [
       {
@@ -26625,7 +27709,7 @@
      },
      {
       "name": "Shimmering Shield",
-      "text": "The unicorn targets itself or one creature it can see within 60 feet of itself. The target gains 10 (3d6) Temporary Hit Points, and its AC increases by 2 until the end of the unicorn's next turn. The unicorn can't take this action again until the start of its next turn. Vampires"
+      "text": "The unicorn targets itself or one creature it can see within 60 feet of itself. The target gains 10 (3d6) Temporary Hit Points, and its AC increases by 2 until the end of the unicorn's next turn. The unicorn can't take this action again until the start of its next turn."
      }
     ],
     "legendary_action_uses": 3,
@@ -27210,7 +28294,19 @@
      },
      {
       "name": "Magic Resistance",
-      "text": "The vrock has Advantage on saving throws against spells and other magical effects."
+      "text": "The vrock has Advantage on saving throws against spells and other magical effects.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "save",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "source_is_spell": true
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -27268,7 +28364,7 @@
         "type": "thunder"
        }
       ],
-      "text": "Constitution Saving Throw: DC 15, each creature in a 20-foot Emanation originating from the vrock (demons succeed automatically). Failure: 10 (3d6) Thunder damage, and the target has the Stunned condition until the end of the vrock's next turn. Warriors"
+      "text": "Constitution Saving Throw: DC 15, each creature in a 20-foot Emanation originating from the vrock (demons succeed automatically). Failure: 10 (3d6) Thunder damage, and the target has the Stunned condition until the end of the vrock's next turn."
      }
     ]
    }
@@ -27388,7 +28484,37 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Large or smaller creature and the horse moved 20+ feet straight toward it immediately before the hit, the target takes an extra 5 (2d4) Bludgeoning damage and has the Prone condition."
+      "text": "If the target is a Large or smaller creature and the horse moved 20+ feet straight toward it immediately before the hit, the target takes an extra 5 (2d4) Bludgeoning damage and has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "large"
+           }
+          ]
+         },
+         "do": [
+          {
+           "damage": {
+            "dice": "2d4",
+            "type": "bludgeoning"
+           }
+          },
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -27447,7 +28573,31 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Large or smaller creature and the skeleton moved 20+ feet straight toward it immediately before the hit, the target has the Prone condition."
+      "text": "If the target is a Large or smaller creature and the skeleton moved 20+ feet straight toward it immediately before the hit, the target has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "large"
+           }
+          ]
+         },
+         "do": [
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -28040,7 +29190,37 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Medium or smaller creature and the wereboar moved 20+ feet straight toward it immediately before the hit, the target takes an extra 7 (2d6) Piercing damage and has the Prone condition."
+      "text": "If the target is a Medium or smaller creature and the wereboar moved 20+ feet straight toward it immediately before the hit, the target takes an extra 7 (2d6) Piercing damage and has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "when": {
+          "all": [
+           {
+            "charged": 20
+           },
+           {
+            "target_size_at_most": "medium"
+           }
+          ]
+         },
+         "do": [
+          {
+           "damage": {
+            "dice": "2d6",
+            "type": "piercing"
+           }
+          },
+          {
+           "condition": {
+            "name": "prone"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ],
     "bonus_actions": [
@@ -28433,7 +29613,7 @@
      {
       "name": "Shape-Shift",
       "kind": "OTHER",
-      "text": "The werewolf shape-shifts into a Large wolf-humanoid hybrid or a Medium wolf, or it returns to its true humanoid form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed. White Dragons"
+      "text": "The werewolf shape-shifts into a Large wolf-humanoid hybrid or a Medium wolf, or it returns to its true humanoid form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed."
      }
     ]
    }
@@ -28492,7 +29672,12 @@
     "traits": [
      {
       "name": "Ice Walk",
-      "text": "The dragon can move across and climb icy surfaces without needing to make an ability check. Additionally, Difficult Terrain composed of ice or snow doesn't cost it extra movement."
+      "text": "The dragon can move across and climb icy surfaces without needing to make an ability check. Additionally, Difficult Terrain composed of ice or snow doesn't cost it extra movement.",
+      "effects": [
+       {
+        "flag": "ice_walk"
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -29168,7 +30353,7 @@
     "xp_value": 2300,
     "proficiency_bonus": 3,
     "multiattack": {
-     "count": 1,
+     "count": 2,
      "text": "The wyvern makes one Bite attack and one Sting attack.",
      "attacks": [
       {
@@ -29209,7 +30394,22 @@
         "type": "poison"
        }
       ],
-      "text": ", and the target has the Poisoned condition until the start of the wyvern's next turn."
+      "text": ", and the target has the Poisoned condition until the start of the wyvern's next turn.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "poisoned",
+            "until": "source_turn_start"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -29274,7 +30474,7 @@
      }
     ],
     "multiattack": {
-     "count": 1,
+     "count": 4,
      "text": "The xorn makes one Bite attack and three Claw attacks.",
      "attacks": [
       {
@@ -29317,7 +30517,7 @@
      {
       "name": "Charge",
       "kind": "OTHER",
-      "text": "The xorn moves up to its Speed or Burrow Speed straight toward an enemy it can sense. Zombies"
+      "text": "The xorn moves up to its Speed or Burrow Speed straight toward an enemy it can sense."
      }
     ]
    }
@@ -30384,7 +31584,12 @@
     "traits": [
      {
       "name": "Ice Walk",
-      "text": "The dragon can move across and climb icy surfaces without needing to make an ability check. Additionally, Difficult Terrain composed of ice or snow doesn't cost it extra movement."
+      "text": "The dragon can move across and climb icy surfaces without needing to make an ability check. Additionally, Difficult Terrain composed of ice or snow doesn't cost it extra movement.",
+      "effects": [
+       {
+        "flag": "ice_walk"
+       }
+      ]
      }
     ],
     "multiattack": {

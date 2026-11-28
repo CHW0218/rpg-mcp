@@ -189,7 +189,7 @@ public final class CheckService {
 			// The actor's conditions (SRD 5.2.1 Rules Glossary): Poisoned and Frightened on ability checks,
 			// Restrained and Dodge on Dexterity saving throws.
 			Combat.D20Factors conditions = Combat.d20TestFactors(tx, rules, actor, k.equals("SAVING_THROW"),
-					ability.name());
+					ability.name(), false);
 			// One decision over every source, the GM's declaration included: "If circumstances cause a roll to have
 			// both Advantage and Disadvantage, the roll has neither of them ... This is true even if multiple
 			// circumstances impose Disadvantage and only one grants Advantage or vice versa" (SRD 5.2.1 "Advantage

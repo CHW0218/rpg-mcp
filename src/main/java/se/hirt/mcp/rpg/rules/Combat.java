@@ -147,7 +147,7 @@ public final class Combat {
 		Tx tx, RulesData rules, Long encounterId, Row attacker, Row target, boolean withinFiveFeet, boolean ranged,
 		Set<String> weapon, boolean declaredAdvantage, boolean declaredDisadvantage) {
 		Interpreter.Tilt records = Interpreter.attack(new Interpreter.Situation(tx, rules, encounterId, attacker,
-				target, withinFiveFeet, weapon, null, false));
+				target, withinFiveFeet, weapon, null, false, false));
 		boolean advantage = declaredAdvantage || records.advantage();
 		boolean disadvantage = declaredDisadvantage || records.disadvantage();
 		var reasons = new ArrayList<String>();
@@ -212,9 +212,11 @@ public final class Combat {
 	 * Strength and Dexterity ones), Frightened (source of fear in sight) on ability checks, and the
 	 * Dodge action's Advantage on Dexterity saving throws.
 	 */
-	public static D20Factors d20TestFactors(Tx tx, RulesData rules, Row actor, boolean savingThrow, String ability) {
+	public static D20Factors d20TestFactors(
+		Tx tx, RulesData rules, Row actor, boolean savingThrow, String ability, boolean spell) {
 		Interpreter.Tilt records = Interpreter.own(tx, rules, actor,
-				savingThrow ? EffectRecords.Target.SAVE : EffectRecords.Target.CHECK, Ability.parse(ability), false);
+				savingThrow ? EffectRecords.Target.SAVE : EffectRecords.Target.CHECK, Ability.parse(ability), false,
+				spell);
 		boolean advantage = records.advantage();
 		boolean disadvantage = records.disadvantage();
 		var reasons = new ArrayList<String>(records.because().stream().map(Interpreter.Because::line).toList());

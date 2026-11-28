@@ -56,6 +56,7 @@ import se.hirt.mcp.rpg.rules.Combat;
 import se.hirt.mcp.rpg.rules.DyingProgression;
 import se.hirt.mcp.rpg.rules.EffectRecords;
 import se.hirt.mcp.rpg.rules.EffectRecords.Event;
+import se.hirt.mcp.rpg.rules.EffectRecords.Flag;
 import se.hirt.mcp.rpg.rules.EffectRecords.Source;
 import se.hirt.mcp.rpg.rules.Interpreter;
 import se.hirt.mcp.rpg.rules.Riders;
@@ -1434,6 +1435,8 @@ public final class EncounterService {
 		var reactions = new ArrayList<Map<String, Object>>();
 		var moved = new ArrayList<List<Double>>();
 		Row map = GridCombat.scene(tx, encounter);
+		output.put("from_ft",
+				SceneService.feet(SceneService.footprint(GridCombat.actor(tx, encounter, actor.id())).origin()));
 		Map<String, Object> stances = SceneService.map(encounter.map("sides_json").get("stances"));
 		long spent = 0;
 		for (int index = 0; index < origins.size(); index++) {
@@ -1458,7 +1461,8 @@ public final class EncounterService {
 				break;
 			}
 			boolean disengaged = tx.count("SELECT COUNT(*) FROM active_effect WHERE character_id=? AND condition_ref=?",
-					actor.id(), DISENGAGING_REF) > 0;
+					actor.id(), DISENGAGING_REF) > 0
+					|| Interpreter.flagged(tx, rules, actor, Flag.NO_OPPORTUNITY_ATTACKS_WHEN_LEAVING).isPresent();
 			if (!disengaged)
 				for (Row other : turnOrder(tx, encounter.id())) {
 					if (other.id() == participant.id() || handledAtBoundary.contains(other.id())
@@ -1564,7 +1568,8 @@ public final class EncounterService {
 		Footprint from = SceneService.footprint(placement), to = from.at(transition.origin());
 		Map<String, Object> stances = SceneService.map(encounter.map("sides_json").get("stances"));
 		boolean disengaged = tx.count("SELECT COUNT(*) FROM active_effect WHERE character_id=? AND condition_ref=?",
-				actor.id(), DISENGAGING_REF) > 0;
+				actor.id(), DISENGAGING_REF) > 0
+				|| Interpreter.flagged(tx, rules, actor, Flag.NO_OPPORTUNITY_ATTACKS_WHEN_LEAVING).isPresent();
 		if (!disengaged)
 			for (Row other : turnOrder(tx, encounter.id())) {
 				if (other.id() == participant.id() || handled.contains(other.id())
@@ -2307,8 +2312,9 @@ public final class EncounterService {
 				case "ADVANTAGE" -> EffectRecords.Op.ADV;
 				case "DISADVANTAGE" -> EffectRecords.Op.DIS;
 				default -> null;
-				}, false);
+				}, false, false);
 		List<Riders.Fired> fired;
+		var untold = new ArrayList<String>();
 		if (hit) {
 			se.hirt.mcp.rpg.rules.Effects.Modifiers actorMods = se.hirt.mcp.rpg.rules.Effects.modifiers(tx, rules,
 					actor.id());
@@ -2342,7 +2348,7 @@ public final class EncounterService {
 				}
 			}
 			// The hit's records (Sneak Attack, riders, Topple): their damage joins the hit's, the rest lands after it.
-			fired = Riders.fire(situation, strike, roller, attackSources(tx, actor, profile, ctx), Event.HIT);
+			fired = Riders.fire(situation, strike, roller, attackSources(tx, actor, profile, ctx), Event.HIT, untold);
 			for (Riders.Fired f : fired) {
 				damages.addAll(f.damage());
 			}
@@ -2413,7 +2419,7 @@ public final class EncounterService {
 			boolean standing = !knockOut && !"DEAD".equals(applied.get("life_state"));
 			for (Riders.Fired f : fired) {
 				if (standing) {
-					Riders.land(f, situation, strike, roller);
+					Riders.land(f, situation, strike, roller, dr.totalDealt() > 0);
 				}
 				if (standing || !f.damage().isEmpty()) {
 					out.put(f.source().key(), f.report());
@@ -2432,7 +2438,7 @@ public final class EncounterService {
 			summary = actor.str("name") + " misses " + target.str("name") + " with " + label + " (" + attackTotal
 					+ " vs AC " + targetAc + (ctx.get("shield") != null ? ", Shield" : "") + ").";
 			// A miss's records (Graze) deal their damage on their own.
-			fired = Riders.fire(situation, strike, roller, attackSources(tx, actor, profile, ctx), Event.MISS);
+			fired = Riders.fire(situation, strike, roller, attackSources(tx, actor, profile, ctx), Event.MISS, untold);
 			for (Riders.Fired f : fired) {
 				if (f.damage().stream().mapToInt(Combat.RolledDamage::amount).sum() == 0) {
 					continue;
@@ -2458,7 +2464,8 @@ public final class EncounterService {
 		if (!because.isEmpty()) {
 			out.put("because", because);
 		}
-		List<String> unmodelled = Riders.unmodelled(tx, rules, actor, target, attackOwn(actor, profile, ctx));
+		var unmodelled = new ArrayList<>(Riders.unmodelled(tx, rules, actor, target, attackOwn(actor, profile, ctx)));
+		unmodelled.addAll(untold);
 		if (!unmodelled.isEmpty()) {
 			out.put("unmodelled", unmodelled);
 		}
@@ -2594,9 +2601,10 @@ public final class EncounterService {
 	private Map<String, Object> opportunityAttacks(
 		Tx tx, long campaignId, Row encounter, Row mover, Row moverParticipant, String fromZone, long round) {
 		var out = new LinkedHashMap<String, Object>();
+		Optional<String> agile = Interpreter.flagged(tx, rules, mover, Flag.NO_OPPORTUNITY_ATTACKS_WHEN_LEAVING);
 		if (tx.count("SELECT COUNT(*) FROM active_effect WHERE character_id = ? AND condition_ref = ?", mover.id(),
-				DISENGAGING_REF) > 0) {
-			out.put("opportunity_attacks", "none (Disengage)");
+				DISENGAGING_REF) > 0 || agile.isPresent()) {
+			out.put("opportunity_attacks", "none (" + agile.orElse("Disengage") + ")");
 			return out;
 		}
 		Map<String, Object> sides = encounter.map("sides_json");
@@ -3003,20 +3011,26 @@ public final class EncounterService {
 					.parse(String.valueOf(spec.get("ability")));
 			int dc = spec.get("dc") instanceof Number n ? n.intValue() : 10;
 			int bonus = se.hirt.mcp.rpg.magic.SpellService.saveBonus(tx, rules, c, ability);
-			// Heightened Spell: Disadvantage on every save against the spell, this repeat included (SRD 5.2.1).
-			String d20 = Boolean.TRUE.equals(spec.get("disadvantage")) ? "2d20kl1" : "1d20";
-			Roll roll = roller.roll(d20 + (bonus >= 0 ? "+" + bonus : Integer.toString(bonus)));
-			CharacterService.recordRoll(tx, campaignId,
-					"repeat save " + spec.get("spell") + " " + ability.name() + " " + Ref.of(Ref.CHARACTER, c.id()),
-					roll);
+			// Heightened Spell: Disadvantage on every save against the spell, this repeat included (SRD 5.2.1); the
+			// creature's records too (Magic Resistance, Restrained, Paralyzed).
+			Combat.D20Factors factors = Combat.d20TestFactors(tx, rules, c, true, ability.name(), true);
+			String d20 = Combat.d20(factors.advantage(),
+					factors.disadvantage() || Boolean.TRUE.equals(spec.get("disadvantage")));
+			// A save that fails automatically (Paralyzed on Strength) is not rolled.
+			Roll roll = factors.autoFail() ? null
+					: roller.roll(d20 + (bonus >= 0 ? "+" + bonus : Integer.toString(bonus)));
+			if (roll != null)
+				CharacterService.recordRoll(tx, campaignId,
+						"repeat save " + spec.get("spell") + " " + ability.name() + " " + Ref.of(Ref.CHARACTER, c.id()),
+						roll);
 			var entry = new LinkedHashMap<String, Object>();
 			entry.put("character", Ref.of(Ref.CHARACTER, c.id()));
 			entry.put("name", c.str("name"));
 			entry.put("spell", spec.get("spell"));
 			entry.put("ability", ability.name());
 			entry.put("dc", dc);
-			entry.put("roll", roll.toMap());
-			boolean saved = roll.total() >= dc;
+			entry.put("roll", roll == null ? "automatic failure" : roll.toMap());
+			boolean saved = roll != null && roll.total() >= dc;
 			entry.put("saved", saved);
 			if (saved) {
 				tx.delete("active_effect", e.id());

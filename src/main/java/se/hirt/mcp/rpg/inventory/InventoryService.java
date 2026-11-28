@@ -148,7 +148,7 @@ public final class InventoryService {
 		Integer unarmored = MartialFeatures.unarmoredBase(tx, rules, character, shield);
 		Integer base = unarmored == null || mods.acBase != null && mods.acBase > unarmored ? mods.acBase : unarmored;
 		int defense = se.hirt.mcp.rpg.rules.Interpreter
-				.own(tx, rules, character, se.hirt.mcp.rpg.rules.EffectRecords.Target.AC, null, armored).bonus();
+				.own(tx, rules, character, se.hirt.mcp.rpg.rules.EffectRecords.Target.AC, null, armored, false).bonus();
 		Map<String, Object> ac = Derived.armorClass(character.integer("dex_score"), equipped, base,
 				mods.acBonus + defense, mods.acFloor,
 				se.hirt.mcp.rpg.rules.Training.shieldTrained(tx, rules, character));
