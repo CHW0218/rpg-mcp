@@ -1,0 +1,25 @@
+-- Lore: a campaign's strategic world, stored as its cause (seed, years of history, months played).
+-- The world itself is rebuilt from these values by running the simulation; log_hash detects rule changes.
+CREATE TABLE lore_world
+(
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign_id   INTEGER NOT NULL UNIQUE REFERENCES campaign (id),
+    revision      INTEGER NOT NULL DEFAULT 0,
+    seed          INTEGER NOT NULL,
+    history_years INTEGER NOT NULL,
+    months        INTEGER NOT NULL,
+    log_hash      TEXT    NOT NULL,
+    -- Set once a rebuild under changed rules no longer gave log_hash; never cleared.
+    drifted       INTEGER NOT NULL DEFAULT 0
+);
+
+-- Which location is which place of the world: p{n} for a province's region, p{n}/town, p{n}/fort, p{n}/site{e}.
+CREATE TABLE lore_place
+(
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign_id INTEGER NOT NULL REFERENCES campaign (id),
+    revision    INTEGER NOT NULL DEFAULT 0,
+    place_key   TEXT    NOT NULL,
+    location_id INTEGER NOT NULL REFERENCES location (id),
+    UNIQUE (campaign_id, place_key)
+);

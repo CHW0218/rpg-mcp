@@ -177,6 +177,11 @@ class CheckpointRoundTripTest {
 						cols("campaign_id", campaignId, "scope_ref", "location:" + locId, "exposure_seconds", 300));
 				tx.insert("travel_check", cols("campaign_id", campaignId, "journey_id", journey, "exposure_seconds", 0,
 						"outcome_json", "{\"encounter\":false}"));
+				tx.insert("lore_place",
+						cols("campaign_id", campaignId, "place_key", "p0/site999", "location_id", locId));
+				tx.update("lore_world",
+						tx.queryOne("SELECT id FROM lore_world WHERE campaign_id = ?", campaignId).orElseThrow().id(),
+						cols("months", 99));
 				// Updates and deletes on existing rows.
 				tx.update("character", charId, cols("current_hp", 1, "money_cp", 1, "name", "Renamed", "xp", 300));
 				long beatId = tx.queryOne("SELECT id FROM story_beat WHERE campaign_id = ?", campaignId).orElseThrow()

@@ -214,7 +214,7 @@ class RpgToolsTest {
 		assertTrue(text(resources.capabilities()).contains("\"checkpoints\":true"));
 		Map<String, Object> caps = Json.readMap(text(resources.capabilities()));
 		List<?> implemented = (List<?>) caps.get("implemented_tools");
-		assertEquals(22, implemented.size(), "Compact consolidated surface should stay small for multi-MCP hosts");
+		assertEquals(23, implemented.size(), "Compact consolidated surface should stay small for multi-MCP hosts");
 		assertTrue(implemented.contains("get_instructions"));
 		assertTrue(implemented.contains("character"));
 		assertTrue(implemented.contains("render_map"));

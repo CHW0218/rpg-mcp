@@ -50,7 +50,7 @@ public final class Harness {
 	private static final List<String> SETUP_TOOLS = List.of("get_setup_state", "update_campaign_setup",
 			"validate_campaign_setup", "create_character_draft", "get_character_choices", "generate_ability_scores",
 			"update_character_draft", "validate_character_draft", "commit_character_draft", "update_party_design",
-			"define_content", "complete_campaign");
+			"define_content", "complete_campaign", "generate_world");
 
 	private static final List<String> READ_TOOLS = List.of("get_instructions", "get_server_state", "open_campaign",
 			"get_character_sheet", "query_memories", "query_timeline", "get_continuation_options",
@@ -58,7 +58,7 @@ public final class Harness {
 			"get_level_up_choices", "validate_level_up", "get_context", "get_diegetic_information",
 			"get_director_context", "get_accounts", "list_cash_flows", "find", "get_chronicle_material",
 			"get_map_context", "find_maps", "validate_map_preparation", "render_map", "preview_spatial_action",
-			"get_actor_perception", "get_patrol_state", "get_travel_state", "export_map_bundle");
+			"get_actor_perception", "get_patrol_state", "get_travel_state", "export_map_bundle", "view_world");
 
 	private static final List<String> MAP_AUTHORING = List.of("begin_map_preparation", "revise_map_preparation",
 			"publish_map_preparation", "import_map_asset", "define_patrol", "define_travel_risk",

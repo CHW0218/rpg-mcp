@@ -61,7 +61,7 @@ public class RpgResources {
 		return new ResourceResponse(TextResourceContents.create("rpg://protocol/guide", ProtocolGuide.read("CORE")));
 	}
 
-	@Resource(uri = "rpg://protocol/guide/full", name = "gm-guide-full", mimeType = "text/markdown", description = "Complete Game Master instructions (CORE plus all topic manuals: SETUP, COMBAT, MAPS, CHARACTERS, DIRECTOR, ECONOMY).")
+	@Resource(uri = "rpg://protocol/guide/full", name = "gm-guide-full", mimeType = "text/markdown", description = "Complete Game Master instructions (CORE plus all topic manuals: SETUP, COMBAT, MAPS, CHARACTERS, DIRECTOR, ECONOMY, WORLD).")
 	ResourceResponse fullGuide() {
 		return new ResourceResponse(
 				TextResourceContents.create("rpg://protocol/guide/full", ProtocolGuide.read("ALL")));

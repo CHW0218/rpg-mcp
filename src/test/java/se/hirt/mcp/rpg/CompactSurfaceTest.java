@@ -62,7 +62,7 @@ import static se.hirt.mcp.rpg.TestCampaigns.*;
 class CompactSurfaceTest {
 
 	private static final List<Class<?>> TOOL_CLASSES = List.of(RpgTools.class, MapTools.class, EconomyTools.class,
-			LivingWorldTools.class);
+			LivingWorldTools.class, WorldTools.class);
 
 	@Test
 	void toolSurfaceIsCompactWellDocumentedAndMatchesToolOperations() {
@@ -88,13 +88,13 @@ class CompactSurfaceTest {
 				}
 			}
 		}
-		assertEquals(22, exposed.size(), "Expected 22 consolidated tools, got: " + exposed);
+		assertEquals(23, exposed.size(), "Expected 23 consolidated tools, got: " + exposed);
 		assertEquals(Set.copyOf(ToolOperations.IMPLEMENTED_TOOLS), exposed);
 		assertTrue(descChars < 16_000, "Tool descriptions grew too large: " + descChars + " chars");
 		assertTrue(argChars < 6_000, "Arg descriptions grew too large: " + argChars + " chars");
 
 		// Every one of the 112 internal operations maps 1-to-1 to a real exposed MCP tool and action.
-		assertEquals(112, ToolOperations.all().size());
+		assertEquals(114, ToolOperations.all().size());
 		Map<String, Set<String>> actionsByTool = new LinkedHashMap<>();
 		for (var entry : ToolOperations.all().entrySet()) {
 			String internal = entry.getKey();
@@ -136,10 +136,12 @@ class CompactSurfaceTest {
 			econ.engine = engine;
 			LivingWorldTools world = new LivingWorldTools();
 			world.engine = engine;
+			WorldTools lore = new WorldTools();
+			lore.engine = engine;
 
 			Map<String, Object> instances = new LinkedHashMap<>();
 			Map<String, Method> methods = new LinkedHashMap<>();
-			for (Object instance : List.of(rpg, maps, econ, world)) {
+			for (Object instance : List.of(rpg, maps, econ, world, lore)) {
 				for (Method m : instance.getClass().getDeclaredMethods()) {
 					Tool tool = m.getAnnotation(Tool.class);
 					if (tool != null) {
@@ -167,7 +169,7 @@ class CompactSurfaceTest {
 							"Tool " + toolName + " rejected advertised action " + action + ": " + error);
 				}
 			}
-			assertEquals(19, multiActionTools.size(), "Expected 19 multi-action tools");
+			assertEquals(20, multiActionTools.size(), "Expected 20 multi-action tools");
 			for (String toolName : multiActionTools) {
 				ToolResponse bogus = (ToolResponse) methods.get(toolName).invoke(instances.get(toolName),
 						"__BOGUS_ACTION__", null, null, Map.of());

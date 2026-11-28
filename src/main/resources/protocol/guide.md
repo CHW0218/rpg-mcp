@@ -23,6 +23,9 @@ Call `get_instructions(topic="...")` before entering a specialized workflow (or 
 - **`CHARACTERS`** — biography, wants (`want:N`), intimacy (`PEGI_18`), relationships, level-ups, chronicle delegation.
 - **`DIRECTOR`** — slow narrative loop, companion wants review, Director-to-GM `STORY_BEAT` handoff.
 - **`ECONOMY`** — commerce, magic item treasure & attunement, accounts, cash flows, calendar, patrols & travel.
+- **`WORLD`** — the simulated world behind the campaign: realms, rulers, armies, history.
+
+**The world.** The campaign runs on a simulated world that moves without the party. Read topic `WORLD`. During setup, call `world:GENERATE` before choosing where the story opens. The `world` entry in the context is the truth about where the party is.
 
 ## Three roles, one model
 

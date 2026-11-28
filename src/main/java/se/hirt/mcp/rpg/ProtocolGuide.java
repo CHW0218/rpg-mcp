@@ -42,7 +42,7 @@ import java.util.Map;
 final class ProtocolGuide {
 
 	static final List<String> TOPICS = List.of("CORE", "SETUP", "COMBAT", "MAPS", "CHARACTERS", "DIRECTOR", "ECONOMY",
-			"ALL");
+			"WORLD", "ALL");
 
 	private static final Map<String, String> TOPIC_FILES = new LinkedHashMap<>();
 
@@ -54,6 +54,7 @@ final class ProtocolGuide {
 		TOPIC_FILES.put("CHARACTERS", "protocol/guide-characters.md");
 		TOPIC_FILES.put("DIRECTOR", "protocol/guide-director.md");
 		TOPIC_FILES.put("ECONOMY", "protocol/guide-economy.md");
+		TOPIC_FILES.put("WORLD", "protocol/guide-world.md");
 	}
 
 	private ProtocolGuide() {

@@ -662,6 +662,7 @@ public final class CampaignService {
 			tx.update("campaign_setup_draft", draftRow.id(),
 					Map.of("status", "CONSUMED", "revision", draftRow.lng("revision") + 1));
 			tx.touched(Ref.of(Ref.CAMPAIGN, campaignId), campaign.lng("revision") + 1);
+			lore.bridge.Bridge.onSetupCommit(tx, campaignId);
 
 			String checkpointRef = null;
 			if (!"IRONMAN".equals(draft.continuationPolicy())) {

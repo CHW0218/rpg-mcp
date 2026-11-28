@@ -530,6 +530,7 @@ public final class SessionService {
 		ctx.put("director_seeds", tx
 				.query("SELECT id, kind, state FROM director_seed WHERE campaign_id = ? AND state = 'OPEN'", campaignId)
 				.stream().map(s -> Ref.of(Ref.SEED, s.id()) + " (" + s.str("kind") + ")").toList());
+		lore.bridge.Bridge.context(tx, campaignId).ifPresent(world -> ctx.put("world", world));
 		var b = new LinkedHashMap<String, Object>();
 		b.put("tokens", budget);
 		b.put("chars_target", chars);

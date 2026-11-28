@@ -365,7 +365,8 @@ public final class SetupDraft {
 			if (openingLocationName(adventure) == null) {
 				v.add(new Violation("adventure.opening_location", "REQUIRED",
 						"The adventure needs an opening location."));
-			}
+			} else
+				v.addAll(lore.bridge.Bridge.setupViolations(tx, campaignId, adventure));
 			if (isBlank(adventure.get("immediate_goal"))) {
 				v.add(new Violation("adventure.immediate_goal", "REQUIRED",
 						"The adventure needs an immediate goal for the opening scene."));

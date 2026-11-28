@@ -219,7 +219,7 @@ class Run8TravelTest {
 						map("extend", true, "connections", List.of(map("to", entry, "state", "OPEN"))), "GM");
 				quiet(e, campaign);
 				String road = e.db().read(tx -> Ref.of(Ref.CONNECTION,
-						tx.query("SELECT * FROM location_connection WHERE kind='ROAD'").getFirst().id()));
+						tx.query("SELECT * FROM location_connection WHERE kind='ROAD'").getLast().id()));
 				if (contactOrigin) {
 					journeys(e).defineRisk(op(), campaign, road, map("frequency_seconds", 3600, "chance_percent", 0));
 				} else

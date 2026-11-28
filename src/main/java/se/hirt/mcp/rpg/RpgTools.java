@@ -61,9 +61,9 @@ public class RpgTools {
 	// ── Guide & session lifecycle ──────────────────────────────────────
 
 	@Tool(name = "get_instructions", description = "READ-ONLY. Call FIRST once per conversation before starting or continuing a campaign. "
-			+ "Returns the core GM guide (default topic CORE) or a focused manual on demand: SETUP, COMBAT, MAPS, CHARACTERS, DIRECTOR, ECONOMY, or ALL.", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false))
+			+ "Returns the core GM guide (default topic CORE) or a focused manual on demand: SETUP, COMBAT, MAPS, CHARACTERS, DIRECTOR, ECONOMY, WORLD, or ALL.", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false))
 	ToolResponse getInstructions(
-		@ToolArg(description = "CORE (default), SETUP, COMBAT, MAPS, CHARACTERS, DIRECTOR, ECONOMY or ALL", required = false)
+		@ToolArg(description = "CORE (default), SETUP, COMBAT, MAPS, CHARACTERS, DIRECTOR, ECONOMY, WORLD or ALL", required = false)
 		String topic) {
 		return ToolSupport.run("get_instructions", () -> {
 			String resolved = ProtocolGuide.resolveTopic(topic);
