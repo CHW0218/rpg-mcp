@@ -59,6 +59,7 @@ import se.hirt.mcp.rpg.rules.TurnEconomy;
 import se.hirt.mcp.rpg.session.GameTime;
 import se.hirt.mcp.rpg.world.WorldTimeline;
 import se.hirt.mcp.rpg.world.TravelJourneyService;
+import se.hirt.mcp.rpg.spatial.Geometry;
 import se.hirt.mcp.rpg.spatial.Geometry.Footprint;
 import se.hirt.mcp.rpg.spatial.Geometry.Point;
 import se.hirt.mcp.rpg.spatial.Geometry.Scene;
@@ -1017,6 +1018,36 @@ public final class EncounterService {
 		return perform(operationId, campaignRef, encounterRef, actorRef, action, null);
 	}
 
+	/**
+	 * A creature's turn as one call: each step is one {@link #perform} under its own operation id,
+	 * in order, stopping where the turn passes or a choice is pending (code design stage 7, B8).
+	 */
+	public Map<String, Object> turn(
+		String operationId, String campaignRef, String encounterRef, String actorRef, List<Map<String, Object>> steps,
+		Boolean endTurn) {
+		if (steps == null || steps.isEmpty())
+			throw RpgException.invalidArgument("steps lists the turn's actions in order, each as an action.");
+		var result = new LinkedHashMap<String, Object>();
+		var taken = new ArrayList<Map<String, Object>>();
+		Map<String, Object> last = Map.of();
+		for (int i = 0; i < steps.size(); i++) {
+			boolean lastStep = i == steps.size() - 1;
+			last = perform(operationId + "#" + (i + 1), campaignRef, encounterRef, actorRef, steps.get(i),
+					lastStep ? endTurn : Boolean.FALSE);
+			var step = new LinkedHashMap<>(last);
+			step.keySet().removeAll(List.of("state", "meta"));
+			taken.add(step);
+			if (!lastStep && (last.containsKey("pending_choices") || Boolean.TRUE.equals(last.get("turn_advanced")))) {
+				result.put("steps_not_taken", steps.subList(i + 1, steps.size()));
+				break;
+			}
+		}
+		result.put("steps", taken);
+		result.put("state", last.get("state"));
+		result.put("meta", last.get("meta"));
+		return result;
+	}
+
 	public Map<String, Object> perform(
 		String operationId, String campaignRef, String encounterRef, String actorRef, Map<String, Object> action,
 		Boolean endTurn) {
@@ -1342,7 +1373,7 @@ public final class EncounterService {
 						|| !(pair.get(1) instanceof Number y))
 					throw RpgException.invalidArgument("path_ft requires [x,y] coordinates in feet.");
 				Point point = SceneService.point(x.doubleValue(), y.doubleValue());
-				start.at(point);
+				onGrid(start, point);
 				if (origins.isEmpty() && point.equals(start.origin()))
 					continue;
 				origins.add(point);
@@ -1357,14 +1388,14 @@ public final class EncounterService {
 				GridCombat.extendIncidentalCoverage(tx, encounter, start.at(origins.getLast()));
 		} else {
 			Point destination = GridCombat.destination(action);
-			start.at(destination);
-			GridCombat.extendIncidentalCoverage(tx, encounter, start.at(destination));
-			Row map = GridCombat.scene(tx, encounter);
-			Scene geometry = SceneService.geometry(SceneService.document(tx, map), placement.intOr("level", 0));
+			GridCombat.extendIncidentalCoverage(tx, encounter, onGrid(start, destination));
+			Spaces spaces = spaces(tx, encounter, actor, placement);
+			if (spaces.endsIn(start.at(destination)))
+				throw RpgException.notAllowed("A creature can't willingly end its move in another creature's space "
+						+ "(SRD 5.2.1 \"Moving Around Other Creatures\").");
 			int crawl = conditionAmong(tx, actor, List.of("PRONE")).isPresent() ? 2 : 1;
-			var path = SpatialRules.path(geometry, start, destination,
-					GridCombat.occupied(tx, map.id(), placement.intOr("level", 0), actor.id()), 10000,
-					GridCombat.remainingMovement(tx, rules, encounter, participant, actor) / crawl);
+			long left = GridCombat.remainingMovement(tx, rules, encounter, participant, actor);
+			var path = SpatialRules.path(spaces.scene(), start, destination, spaces.blocking(), 10000, left / crawl);
 			if (path.found())
 				origins.addAll(path.origins().subList(1, path.origins().size()));
 			else if (path.status() == SpatialRules.PathStatus.INVALID_DESTINATION
@@ -1378,9 +1409,14 @@ public final class EncounterService {
 				}
 				if (!cursor.equals(destination))
 					throw RpgException.invalidArgument("Choose a bounded movement destination.");
-			} else
-				throw RpgException
-						.notAllowed("The requested route exceeds this turn's movement or bounded path search.");
+			} else {
+				var full = SpatialRules.path(spaces.scene(), start, destination, spaces.blocking(), 10000,
+						Long.MAX_VALUE / 2);
+				throw RpgException.notAllowed("The route asked costs "
+						+ (full.found() ? full.costInches() * crawl / 12 + " ft"
+								: "more than the bounded path search allows")
+						+ "; " + actor.str("name") + " has " + left / 12 + " ft of movement left this turn.");
+			}
 		}
 		return executeGridPath(tx, campaignId, encounter, actor, participant, origins, new HashSet<>());
 	}
@@ -1402,9 +1438,10 @@ public final class EncounterService {
 			}
 			Row placement = GridCombat.actor(tx, encounter, actor.id());
 			Footprint from = SceneService.footprint(placement), to = from.at(origins.get(index));
-			Scene geometry = SceneService.geometry(SceneService.document(tx, map), placement.intOr("level", 0));
-			if (!SpatialRules.transition(geometry, from, to,
-					GridCombat.occupied(tx, map.id(), placement.intOr("level", 0), actor.id()))) {
+			Spaces spaces = spaces(tx, encounter, actor, placement);
+			Scene geometry = spaces.scene();
+			if (!SpatialRules.transition(geometry, from, to, spaces.blocking())
+					|| index == origins.size() - 1 && spaces.endsIn(to)) {
 				output.put("interruption", "Movement stops at a newly encountered or changed obstruction.");
 				break;
 			}
@@ -2447,6 +2484,63 @@ public final class EncounterService {
 
 	private static final List<String> SIZES = List.of("TINY", "SMALL", "MEDIUM", "LARGE", "HUGE", "GARGANTUAN");
 
+	/** A stat block's size; a character without one is Medium. */
+	private String size(Row c) {
+		return c.isNull("origin_content_ref") ? "MEDIUM" : rules.find(c.str("origin_content_ref"))
+				.map(d -> String.valueOf(d.payload().getOrDefault("size", "MEDIUM")).toUpperCase()).orElse("MEDIUM");
+	}
+
+	/**
+	 * Others' spaces: an ally's, an Incapacitated, Tiny or two-sizes-off creature's is passed,
+	 * never ended in; Difficult Terrain if not an ally's or Tiny (SRD 5.2.1 "Difficult Terrain").
+	 */
+	private record Spaces(Scene scene, List<Footprint> blocking, List<Footprint> passable) {
+		boolean endsIn(Footprint at) {
+			return passable.stream().anyMatch(space -> at.bounds().overlapsInterior(space.bounds()));
+		}
+	}
+
+	private Spaces spaces(Tx tx, Row encounter, Row actor, Row placement) {
+		Row map = GridCombat.scene(tx, encounter);
+		Scene scene = SceneService.geometry(SceneService.document(tx, map), placement.intOr("level", 0));
+		Map<String, Object> stances = SceneService.map(encounter.map("sides_json").get("stances"));
+		String side = side(tx, encounter, actor.id());
+		var blocking = new ArrayList<Footprint>();
+		var passable = new ArrayList<Footprint>();
+		var terrain = new ArrayList<>(scene.terrain());
+		for (Row other : SceneService.blockingActors(tx, map.id(), placement.intOr("level", 0))) {
+			if (other.lng("character_id") == actor.id())
+				continue;
+			Row c = tx.get("character", other.lng("character_id"));
+			String otherSide = side(tx, encounter, c.id());
+			boolean ally = side != null && otherSide != null && !Combat.hostile(stances, side, otherSide);
+			boolean tiny = "TINY".equals(size(c));
+			boolean through = ally || tiny || conditionAmong(tx, c, Combat.INCAPACITATING_CONDITIONS).isPresent()
+					|| Math.abs(SIZES.indexOf(size(c)) - SIZES.indexOf(size(actor))) >= 2;
+			Footprint space = SceneService.footprint(other);
+			(through ? passable : blocking).add(space);
+			if (through && !ally && !tiny)
+				terrain.add(new Geometry.Terrain(new Geometry.Polygon(space.bounds().corners(), List.of()), 2));
+		}
+		return new Spaces(new Scene(scene.bounds(), scene.floors(), scene.movementBlocks(), scene.sightBlocks(),
+				scene.walls(), terrain), blocking, passable);
+	}
+
+	private static String side(Tx tx, Row encounter, long characterId) {
+		return tx.queryOne("SELECT side FROM encounter_participant WHERE encounter_id = ? AND character_id = ?",
+				encounter.id(), characterId).map(p -> p.str("side")).orElse(null);
+	}
+
+	/** The grid's squares are 5 ft: a move names a square's corner. */
+	private static Footprint onGrid(Footprint start, Point point) {
+		try {
+			return start.at(point);
+		} catch (IllegalArgumentException offGrid) {
+			throw RpgException.invalidArgument("Creatures move square by square on the 5 ft grid, so x_ft and y_ft "
+					+ "are multiples of 5; " + SceneService.feet(point) + " is not.");
+		}
+	}
+
 	/**
 	 * A stat-block attack's on-hit saving throw (creatures.json {@code actions[].on_hit}: save, dc,
 	 * condition, max_size), such as the Wolf's Bite: Prone unless a DC 11 Strength save succeeds.
@@ -2461,9 +2555,8 @@ public final class EncounterService {
 		String condition = String.valueOf(spec.get("condition"));
 		var out = new LinkedHashMap<String, Object>();
 		out.put("condition", condition);
-		String size = target.isNull("origin_content_ref") ? "MEDIUM" : rules.find(target.str("origin_content_ref"))
-				.map(d -> String.valueOf(d.payload().getOrDefault("size", "MEDIUM"))).orElse("MEDIUM");
-		if (SIZES.indexOf(size.toUpperCase()) > SIZES.indexOf(String.valueOf(spec.get("max_size")).toUpperCase())) {
+		String size = size(target);
+		if (SIZES.indexOf(size) > SIZES.indexOf(String.valueOf(spec.get("max_size")).toUpperCase())) {
 			out.put("applies", false);
 			out.put("reason", target.str("name") + " is too large (" + size + ")");
 			return out;

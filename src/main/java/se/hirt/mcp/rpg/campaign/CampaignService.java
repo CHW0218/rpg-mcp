@@ -332,6 +332,13 @@ public final class CampaignService {
 			tx.update("campaign", campaignId, campaignCols);
 			tx.touched(Ref.of(Ref.CAMPAIGN, campaignId), campaign.lng("revision") + 1);
 			Map<String, Object> state = setupStateOf(tx, tx.get("campaign", campaignId));
+			// One answer at a time: the next decision in full, the later ones by id and question (stage 7, B7).
+			var open = new ArrayList<Map<?, ?>>();
+			for (Object d : (List<?>) state.get("decisions"))
+				open.add(open.isEmpty() ? (Map<?, ?>) d
+						: Map.of("id", ((Map<?, ?>) d).get("id"), "question", ((Map<?, ?>) d).get("question")));
+			state.put("decisions", open);
+			state.remove("outstanding");
 			if (!warnings.isEmpty()) {
 				@SuppressWarnings("unchecked")
 				Map<String, Object> meta = (Map<String, Object>) state.get("meta");
@@ -386,14 +393,15 @@ public final class CampaignService {
 			}
 			draft.sectionOrCreate("content_profile").put("profile", profile);
 		}
-		case "experience", "party" -> mergeSection(draft, key, value);
+		case "experience" -> {
+			requireKnown(asMap(key, value).keySet(), SetupDraft.EXPERIENCE_KEYS, "experience field");
+			mergeSection(draft, key, value);
+		}
+		case "party" -> mergeSection(draft, key, value);
 		case "rules" -> {
 			Map<String, Object> incoming = draft.normalizeAnswers(key, asMap(key, value));
+			requireKnown(incoming.keySet(), SetupDraft.RULE_KEYS, "rules option");
 			for (var e : incoming.entrySet()) {
-				if (!SetupDraft.RULE_KEYS.contains(e.getKey())) {
-					throw RpgException.invalidArgument(
-							"Unknown rules option '" + e.getKey() + "'. Known: " + SetupDraft.RULE_KEYS + ".");
-				}
 				String v = e.getValue() == null ? null : e.getValue().toString().toUpperCase();
 				switch (e.getKey()) {
 				case "ability_generation" -> requireOneOf(v, SetupDraft.ABILITY_METHODS, "rules.ability_generation");
@@ -432,12 +440,7 @@ public final class CampaignService {
 		}
 		case "adventure" -> {
 			Map<String, Object> incoming = asMap(key, value);
-			for (String k : incoming.keySet()) {
-				if (!SetupDraft.ADVENTURE_KEYS.contains(k)) {
-					throw RpgException.invalidArgument(
-							"Unknown adventure field '" + k + "'. Known: " + SetupDraft.ADVENTURE_KEYS + ".");
-				}
-			}
+			requireKnown(incoming.keySet(), SetupDraft.ADVENTURE_KEYS, "adventure field");
 			if (incoming.get("start_time") instanceof String s && !s.isBlank()) {
 				GameTime.parse(s);
 			}
@@ -472,6 +475,15 @@ public final class CampaignService {
 					.invalidArgument("Setup section '" + key + "' must be an object (or the value SURPRISE_ME).");
 		}
 		return new LinkedHashMap<>((Map<String, Object>) value);
+	}
+
+	private static void requireKnown(Set<String> keys, Set<String> known, String what) {
+		for (String k : keys) {
+			if (!known.contains(k)) {
+				throw RpgException.invalidArgument(
+						"Unknown " + what + " '" + k + "'. Known: " + known.stream().sorted().toList() + ".");
+			}
+		}
 	}
 
 	private static void requireOneOf(String value, List<String> allowed, String path) {

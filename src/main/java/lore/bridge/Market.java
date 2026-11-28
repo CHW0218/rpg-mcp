@@ -38,6 +38,15 @@ final class Market {
 		String words() {
 			return name().toLowerCase().replace('_', ' ');
 		}
+
+		/** The category of an engine item type (items.json {@code type}); food is sold as gear. */
+		static Category of(String itemType) {
+			return switch (itemType) {
+			case "WEAPON", "AMMUNITION", "ARMOR", "SHIELD" -> ARMS_AND_ARMOUR;
+			case "MOUNT", "TACK", "VEHICLE" -> MOUNTS;
+			default -> TOOLS_AND_GOODS;
+			};
+		}
 	}
 
 	private Market() {

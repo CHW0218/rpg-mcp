@@ -859,7 +859,9 @@ public final class InventoryService {
 					throw RpgException.invalidArgument("quantity must be positive.");
 				}
 				long listPrice = item.costCp() * units;
-				long price = negotiated != null ? negotiated : listPrice;
+				OptionalDouble market = lore.bridge.Bridge.price(tx, campaignId, item.type());
+				long price = negotiated != null ? negotiated
+						: market.isEmpty() ? listPrice : Math.round(listPrice * market.getAsDouble());
 				if (price > money) {
 					throw RpgException.insufficientResource(
 							character.str("name") + " has " + Money.format(money) + " but " + item.name()
@@ -881,6 +883,7 @@ public final class InventoryService {
 				result.put("name", item.name());
 				result.put("quantity", pieces);
 				result.put("list_price", Money.format(listPrice));
+				market.ifPresent(x -> result.put("market_multiplier", x));
 				result.put("price_paid", Money.format(price));
 				if (entryId > 0) {
 					result.put("entry", Ref.of(Ref.INVENTORY, entryId));
@@ -904,7 +907,9 @@ public final class InventoryService {
 							character.str("name") + " carries " + have + " × " + item.name() + ", not " + pieces + ".");
 				}
 				long listPrice = salePrice(item, pieces);
-				long price = negotiated != null ? negotiated : listPrice;
+				OptionalDouble market = lore.bridge.Bridge.price(tx, campaignId, item.type());
+				long price = negotiated != null ? negotiated
+						: market.isEmpty() ? listPrice : Math.round(listPrice * market.getAsDouble());
 				removeQuantity(tx, entry, pieces);
 				tx.update("character", character.id(),
 						Map.of("money_cp", money + price, "revision", character.lng("revision") + 1));
@@ -912,6 +917,7 @@ public final class InventoryService {
 				result.put("name", item.name());
 				result.put("quantity", pieces);
 				result.put("list_price", Money.format(listPrice));
+				market.ifPresent(x -> result.put("market_multiplier", x));
 				result.put("price_received", Money.format(price));
 				result.put("money", Money.render(money + price));
 				recordTrade(tx, campaignId, character, merchantId, "ITEM_SOLD",

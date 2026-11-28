@@ -136,8 +136,9 @@ class Run8TravelTest {
 					mine = mine(e, campaign, home);
 			e.runtime().applyRuntimeChange(op(), campaign, ally, map("kind", "ADD_CONDITION", "condition",
 					"UNCONSCIOUS", "reason", "The companion needs recovery."));
+			// Nobody else sets out to carry the companion (code design stage 7, B6).
 			var initial = assertThrows(RpgException.class,
-					() -> e.world().move(op(), campaign, mine, null, false, null, "Depart."));
+					() -> e.world().move(op(), campaign, mine, List.of(ally), false, null, "Depart."));
 			assertTrue(initial.getMessage().contains("before departure"));
 			assertFalse(initial.getMessage().contains("saved travelers"));
 			e.runtime().applyRuntimeChange(op(), campaign, ally,
