@@ -45,11 +45,11 @@ import java.util.Optional;
  * and adjudicated in prose - so adding one is a seed edit, not a code change, as long as its
  * {@code mechanic.kind} is understood here.
  * <p>
- * Understood kinds so far: {@code SNEAK_ATTACK} and {@code EXTRA_ATTACK} (EncounterService),
- * {@code FONT_OF_MAGIC}, {@code METAMAGIC} and {@code SORCEROUS_RESTORATION} (magic.Metamagic),
- * {@code FIGHTING_STYLE}, {@code WEAPON_MASTERY}, {@code UNARMORED_DEFENSE} and {@code SECOND_WIND}
- * (MartialFeatures). A feature may also carry a top-level {@code resource} block ({@code ref},
- * {@code max}, {@code recharge}) that Origins.initializeResources turns into a tracked pool.
+ * Understood kinds so far: {@code EXTRA_ATTACK} (EncounterService), {@code FONT_OF_MAGIC},
+ * {@code METAMAGIC} and {@code SORCEROUS_RESTORATION} (magic.Metamagic), {@code FIGHTING_STYLE},
+ * {@code WEAPON_MASTERY}, {@code UNARMORED_DEFENSE} and {@code SECOND_WIND} (MartialFeatures). A
+ * feature may also carry a top-level {@code resource} block ({@code ref}, {@code max},
+ * {@code recharge}) that Origins.initializeResources turns into a tracked pool.
  */
 public final class ClassFeatures {
 
@@ -150,26 +150,5 @@ public final class ClassFeatures {
 
 	/** A feature's mechanic block plus the character's level in the class that granted it. */
 	public record Mechanic(String name, Map<String, Object> spec, int classLevel) {
-
-		/**
-		 * The dice expression for a feature that scales one die per N class levels, rounded up: a
-		 * Rogue's Sneak Attack is 1d6 at levels 1-2, 2d6 at 3-4, and so on (SRD 5.2.1 "Rogue").
-		 */
-		public String scaledDice() {
-			String die = String.valueOf(spec.getOrDefault("die", "d6"));
-			int per = spec.get("dice_per_levels") instanceof Number n ? Math.max(1, n.intValue()) : 1;
-			int count = Math.max(1, (classLevel + per - 1) / per);
-			return count + die;
-		}
-
-		@SuppressWarnings("unchecked")
-		public List<String> requiresWeapon() {
-			return spec.get("requires_weapon") instanceof List<?> l ? l.stream().map(String::valueOf).toList()
-					: List.of();
-		}
-
-		public boolean oncePerTurn() {
-			return !Boolean.FALSE.equals(spec.get("once_per_turn"));
-		}
 	}
 }

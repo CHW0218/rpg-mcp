@@ -1,0 +1,124 @@
+{
+  "kind": "RULE",
+  "citation": "SRD 5.2.1, Equipment - Mastery Properties (p.90)",
+  "verify": "Text copied from the SRD 5.2.1 PDF (pdftotext) on 2026-11-28. Graze and Topple carry effect records the engine applies; the others are text for the GM.",
+  "entries": [
+    {
+      "id": "srd5e:rule/cleave",
+      "name": "Cleave [Mastery Property]",
+      "payload": {
+        "summary": "If you hit a creature with a melee attack roll using this weapon, you can make a melee attack roll with the weapon against a second creature within 5 feet of the first that is also within your reach. On a hit, the second creature takes the weapon's damage, but don't add your ability modifier to that damage unless that modifier is negative. You can make this extra attack only once per turn.",
+        "text": "If you hit a creature with a melee attack roll using this weapon, you can make a melee attack roll with the weapon against a second creature within 5 feet of the first that is also within your reach. On a hit, the second creature takes the weapon's damage, but don't add your ability modifier to that damage unless that modifier is negative. You can make this extra attack only once per turn.",
+        "text_is_paraphrase": false,
+        "tag": "MASTERY"
+      }
+    },
+    {
+      "id": "srd5e:rule/graze",
+      "name": "Graze [Mastery Property]",
+      "payload": {
+        "summary": "If your attack roll with this weapon misses a creature, you can deal damage to that creature equal to the ability modifier you used to make the attack roll. This damage is the same type dealt by the weapon, and the damage can be increased only by increasing the ability modifier.",
+        "text": "If your attack roll with this weapon misses a creature, you can deal damage to that creature equal to the ability modifier you used to make the attack roll. This damage is the same type dealt by the weapon, and the damage can be increased only by increasing the ability modifier.",
+        "text_is_paraphrase": false,
+        "tag": "MASTERY",
+        "effects": [
+          {
+            "on": {
+              "event": "miss",
+              "do": [
+                {
+                  "damage": {
+                    "dice": "mod",
+                    "type": "weapon"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "srd5e:rule/nick",
+      "name": "Nick [Mastery Property]",
+      "payload": {
+        "summary": "When you make the extra attack of the Light property, you can make it as part of the Attack action instead of as a Bonus Action. You can make this extra attack only once per turn.",
+        "text": "When you make the extra attack of the Light property, you can make it as part of the Attack action instead of as a Bonus Action. You can make this extra attack only once per turn.",
+        "text_is_paraphrase": false,
+        "tag": "MASTERY"
+      }
+    },
+    {
+      "id": "srd5e:rule/push",
+      "name": "Push [Mastery Property]",
+      "payload": {
+        "summary": "If you hit a creature with this weapon, you can push the creature up to 10 feet straight away from yourself if it is Large or smaller.",
+        "text": "If you hit a creature with this weapon, you can push the creature up to 10 feet straight away from yourself if it is Large or smaller.",
+        "text_is_paraphrase": false,
+        "tag": "MASTERY"
+      }
+    },
+    {
+      "id": "srd5e:rule/sap",
+      "name": "Sap [Mastery Property]",
+      "payload": {
+        "summary": "If you hit a creature with this weapon, that creature has Disadvantage on its next attack roll before the start of your next turn.",
+        "text": "If you hit a creature with this weapon, that creature has Disadvantage on its next attack roll before the start of your next turn.",
+        "text_is_paraphrase": false,
+        "tag": "MASTERY"
+      }
+    },
+    {
+      "id": "srd5e:rule/slow",
+      "name": "Slow [Mastery Property]",
+      "payload": {
+        "summary": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn't exceed 10 feet.",
+        "text": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn't exceed 10 feet.",
+        "text_is_paraphrase": false,
+        "tag": "MASTERY"
+      }
+    },
+    {
+      "id": "srd5e:rule/topple",
+      "name": "Topple [Mastery Property]",
+      "payload": {
+        "summary": "If you hit a creature with this weapon, you can force the creature to make a Constitution saving throw (DC 8 plus the ability modifier used to make the attack roll and your Proficiency Bonus). On a failed save, the creature has the Prone condition.",
+        "text": "If you hit a creature with this weapon, you can force the creature to make a Constitution saving throw (DC 8 plus the ability modifier used to make the attack roll and your Proficiency Bonus). On a failed save, the creature has the Prone condition.",
+        "text_is_paraphrase": false,
+        "tag": "MASTERY",
+        "effects": [
+          {
+            "on": {
+              "event": "hit",
+              "do": [
+                {
+                  "save": {
+                    "ability": "CON",
+                    "dc": "8+mod+pb",
+                    "on_fail": [
+                      {
+                        "condition": {
+                          "name": "prone"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "srd5e:rule/vex",
+      "name": "Vex [Mastery Property]",
+      "payload": {
+        "summary": "If you hit a creature with this weapon and deal damage to the creature, you have Advantage on your next attack roll against that creature before the end of your next turn.",
+        "text": "If you hit a creature with this weapon and deal damage to the creature, you have Advantage on your next attack roll against that creature before the end of your next turn.",
+        "text_is_paraphrase": false,
+        "tag": "MASTERY"
+      }
+    }
+  ]
+}

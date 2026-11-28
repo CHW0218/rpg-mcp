@@ -151,6 +151,15 @@ final class BuildRules {
 		}
 
 		ObjectMapper mapper = new ObjectMapper();
+		// The effect records on a condition are written by hand from its text; a rebuild keeps them.
+		Map<String, com.fasterxml.jackson.databind.JsonNode> records = new LinkedHashMap<>();
+		if (Files.exists(out)) {
+			for (var old : mapper.readTree(out.toFile()).get("entries")) {
+				if (old.get("payload").get("effects") != null) {
+					records.put(old.get("id").asText(), old.get("payload").get("effects"));
+				}
+			}
+		}
 		List<ObjectNode> entries = new ArrayList<>();
 		for (Map.Entry<String, Entry> be : best.entrySet()) {
 			Entry e = be.getValue();
@@ -166,6 +175,9 @@ final class BuildRules {
 			}
 			ObjectNode entry = mapper.createObjectNode();
 			entry.put("id", "srd5e:rule/" + be.getKey());
+			if (records.containsKey("srd5e:rule/" + be.getKey())) {
+				payload.set("effects", records.get("srd5e:rule/" + be.getKey()));
+			}
 			entry.put("name", e.name() + (e.tag() != null ? " [" + e.tag() + "]" : ""));
 			entry.set("payload", payload);
 			entries.add(entry);

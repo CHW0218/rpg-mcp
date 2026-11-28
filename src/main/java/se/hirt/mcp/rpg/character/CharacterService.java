@@ -1016,10 +1016,14 @@ public final class CharacterService {
 				if (f.get("resource") instanceof Map<?, ?> pool) {
 					e.put("resource", pool.get("ref"));
 				}
-				if (f.get("mechanic") instanceof Map<?, ?> mech
-						&& "SNEAK_ATTACK".equals(((Map<String, Object>) mech).get("kind"))) {
-					se.hirt.mcp.rpg.progression.ClassFeatures.mechanic(tx, rules, c, "SNEAK_ATTACK")
-							.ifPresent(x -> e.put("dice", x.scaledDice()));
+				// Damage that grows with the class level (Sneak Attack) shows its dice at this level.
+				for (var r : se.hirt.mcp.rpg.rules.EffectRecords.records(f.get("effects"))) {
+					if (r instanceof se.hirt.mcp.rpg.rules.EffectRecords.On on) {
+						on.effects().stream().filter(x -> x instanceof se.hirt.mcp.rpg.rules.EffectRecords.Damage)
+								.map(x -> ((se.hirt.mcp.rpg.rules.EffectRecords.Damage) x).dice()
+										.floorEntry(((Number) f.get("class_level")).intValue()).getValue())
+								.forEach(dice -> e.put("dice", dice));
+					}
 				}
 				return e;
 			}).toList());

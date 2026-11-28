@@ -444,7 +444,14 @@ default unless the entry says so:
    within its one allowance ([Sage Advice](https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium#Sorcerer));
    it selects the lowest dice in each arriving roll rather than comparing future rolls.
 
-   **Sneak Attack**: on a hit with a Finesse or Ranged weapon, when the roll had Advantage, or when an ally is beside
+   **Effects as data** (CODE-DESIGN-EFFECTS.md): traits, riders, feats, class features, mastery properties
+   (`masteries.json`) and the conditions' effects on rolls are `effects` records in the content (`modifier`, `on`,
+   `flag`), read by `rules/Interpreter` (roll modifiers) and `rules/Riders` (on-hit and on-miss records). An attack
+   returns `because` (each record that applied) and `unmodelled` (trait and rider text no record carries). A
+   trait's name never decides behaviour. Builders keep hand-written records when they regenerate an entry.
+
+   **Sneak Attack** (records on the class feature): on a hit with a Finesse or a Ranged weapon (a thrown Melee weapon
+   is not one), when the roll had Advantage, or when an ally is beside
    the target and the roll did not have Disadvantage. Once per turn, tracked on the participant. In the current
    legacy zone implementation, "an ally within 5 feet" is adjudicated as "a living, non-incapacitated ally shares the target's zone".
    The result reports `qualified_by`.

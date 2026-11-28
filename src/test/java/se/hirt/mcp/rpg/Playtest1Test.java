@@ -85,8 +85,8 @@ class Playtest1Test {
 											map("character", wolf, "x_ft", 5, "y_ft", 0),
 											map("character", packmate, "x_ft", 0, "y_ft", 5))))
 					.get("encounter");
-			// Attack 2d20kh1 (3, 15), Bite damage 1d6+2 (4), then the Strength save d20 (2).
-			dice.queue(3, 15, 4, 2);
+			// Attack 2d20kh1 (3, 15) and Bite damage 1d6+2 (4); the Prone rider has no save (SRD 5.2.1 "Wolf").
+			dice.queue(3, 15, 4);
 			Map<String, Object> bite = engine.encounters().perform(op(), campaign, encounter, wolf,
 					map("kind", "ATTACK", "target", pc, "attack", "Bite"), false);
 
@@ -94,9 +94,7 @@ class Playtest1Test {
 			assertTrue(bite.get("advantage_reasons").toString().contains("Pack Tactics"), bite.toString());
 			Map<String, Object> rider = m(bite.get("on_hit"));
 
-			assertEquals("STR", rider.get("save"));
-			assertEquals(11, rider.get("dc"));
-			assertEquals(false, rider.get("saved"));
+			assertEquals(true, rider.get("applied"));
 			assertEquals("PRONE", rider.get("condition"));
 			assertTrue(engine.characters().characterSheet(campaign, pc, "PLAY").toString().contains("PRONE"));
 			assertTrue(dice.exhausted());

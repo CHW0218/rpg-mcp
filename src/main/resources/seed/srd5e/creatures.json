@@ -7,9 +7,9 @@
   "abilities": "{STR..CHA}",
   "saves": "{ABILITY: bonus} only where the stat block lists a save that differs from the modifier",
   "cr": "string, cr_times_8 integer, xp_value integer (xp_in_lair when the SRD gives one)",
-  "actions": "[{name, kind: MELEE_ATTACK|RANGED_ATTACK|OTHER, attack_bonus, reach|range, damage: [{dice, type}], save: {ability, dc, targets, failure, success}, recharge, uses, text}]",
-  "multiattack": "{count, text} when the creature attacks more than once per Attack action",
-  "traits, bonus_actions, reactions, legendary_actions": "[{name, text}]; legendary_action_uses when present; a trait the engine applies carries mechanic: {kind} (PACK_TACTICS), an attack whose rider it applies carries on_hit: {save, dc, condition, max_size}"
+  "actions": "[{name, kind: MELEE_ATTACK|RANGED_ATTACK|OTHER, attack_bonus, reach|range, damage: [{dice, type}], save: {ability, dc, targets, failure, success}, recharge, uses, text, effects}]",
+  "multiattack": "{count, text, attacks: [{name, n}], or: [{replace, with}]}: attacks is the Multiattack as records (the engine reads it before count); or names what may replace an attack",
+  "traits, bonus_actions, reactions, legendary_actions": "[{name, text, effects?}]; legendary_action_uses when present; effects are records (CODE-DESIGN-EFFECTS.md: modifier, on, flag) the engine applies; a trait or rider without them is text the game master rules on (unmodelled)"
  },
  "entries": [
   {
@@ -62,7 +62,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The aboleth can breathe air and water."
+      "text": "The aboleth can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Eldritch Restoration",
@@ -85,7 +90,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The aboleth makes two Tentacle attacks and uses either Consume Memories or Dominate Mind if available."
+     "text": "The aboleth makes two Tentacle attacks and uses either Consume Memories or Dominate Mind if available.",
+     "attacks": [
+      {
+       "name": "Tentacle",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -202,7 +213,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Legendary Resistance",
@@ -213,7 +229,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Acid Arrow (level 3 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Acid Arrow (level 3 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -338,7 +366,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Shatter."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Shatter.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -465,7 +505,23 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Sleep Breath or (B) Spellcasting to cast Scorching Ray."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Sleep Breath or (B) Spellcasting to cast Scorching Ray.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Sleep Breath"
+      },
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -595,7 +651,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Legendary Resistance",
@@ -606,7 +667,23 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Repulsion Breath or (B) Spellcasting to cast Guiding Bolt (level 2 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Repulsion Breath or (B) Spellcasting to cast Guiding Bolt (level 2 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Repulsion Breath"
+      },
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -743,7 +820,23 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Slowing Breath or (B) Spellcasting to cast Mind Spike (level 4 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Slowing Breath or (B) Spellcasting to cast Mind Spike (level 4 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Slowing Breath"
+      },
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -874,7 +967,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Legendary Resistance",
@@ -885,7 +983,23 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Spellcasting to cast Guiding Bolt (level 2 version) or (B) Weakening Breath."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Spellcasting to cast Guiding Bolt (level 2 version) or (B) Weakening Breath.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      },
+      {
+       "replace": "Rend",
+       "with": "Weakening Breath"
+      }
+     ]
     },
     "actions": [
      {
@@ -1019,7 +1133,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Legendary Resistance",
@@ -1030,7 +1149,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Mind Spike (level 3 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Mind Spike (level 3 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -1155,7 +1286,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Scorching Ray."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Scorching Ray.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -1280,7 +1423,23 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Paralyzing Breath or (B) Spellcasting to cast Ice Knife."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Paralyzing Breath or (B) Spellcasting to cast Ice Knife.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Paralyzing Breath"
+      },
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -1415,7 +1574,13 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks."
+     "text": "The dragon makes three Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -1538,7 +1703,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The elemental makes two Thunderous Slam attacks."
+     "text": "The elemental makes two Thunderous Slam attacks.",
+     "attacks": [
+      {
+       "name": "Thunderous Slam",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -1694,7 +1865,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Legendary Resistance",
@@ -1705,7 +1881,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Acid Arrow (level 4 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Acid Arrow (level 4 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -1830,7 +2018,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Shatter (level 3 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Shatter (level 3 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -1957,7 +2157,23 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Sleep Breath or (B) Spellcasting to cast Scorching Ray (level 3 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Sleep Breath or (B) Spellcasting to cast Scorching Ray (level 3 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Sleep Breath"
+      },
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -2087,7 +2303,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Legendary Resistance",
@@ -2098,7 +2319,23 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Repulsion Breath or (B) Spellcasting to cast Guiding Bolt (level 2 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Repulsion Breath or (B) Spellcasting to cast Guiding Bolt (level 2 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Repulsion Breath"
+      },
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -2235,7 +2472,23 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Slowing Breath or (B) Spellcasting to cast Mind Spike (level 5 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Slowing Breath or (B) Spellcasting to cast Mind Spike (level 5 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Slowing Breath"
+      },
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -2366,7 +2619,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Legendary Resistance",
@@ -2377,7 +2635,23 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Spellcasting to cast Guiding Bolt (level 4 version) or (B) Weakening Breath."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Spellcasting to cast Guiding Bolt (level 4 version) or (B) Weakening Breath.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      },
+      {
+       "replace": "Rend",
+       "with": "Weakening Breath"
+      }
+     ]
     },
     "actions": [
      {
@@ -2511,7 +2785,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Legendary Resistance",
@@ -2522,7 +2801,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Mind Spike (level 5 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Mind Spike (level 5 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -2647,7 +2938,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Scorching Ray (level 3 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting to cast Scorching Ray (level 3 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -2772,7 +3075,23 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Paralyzing Breath or (B) Spellcasting to cast Ice Knife (level 2 version)."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of (A) Paralyzing Breath or (B) Spellcasting to cast Ice Knife (level 2 version).",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Paralyzing Breath"
+      },
+      {
+       "replace": "Rend",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -2907,7 +3226,13 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks."
+     "text": "The dragon makes three Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -3012,7 +3337,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The armor makes two Slam attacks."
+     "text": "The armor makes two Slam attacks.",
+     "attacks": [
+      {
+       "name": "Slam",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -3215,7 +3546,23 @@
         "type": "acid"
        }
       ],
-      "text": "If the target is a Large or smaller creature, it has the Grappled condition (escape DC 13)."
+      "text": "If the target is a Large or smaller creature, it has the Grappled condition (escape DC 13).",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "grappled",
+            "max_size": "large",
+            "escape_dc": 13
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Acid Spray",
@@ -3276,7 +3623,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The ankylosaurus makes two Tail attacks."
+     "text": "The ankylosaurus makes two Tail attacks.",
+     "attacks": [
+      {
+       "name": "Tail",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -3290,7 +3643,22 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Huge or smaller creature, it has the Prone condition."
+      "text": "If the target is a Huge or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "huge"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -3333,7 +3701,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The ape makes two Fist attacks."
+     "text": "The ape makes two Fist attacks.",
+     "attacks": [
+      {
+       "name": "Fist",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -3406,12 +3780,23 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The archelon can breathe air and water."
+      "text": "The archelon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 2,
-     "text": "The archelon makes two Bite attacks."
+     "text": "The archelon makes two Bite attacks.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -3491,7 +3876,13 @@
     ],
     "multiattack": {
      "count": 4,
-     "text": "The archmage makes four Arcane Burst attacks."
+     "text": "The archmage makes four Arcane Burst attacks.",
+     "attacks": [
+      {
+       "name": "Arcane Burst",
+       "n": 4
+      }
+     ]
     },
     "actions": [
      {
@@ -3595,7 +3986,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The assassin makes three attacks, using Shortsword or Light Crossbow in any combination."
+     "text": "The assassin makes three attacks, using Shortsword or Light Crossbow in any combination.",
+     "attacks": [
+      {
+       "name": "Shortsword",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Shortsword",
+       "with": "Light Crossbow"
+      }
+     ]
     },
     "actions": [
      {
@@ -3914,7 +4317,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The baboon has Advantage on an attack roll against a creature if at least one of the baboon's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The baboon has Advantage on an attack roll against a creature if at least one of the baboon's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -4066,7 +4481,17 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The balor makes one Flame Whip attack and one Lightning Blade attack."
+     "text": "The balor makes one Flame Whip attack and one Lightning Blade attack.",
+     "attacks": [
+      {
+       "name": "Flame Whip",
+       "n": 1
+      },
+      {
+       "name": "Lightning Blade",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -4221,7 +4646,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The captain makes two attacks, using Scimitar or Pistol in any combination."
+     "text": "The captain makes two attacks, using Scimitar or Pistol in any combination.",
+     "attacks": [
+      {
+       "name": "Scimitar",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Scimitar",
+       "with": "Pistol"
+      }
+     ]
     },
     "actions": [
      {
@@ -4334,7 +4771,17 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The devil makes one Claws attack and one Tail attack, or it makes two Hurl Flame attacks."
+     "text": "The devil makes one Claws attack and one Tail attack, or it makes two Hurl Flame attacks.",
+     "attacks": [
+      {
+       "name": "Claws",
+       "n": 1
+      },
+      {
+       "name": "Tail",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -4550,7 +4997,17 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The devil makes one Beard attack and one Infernal Glaive attack."
+     "text": "The devil makes one Beard attack and one Infernal Glaive attack.",
+     "attacks": [
+      {
+       "name": "Beard",
+       "n": 1
+      },
+      {
+       "name": "Infernal Glaive",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -4627,7 +5084,13 @@
     "proficiency_bonus": 4,
     "multiattack": {
      "count": 1,
-     "text": "The behir makes one Bite attack and uses Constrict."
+     "text": "The behir makes one Bite attack and uses Constrict.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -4799,7 +5262,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The bear makes two Rend attacks."
+     "text": "The bear makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -4870,12 +5339,23 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 2,
-     "text": "The dragon makes two Rend attacks."
+     "text": "The dragon makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -4975,7 +5455,12 @@
      },
      {
       "name": "Spider Climb",
-      "text": "The pudding can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The pudding can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      }
     ],
     "actions": [
@@ -5103,7 +5588,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The hawk has Advantage on an attack roll against a creature if at least one of the hawk's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The hawk has Advantage on an attack roll against a creature if at least one of the hawk's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -5175,7 +5672,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The dragon makes two Rend attacks."
+     "text": "The dragon makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -5250,7 +5753,19 @@
     "traits": [
      {
       "name": "Bloodied Fury",
-      "text": "While Bloodied, the boar has Advantage on attack rolls."
+      "text": "While Bloodied, the boar has Advantage on attack rolls.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "bloodied": true
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -5339,7 +5854,17 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The devil makes two Claw attacks and one Infernal Sting attack."
+     "text": "The devil makes two Claw attacks and one Infernal Sting attack.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      },
+      {
+       "name": "Infernal Sting",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -5523,12 +6048,23 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 2,
-     "text": "The dragon makes two Rend attacks."
+     "text": "The dragon makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -5614,7 +6150,17 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 1,
-     "text": "The bear makes one Bite attack and one Claw attack."
+     "text": "The bear makes one Bite attack and one Claw attack.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      },
+      {
+       "name": "Claw",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -5640,7 +6186,22 @@
         "type": "slashing"
        }
       ],
-      "text": "If the target is a Large or smaller creature, it has the Prone condition."
+      "text": "If the target is a Large or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "large"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -5703,7 +6264,19 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The bugbear makes two Javelin or Morningstar attacks."
+     "text": "The bugbear makes two Javelin or Morningstar attacks.",
+     "attacks": [
+      {
+       "name": "Javelin",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Javelin",
+       "with": "Morningstar"
+      }
+     ]
     },
     "actions": [
      {
@@ -5814,7 +6387,23 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 12)."
+      "text": "If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 12).",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "grappled",
+            "max_size": "medium",
+            "escape_dc": 12
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Light Hammer",
@@ -5875,7 +6464,13 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 2,
-     "text": "The bulette makes two Bite attacks."
+     "text": "The bulette makes two Bite attacks.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -6064,7 +6659,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The centaur makes two attacks, using Pike or Longbow in any combination."
+     "text": "The centaur makes two attacks, using Pike or Longbow in any combination.",
+     "attacks": [
+      {
+       "name": "Pike",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Pike",
+       "with": "Longbow"
+      }
+     ]
     },
     "actions": [
      {
@@ -6170,7 +6777,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The devil makes two Chain attacks and uses Conjure Infernal Chain."
+     "text": "The devil makes two Chain attacks and uses Conjure Infernal Chain.",
+     "attacks": [
+      {
+       "name": "Chain",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -6242,7 +6855,27 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 1,
-     "text": "The chimera makes one Ram attack, one Bite attack, and one Claw attack. It can replace the Claw attack with a use of Fire Breath if available."
+     "text": "The chimera makes one Ram attack, one Bite attack, and one Claw attack. It can replace the Claw attack with a use of Fire Breath if available.",
+     "attacks": [
+      {
+       "name": "Ram",
+       "n": 1
+      },
+      {
+       "name": "Bite",
+       "n": 1
+      },
+      {
+       "name": "Claw",
+       "n": 1
+      }
+     ],
+     "or": [
+      {
+       "replace": "Claw",
+       "with": "Fire Breath"
+      }
+     ]
     },
     "actions": [
      {
@@ -6281,7 +6914,22 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Medium or smaller creature, it has the Prone condition."
+      "text": "If the target is a Medium or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "medium"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Fire Breath",
@@ -6353,7 +7001,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The chuul can breathe air and water."
+      "text": "The chuul can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Sense Magic",
@@ -6362,7 +7015,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The chuul makes two Pincer attacks and uses Paralyzing Tentacles."
+     "text": "The chuul makes two Pincer attacks and uses Paralyzing Tentacles.",
+     "attacks": [
+      {
+       "name": "Pincer",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -6465,7 +7124,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The golem makes two Slam attacks, or it makes three Slam attacks if it used Hasten this turn."
+     "text": "The golem makes two Slam attacks, or it makes three Slam attacks if it used Hasten this turn.",
+     "attacks": [
+      {
+       "name": "Slam",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -6547,7 +7212,17 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The cloaker makes one Attach attack and two Tail attacks."
+     "text": "The cloaker makes one Attach attack and two Tail attacks.",
+     "attacks": [
+      {
+       "name": "Attach",
+       "n": 1
+      },
+      {
+       "name": "Tail",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -6645,7 +7320,23 @@
     "proficiency_bonus": 4,
     "multiattack": {
      "count": 2,
-     "text": "The giant makes two attacks, using Thunderous Mace or Thundercloud in any combination. It can replace one attack with a use of Spellcasting to cast Fog Cloud."
+     "text": "The giant makes two attacks, using Thunderous Mace or Thundercloud in any combination. It can replace one attack with a use of Spellcasting to cast Fog Cloud.",
+     "attacks": [
+      {
+       "name": "Thunderous Mace",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Thunderous Mace",
+       "with": "Thundercloud"
+      },
+      {
+       "replace": "Thunderous Mace",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -7110,7 +7801,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The crab can breathe air and water."
+      "text": "The crab can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "actions": [
@@ -7435,7 +8131,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The death dog makes two Bite attacks."
+     "text": "The death dog makes two Bite attacks.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -7577,7 +8279,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The deva makes two Holy Mace attacks."
+     "text": "The deva makes two Holy Mace attacks.",
+     "attacks": [
+      {
+       "name": "Holy Mace",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -7651,7 +8359,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -7666,7 +8386,22 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Large or smaller creature, it has the Prone condition."
+      "text": "If the target is a Large or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "large"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -7733,7 +8468,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The djinni makes three attacks, using Storm Blade or Storm Bolt in any combination."
+     "text": "The djinni makes three attacks, using Storm Blade or Storm Bolt in any combination.",
+     "attacks": [
+      {
+       "name": "Storm Blade",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Storm Blade",
+       "with": "Storm Bolt"
+      }
+     ]
     },
     "actions": [
      {
@@ -7766,7 +8513,22 @@
         "type": "thunder"
        }
       ],
-      "text": "If the target is a Large or smaller creature, it has the Prone condition."
+      "text": "If the target is a Large or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "large"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Create Whirlwind",
@@ -7825,7 +8587,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The doppelganger makes two Slam attacks and uses Unsettling Visage if available."
+     "text": "The doppelganger makes two Slam attacks and uses Unsettling Visage if available.",
+     "attacks": [
+      {
+       "name": "Slam",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -7962,12 +8730,29 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Bite attacks. It can replace one attack with a Tail attack."
+     "text": "The dragon makes three Bite attacks. It can replace one attack with a Tail attack.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Bite",
+       "with": "Tail"
+      }
+     ]
     },
     "actions": [
      {
@@ -7998,7 +8783,22 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Huge or smaller creature, it has the Prone condition."
+      "text": "If the target is a Huge or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "huge"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Steam Breath",
@@ -8141,7 +8941,12 @@
     "traits": [
      {
       "name": "Spider Climb",
-      "text": "The drider can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The drider can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      },
      {
       "name": "Sunlight Sensitivity",
@@ -8154,7 +8959,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The drider makes three attacks, using Foreleg or Poison Burst in any combination."
+     "text": "The drider makes three attacks, using Foreleg or Poison Burst in any combination.",
+     "attacks": [
+      {
+       "name": "Foreleg",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Foreleg",
+       "with": "Poison Burst"
+      }
+     ]
     },
     "actions": [
      {
@@ -8243,7 +9060,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The druid makes two attacks, using Vine Staff or Verdant Wisp in any combination."
+     "text": "The druid makes two attacks, using Vine Staff or Verdant Wisp in any combination.",
+     "attacks": [
+      {
+       "name": "Vine Staff",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Vine Staff",
+       "with": "Verdant Wisp"
+      }
+     ]
     },
     "actions": [
      {
@@ -8586,7 +9415,19 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The elemental makes two attacks, using Slam or Rock Launch in any combination."
+     "text": "The elemental makes two attacks, using Slam or Rock Launch in any combination.",
+     "attacks": [
+      {
+       "name": "Slam",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Slam",
+       "with": "Rock Launch"
+      }
+     ]
     },
     "actions": [
      {
@@ -8615,7 +9456,22 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Large or smaller creature, it has the Prone condition."
+      "text": "If the target is a Large or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "large"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -8681,7 +9537,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The efreeti makes three attacks, using Heated Blade or Hurl Flame in any combination."
+     "text": "The efreeti makes three attacks, using Heated Blade or Hurl Flame in any combination.",
+     "attacks": [
+      {
+       "name": "Heated Blade",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Heated Blade",
+       "with": "Hurl Flame"
+      }
+     ]
     },
     "actions": [
      {
@@ -8756,7 +9624,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The elephant makes two Gore attacks."
+     "text": "The elephant makes two Gore attacks.",
+     "attacks": [
+      {
+       "name": "Gore",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -8919,7 +9793,13 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The erinyes makes three Withering Sword attacks and can use Entangling Rope."
+     "text": "The erinyes makes three Withering Sword attacks and can use Entangling Rope.",
+     "attacks": [
+      {
+       "name": "Withering Sword",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -9007,7 +9887,12 @@
     "traits": [
      {
       "name": "Spider Climb",
-      "text": "The ettercap can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The ettercap can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      },
      {
       "name": "Web Walker",
@@ -9016,7 +9901,17 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The ettercap makes one Bite attack and one Claw attack."
+     "text": "The ettercap makes one Bite attack and one Claw attack.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      },
+      {
+       "name": "Claw",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -9122,7 +10017,17 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 1,
-     "text": "The ettin makes one Battleaxe attack and one Morningstar attack."
+     "text": "The ettin makes one Battleaxe attack and one Morningstar attack.",
+     "attacks": [
+      {
+       "name": "Battleaxe",
+       "n": 1
+      },
+      {
+       "name": "Morningstar",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -9136,7 +10041,22 @@
         "type": "slashing"
        }
       ],
-      "text": "If the target is a Large or smaller creature, it has the Prone condition."
+      "text": "If the target is a Large or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "large"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Morningstar",
@@ -9228,7 +10148,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The elemental makes two Burn attacks."
+     "text": "The elemental makes two Burn attacks.",
+     "attacks": [
+      {
+       "name": "Burn",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -9295,7 +10221,19 @@
     "proficiency_bonus": 4,
     "multiattack": {
      "count": 2,
-     "text": "The giant makes two attacks, using Flame Sword or Hammer Throw in any combination."
+     "text": "The giant makes two attacks, using Flame Sword or Hammer Throw in any combination.",
+     "attacks": [
+      {
+       "name": "Flame Sword",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Flame Sword",
+       "with": "Hammer Throw"
+      }
+     ]
     },
     "actions": [
      {
@@ -9408,7 +10346,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The golem makes two Slam attacks."
+     "text": "The golem makes two Slam attacks.",
+     "attacks": [
+      {
+       "name": "Slam",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -9530,7 +10474,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The frog can breathe air and water."
+      "text": "The frog can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Standing Leap",
@@ -9601,7 +10550,19 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 2,
-     "text": "The giant makes two attacks, using Frost Axe or Great Bow in any combination."
+     "text": "The giant makes two attacks, using Frost Axe or Great Bow in any combination.",
+     "attacks": [
+      {
+       "name": "Frost Axe",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Frost Axe",
+       "with": "Great Bow"
+      }
+     ]
     },
     "actions": [
      {
@@ -9706,7 +10667,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The gargoyle makes two Claw attacks."
+     "text": "The gargoyle makes two Claw attacks.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -9960,7 +10927,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The ghost makes two Withering Touch attacks."
+     "text": "The ghost makes two Withering Touch attacks.",
+     "attacks": [
+      {
+       "name": "Withering Touch",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -10059,7 +11032,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The ghoul makes two Bite attacks."
+     "text": "The ghoul makes two Bite attacks.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -10133,7 +11112,13 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 2,
-     "text": "The ape makes two Fist attacks."
+     "text": "The ape makes two Fist attacks.",
+     "attacks": [
+      {
+       "name": "Fist",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -10413,7 +11398,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 1,
-     "text": "The snake makes one Bite attack and uses Constrict."
+     "text": "The snake makes one Bite attack and uses Constrict.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -10487,7 +11478,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The crab can breathe air and water."
+      "text": "The crab can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "actions": [
@@ -10550,7 +11546,17 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The crocodile makes one Bite attack and one Tail attack."
+     "text": "The crocodile makes one Bite attack and one Tail attack.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      },
+      {
+       "name": "Tail",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -10577,7 +11583,22 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Large or smaller creature, it has the Prone condition."
+      "text": "If the target is a Large or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "large"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -10626,7 +11647,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The eagle makes two Rend attacks."
+     "text": "The eagle makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -10815,7 +11842,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The frog can breathe air and water."
+      "text": "The frog can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Standing Leap",
@@ -10834,7 +11866,23 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 11)."
+      "text": "If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 11).",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "grappled",
+            "max_size": "medium",
+            "escape_dc": 11
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Swallow",
@@ -10998,7 +12046,12 @@
     "traits": [
      {
       "name": "Spider Climb",
-      "text": "The lizard can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The lizard can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      }
     ],
     "actions": [
@@ -11199,7 +12252,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The rat has Advantage on an attack roll against a creature if at least one of the rat's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The rat has Advantage on an attack roll against a creature if at least one of the rat's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -11255,7 +12320,17 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The scorpion makes two Claw attacks and one Sting attack."
+     "text": "The scorpion makes two Claw attacks and one Sting attack.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      },
+      {
+       "name": "Sting",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -11396,7 +12471,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The shark makes two Bite attacks."
+     "text": "The shark makes two Bite attacks.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -11455,7 +12536,12 @@
     "traits": [
      {
       "name": "Spider Climb",
-      "text": "The spider can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The spider can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      },
      {
       "name": "Web Walker",
@@ -11530,7 +12616,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The toad can breathe air and water."
+      "text": "The toad can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Standing Leap",
@@ -11553,7 +12644,23 @@
         "type": "poison"
        }
       ],
-      "text": "If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 12)."
+      "text": "If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 12).",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "grappled",
+            "max_size": "medium",
+            "escape_dc": 12
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Swallow",
@@ -11664,7 +12771,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The vulture has Advantage on an attack roll against a creature if at least one of the vulture's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The vulture has Advantage on an attack roll against a creature if at least one of the vulture's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -11837,7 +12956,12 @@
     "traits": [
      {
       "name": "Spider Climb",
-      "text": "The spider can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The spider can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      }
     ],
     "actions": [
@@ -12010,7 +13134,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The glabrezu makes two Pincer attacks and uses Pummel or Spellcasting."
+     "text": "The glabrezu makes two Pincer attacks and uses Pummel or Spellcasting.",
+     "attacks": [
+      {
+       "name": "Pincer",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -12104,7 +13234,19 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 3,
-     "text": "The gladiator makes three Spear attacks. It can replace one attack with a use of Shield Bash."
+     "text": "The gladiator makes three Spear attacks. It can replace one attack with a use of Shield Bash.",
+     "attacks": [
+      {
+       "name": "Spear",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Spear",
+       "with": "Shield Bash"
+      }
+     ]
     },
     "actions": [
      {
@@ -12328,7 +13470,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The goblin makes two attacks, using Scimitar or Shortbow in any combination."
+     "text": "The goblin makes two attacks, using Scimitar or Shortbow in any combination.",
+     "attacks": [
+      {
+       "name": "Scimitar",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Scimitar",
+       "with": "Shortbow"
+      }
+     ]
     },
     "actions": [
      {
@@ -12584,12 +13738,23 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 2,
-     "text": "The dragon makes two Rend attacks."
+     "text": "The dragon makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -12853,12 +14018,23 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 2,
-     "text": "The dragon makes two Rend attacks."
+     "text": "The dragon makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -12946,7 +14122,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The hag can breathe air and water."
+      "text": "The hag can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Coven Magic",
@@ -12959,7 +14140,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The hag makes two Claw attacks."
+     "text": "The hag makes two Claw attacks.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -13024,7 +14211,17 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 1,
-     "text": "The grick makes one Beak attack and one Tentacles attack."
+     "text": "The grick makes one Beak attack and one Tentacles attack.",
+     "attacks": [
+      {
+       "name": "Beak",
+       "n": 1
+      },
+      {
+       "name": "Tentacles",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -13093,7 +14290,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The griffon makes two Rend attacks."
+     "text": "The griffon makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -13274,7 +14477,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The guard makes two attacks, using Javelin or Longsword in any combination."
+     "text": "The guard makes two attacks, using Javelin or Longsword in any combination.",
+     "attacks": [
+      {
+       "name": "Javelin",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Javelin",
+       "with": "Longsword"
+      }
+     ]
     },
     "actions": [
      {
@@ -13375,7 +14590,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The naga makes two Bite attacks. It can replace any attack with a use of Poisonous Spittle."
+     "text": "The naga makes two Bite attacks. It can replace any attack with a use of Poisonous Spittle.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -13667,12 +14888,30 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The hound has Advantage on an attack roll against a creature if at least one of the hound's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The hound has Advantage on an attack roll against a creature if at least one of the hound's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 2,
-     "text": "The hound makes two Bite attacks."
+     "text": "The hound makes two Bite attacks.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -13781,7 +15020,13 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The hezrou makes three Rend attacks."
+     "text": "The hezrou makes three Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -13849,7 +15094,19 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 2,
-     "text": "The giant makes two attacks, using Tree Club or Trash Lob in any combination."
+     "text": "The giant makes two attacks, using Tree Club or Trash Lob in any combination.",
+     "attacks": [
+      {
+       "name": "Tree Club",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Tree Club",
+       "with": "Trash Lob"
+      }
+     ]
     },
     "actions": [
      {
@@ -13863,7 +15120,22 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Large or smaller creature, it has the Prone condition."
+      "text": "If the target is a Large or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "large"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Trash Lob",
@@ -13927,7 +15199,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The hippogriff makes two Rend attacks."
+     "text": "The hippogriff makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -13992,7 +15270,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The hippopotamus makes two Bite attacks."
+     "text": "The hippopotamus makes two Bite attacks.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -14060,7 +15344,19 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The hobgoblin makes two attacks, using Greatsword or Longbow in any combination."
+     "text": "The hobgoblin makes two attacks, using Greatsword or Longbow in any combination.",
+     "attacks": [
+      {
+       "name": "Greatsword",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Greatsword",
+       "with": "Longbow"
+      }
+     ]
     },
     "actions": [
      {
@@ -14147,7 +15443,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The hobgoblin has Advantage on an attack roll against a creature if at least one of the hobgoblin's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The hobgoblin has Advantage on an attack roll against a creature if at least one of the hobgoblin's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -14320,7 +15628,23 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The devil makes three attacks, using Searing Fork or Hurl Flame in any combination. It can replace one attack with a use of Infernal Tail."
+     "text": "The devil makes three attacks, using Searing Fork or Hurl Flame in any combination. It can replace one attack with a use of Infernal Tail.",
+     "attacks": [
+      {
+       "name": "Searing Fork",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Searing Fork",
+       "with": "Hurl Flame"
+      },
+      {
+       "replace": "Searing Fork",
+       "with": "Infernal Tail"
+      }
+     ]
     },
     "actions": [
      {
@@ -14550,7 +15874,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The hyena has Advantage on an attack roll against a creature if at least one of the hyena's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The hyena has Advantage on an attack roll against a creature if at least one of the hyena's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -14636,7 +15972,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The devil makes three Ice Spear attacks. It can replace one attack with a Tail attack."
+     "text": "The devil makes three Ice Spear attacks. It can replace one attack with a Tail attack.",
+     "attacks": [
+      {
+       "name": "Ice Spear",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Ice Spear",
+       "with": "Tail"
+      }
+     ]
     },
     "actions": [
      {
@@ -14936,7 +16284,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The incubus makes two Restless Touch attacks."
+     "text": "The incubus makes two Restless Touch attacks.",
+     "attacks": [
+      {
+       "name": "Restless Touch",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -15046,7 +16400,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The stalker makes three Wind Swipe attacks. It can replace one attack with a use of Vortex."
+     "text": "The stalker makes three Wind Swipe attacks. It can replace one attack with a use of Vortex.",
+     "attacks": [
+      {
+       "name": "Wind Swipe",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Wind Swipe",
+       "with": "Vortex"
+      }
+     ]
     },
     "actions": [
      {
@@ -15145,7 +16511,19 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The golem makes two attacks, using Bladed Arm or Fiery Bolt in any combination."
+     "text": "The golem makes two attacks, using Bladed Arm or Fiery Bolt in any combination.",
+     "attacks": [
+      {
+       "name": "Bladed Arm",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Bladed Arm",
+       "with": "Fiery Bolt"
+      }
+     ]
     },
     "actions": [
      {
@@ -15361,7 +16739,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The knight makes two attacks, using Greatsword or Heavy Crossbow in any combination."
+     "text": "The knight makes two attacks, using Greatsword or Heavy Crossbow in any combination.",
+     "attacks": [
+      {
+       "name": "Greatsword",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Greatsword",
+       "with": "Heavy Crossbow"
+      }
+     ]
     },
     "actions": [
      {
@@ -15451,7 +16841,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The kobold has Advantage on an attack roll against a creature if at least one of the kobold's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The kobold has Advantage on an attack roll against a creature if at least one of the kobold's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Sunlight Sensitivity",
@@ -15542,7 +16944,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The kraken can breathe air and water."
+      "text": "The kraken can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Legendary Resistance",
@@ -15557,7 +16964,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The kraken makes two Tentacle attacks and uses Fling, Lightning Strike, or Swallow."
+     "text": "The kraken makes two Tentacle attacks and uses Fling, Lightning Strike, or Swallow.",
+     "attacks": [
+      {
+       "name": "Tentacle",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -15672,7 +17085,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The lamia makes two Claw attacks. It can replace one attack with a use of Corrupting Touch."
+     "text": "The lamia makes two Claw attacks. It can replace one attack with a use of Corrupting Touch.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Claw",
+       "with": "Corrupting Touch"
+      }
+     ]
     },
     "actions": [
      {
@@ -15874,7 +17299,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The lich makes three attacks, using Eldritch Burst or Paralyzing Touch in any combination."
+     "text": "The lich makes three attacks, using Eldritch Burst or Paralyzing Touch in any combination.",
+     "attacks": [
+      {
+       "name": "Eldritch Burst",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Eldritch Burst",
+       "with": "Paralyzing Touch"
+      }
+     ]
     },
     "actions": [
      {
@@ -15977,7 +17414,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The lion has Advantage on an attack roll against a creature if at least one of the lion's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The lion has Advantage on an attack roll against a creature if at least one of the lion's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Running Leap",
@@ -15986,7 +17435,19 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The lion makes two Rend attacks. It can replace one attack with a use of Roar."
+     "text": "The lion makes two Rend attacks. It can replace one attack with a use of Roar.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Roar"
+      }
+     ]
     },
     "actions": [
      {
@@ -16051,7 +17512,12 @@
     "traits": [
      {
       "name": "Spider Climb",
-      "text": "The lizard can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The lizard can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      }
     ],
     "actions": [
@@ -16120,7 +17586,13 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 3,
-     "text": "The mage makes three Arcane Burst attacks."
+     "text": "The mage makes three Arcane Burst attacks.",
+     "attacks": [
+      {
+       "name": "Arcane Burst",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -16364,7 +17836,13 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 2,
-     "text": "The mammoth makes two Gore attacks."
+     "text": "The mammoth makes two Gore attacks.",
+     "attacks": [
+      {
+       "name": "Gore",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -16441,7 +17919,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 3,
-     "text": "The manticore makes three attacks, using Rend or Tail Spike in any combination."
+     "text": "The manticore makes three attacks, using Rend or Tail Spike in any combination.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Tail Spike"
+      }
+     ]
     },
     "actions": [
      {
@@ -16547,7 +18037,13 @@
     ],
     "multiattack": {
      "count": 6,
-     "text": "The marilith makes six Pact Blade attacks and uses Constrict."
+     "text": "The marilith makes six Pact Blade attacks and uses Constrict.",
+     "attacks": [
+      {
+       "name": "Pact Blade",
+       "n": 6
+      }
+     ]
     },
     "actions": [
      {
@@ -16651,7 +18147,22 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Medium or smaller creature, it has the Prone condition."
+      "text": "If the target is a Medium or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "medium"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -16701,7 +18212,17 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 2,
-     "text": "The medusa makes two Claw attacks and one Snake Hair attack, or it makes three Poison Ray attacks."
+     "text": "The medusa makes two Claw attacks and one Snake Hair attack, or it makes three Poison Ray attacks.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      },
+      {
+       "name": "Snake Hair",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -16797,7 +18318,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The merfolk can breathe air and water."
+      "text": "The merfolk can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "actions": [
@@ -16865,7 +18391,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The merrow can breathe air and water."
+      "text": "The merrow can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
@@ -17266,7 +18797,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The mummy makes two Rotting Fist attacks and uses Dreadful Glare."
+     "text": "The mummy makes two Rotting Fist attacks and uses Dreadful Glare.",
+     "attacks": [
+      {
+       "name": "Rotting Fist",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -17531,7 +19068,13 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The nalfeshnee makes three Rend attacks."
+     "text": "The nalfeshnee makes three Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -17653,7 +19196,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The hag makes two Claw attacks."
+     "text": "The hag makes two Claw attacks.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -17888,7 +19437,12 @@
      },
      {
       "name": "Spider Climb",
-      "text": "The jelly can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The jelly can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      }
     ],
     "actions": [
@@ -18180,7 +19734,23 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The oni makes two Claw or Nightmare Ray attacks. It can replace one attack with a use of Spellcasting."
+     "text": "The oni makes two Claw or Nightmare Ray attacks. It can replace one attack with a use of Spellcasting.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Claw",
+       "with": "Nightmare Ray"
+      },
+      {
+       "replace": "Claw",
+       "with": "Spellcasting"
+      }
+     ]
     },
     "actions": [
      {
@@ -18275,7 +19845,17 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 1,
-     "text": "The otyugh makes one Bite attack and two Tentacle attacks."
+     "text": "The otyugh makes one Bite attack and two Tentacle attacks.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      },
+      {
+       "name": "Tentacle",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -18422,7 +20002,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The owlbear makes two Rend attacks."
+     "text": "The owlbear makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -18610,7 +20196,12 @@
      },
      {
       "name": "Spider Climb",
-      "text": "The spider can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The spider can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      },
      {
       "name": "Web Walker",
@@ -18619,7 +20210,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The spider makes two Bite attacks."
+     "text": "The spider makes two Bite attacks.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -18750,7 +20347,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The pirate makes two Dagger attacks. It can replace one attack with a use of Enthralling Panache."
+     "text": "The pirate makes two Dagger attacks. It can replace one attack with a use of Enthralling Panache.",
+     "attacks": [
+      {
+       "name": "Dagger",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Dagger",
+       "with": "Enthralling Panache"
+      }
+     ]
     },
     "actions": [
      {
@@ -18834,7 +20443,19 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 3,
-     "text": "The pirate makes three attacks, using Rapier or Pistol in any combination."
+     "text": "The pirate makes three attacks, using Rapier or Pistol in any combination.",
+     "attacks": [
+      {
+       "name": "Rapier",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rapier",
+       "with": "Pistol"
+      }
+     ]
     },
     "actions": [
      {
@@ -18964,7 +20585,21 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The pit fiend makes one Bite attack, two Devilish Claw attacks, and one Fiery Mace attack."
+     "text": "The pit fiend makes one Bite attack, two Devilish Claw attacks, and one Fiery Mace attack.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      },
+      {
+       "name": "Devilish Claw",
+       "n": 2
+      },
+      {
+       "name": "Fiery Mace",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -19242,7 +20877,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The bear makes two Rend attacks."
+     "text": "The bear makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -19358,7 +20999,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The priest makes two attacks, using Mace or Radiant Flame in any combination."
+     "text": "The priest makes two attacks, using Mace or Radiant Flame in any combination.",
+     "attacks": [
+      {
+       "name": "Mace",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Mace",
+       "with": "Radiant Flame"
+      }
+     ]
     },
     "actions": [
      {
@@ -19491,7 +21144,10 @@
       "text": "The priest casts one of the following spells, using Wisdom as the spellcasting ability: At Will: Light, Thaumaturgy",
       "spellcasting": {
        "ability": "WIS",
-       "spells": ["Light", "Thaumaturgy"],
+       "spells": [
+        "Light",
+        "Thaumaturgy"
+       ],
        "at_will": true,
        "action_cost": "ACTION"
       }
@@ -19505,7 +21161,11 @@
       "text": "The priest casts Bless, Healing Word, or Sanctuary, using the same spellcasting ability as Spellcasting.",
       "spellcasting": {
        "ability": "WIS",
-       "spells": ["Bless", "Healing Word", "Sanctuary"],
+       "spells": [
+        "Bless",
+        "Healing Word",
+        "Sanctuary"
+       ],
        "resource_ref": "creature:priest-acolyte:divine-aid",
        "uses": 1,
        "recharge": "LONG_REST",
@@ -19564,7 +21224,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The pseudodragon makes two Bite attacks."
+     "text": "The pseudodragon makes two Bite attacks.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -19703,7 +21369,17 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The worm makes one Bite attack and one Tail Stinger attack."
+     "text": "The worm makes one Bite attack and one Tail Stinger attack.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      },
+      {
+       "name": "Tail Stinger",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -19907,7 +21583,13 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The rakshasa makes three Cursed Touch attacks."
+     "text": "The rakshasa makes three Cursed Touch attacks.",
+     "attacks": [
+      {
+       "name": "Cursed Touch",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -20120,7 +21802,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The dragon makes two Rend attacks."
+     "text": "The dragon makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -20200,7 +21888,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The shark has Advantage on an attack roll against a creature if at least one of the shark's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The shark has Advantage on an attack roll against a creature if at least one of the shark's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      },
      {
       "name": "Water Breathing",
@@ -20437,7 +22137,19 @@
     "proficiency_bonus": 4,
     "multiattack": {
      "count": 2,
-     "text": "The roc makes two Beak attacks. It can replace one attack with a Talons attack."
+     "text": "The roc makes two Beak attacks. It can replace one attack with a Talons attack.",
+     "attacks": [
+      {
+       "name": "Beak",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Beak",
+       "with": "Talons"
+      }
+     ]
     },
     "actions": [
      {
@@ -20516,12 +22228,23 @@
     "traits": [
      {
       "name": "Spider Climb",
-      "text": "The roper can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The roper can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 2,
-     "text": "The roper makes two Tentacle attacks, uses Reel, and makes two Bite attacks."
+     "text": "The roper makes two Tentacle attacks, uses Reel, and makes two Bite attacks.",
+     "attacks": [
+      {
+       "name": "Tentacle",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -20541,7 +22264,7 @@
       "kind": "MELEE_ATTACK",
       "attack_bonus": 7,
       "reach": 60,
-      "damage": [ ],
+      "damage": [],
       "text": "The target has the Grappled condition (escape DC 14) from one of six tentacles, and the target has the Poisoned condition until the grapple ends. The tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage). Damaging the tentacle deals no damage to the roper, and a destroyed tentacle regrows at the start of the roper's next turn."
      },
      {
@@ -20592,7 +22315,13 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The rust monster makes one Bite attack and uses Antennae twice."
+     "text": "The rust monster makes one Bite attack and uses Antennae twice.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -20675,7 +22404,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The tiger makes two Rend attacks."
+     "text": "The tiger makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -20759,7 +22494,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The sahuagin makes two Claw attacks."
+     "text": "The sahuagin makes two Claw attacks.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -20834,7 +22575,19 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The salamander makes two Flame Spear attacks. It can replace one attack with a use of Constrict."
+     "text": "The salamander makes two Flame Spear attacks. It can replace one attack with a use of Constrict.",
+     "attacks": [
+      {
+       "name": "Flame Spear",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Flame Spear",
+       "with": "Constrict"
+      }
+     ]
     },
     "actions": [
      {
@@ -21052,7 +22805,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The scout makes two attacks, using Shortsword and Longbow in any combination."
+     "text": "The scout makes two attacks, using Shortsword and Longbow in any combination.",
+     "attacks": [
+      {
+       "name": "Shortsword",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Shortsword",
+       "with": "Longbow"
+      }
+     ]
     },
     "actions": [
      {
@@ -21126,7 +22891,12 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The hag can breathe air and water."
+      "text": "The hag can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      },
      {
       "name": "Coven Magic",
@@ -21370,7 +23140,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The shambling mound makes three Charged Tendril attacks. It can replace one attack with a use of Engulf."
+     "text": "The shambling mound makes three Charged Tendril attacks. It can replace one attack with a use of Engulf.",
+     "attacks": [
+      {
+       "name": "Charged Tendril",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Charged Tendril",
+       "with": "Engulf"
+      }
+     ]
     },
     "actions": [
      {
@@ -21467,7 +23249,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The guardian makes two Fist attacks."
+     "text": "The guardian makes two Fist attacks.",
+     "attacks": [
+      {
+       "name": "Fist",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -21534,7 +23322,7 @@
     "cr_times_8": 0,
     "xp_value": 0,
     "proficiency_bonus": 2,
-    "actions": [ ],
+    "actions": [],
     "reactions": [
      {
       "name": "Shriek",
@@ -21595,7 +23383,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The dragon makes two Rend attacks."
+     "text": "The dragon makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -21784,7 +23578,19 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The solar makes two Flying Sword attacks. It can replace one attack with a use of Slaying Bow."
+     "text": "The solar makes two Flying Sword attacks. It can replace one attack with a use of Slaying Bow.",
+     "attacks": [
+      {
+       "name": "Flying Sword",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Flying Sword",
+       "with": "Slaying Bow"
+      }
+     ]
     },
     "actions": [
      {
@@ -22005,7 +23811,13 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The sphinx makes three Claw attacks."
+     "text": "The sphinx makes three Claw attacks.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -22133,7 +23945,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The sphinx makes two Claw attacks and uses Roar."
+     "text": "The sphinx makes two Claw attacks and uses Roar.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -22335,7 +24153,12 @@
     "traits": [
      {
       "name": "Spider Climb",
-      "text": "The spider can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The spider can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      },
      {
       "name": "Web Walker",
@@ -22419,7 +24242,19 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The naga makes three attacks, using Bite or Necrotic Ray in any combination."
+     "text": "The naga makes three attacks, using Bite or Necrotic Ray in any combination.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Bite",
+       "with": "Necrotic Ray"
+      }
+     ]
     },
     "actions": [
      {
@@ -22839,7 +24674,19 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 2,
-     "text": "The giant makes two attacks, using Stone Club or Boulder in any combination."
+     "text": "The giant makes two attacks, using Stone Club or Boulder in any combination.",
+     "attacks": [
+      {
+       "name": "Stone Club",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Stone Club",
+       "with": "Boulder"
+      }
+     ]
     },
     "actions": [
      {
@@ -22868,7 +24715,22 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Large or smaller creature, it has the Prone condition."
+      "text": "If the target is a Large or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "large"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ],
     "reactions": [
@@ -22940,7 +24802,19 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The golem makes two attacks, using Slam or Force Bolt in any combination."
+     "text": "The golem makes two attacks, using Slam or Force Bolt in any combination.",
+     "attacks": [
+      {
+       "name": "Slam",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Slam",
+       "with": "Force Bolt"
+      }
+     ]
     },
     "actions": [
      {
@@ -23047,12 +24921,29 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The giant can breathe air and water."
+      "text": "The giant can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 2,
-     "text": "The giant makes two attacks, using Storm Sword or Thunderbolt in any combination."
+     "text": "The giant makes two attacks, using Storm Sword or Thunderbolt in any combination.",
+     "attacks": [
+      {
+       "name": "Storm Sword",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Storm Sword",
+       "with": "Thunderbolt"
+      }
+     ]
     },
     "actions": [
      {
@@ -23173,7 +25064,13 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The succubus makes one Fiendish Touch attack and uses Charm or Draining Kiss."
+     "text": "The succubus makes one Fiendish Touch attack and uses Charm or Draining Kiss.",
+     "attacks": [
+      {
+       "name": "Fiendish Touch",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -23834,7 +25731,13 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The tarrasque makes one Bite attack and three other attacks, using Claw or Tail in any combination."
+     "text": "The tarrasque makes one Bite attack and three other attacks, using Claw or Tail in any combination.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -23873,7 +25776,22 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Huge or smaller creature, it has the Prone condition."
+      "text": "If the target is a Huge or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "huge"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Thunderous Bellow",
@@ -23970,7 +25888,22 @@
         "type": "slashing"
        }
       ],
-      "text": "If the target is a Large or smaller creature, it has the Prone condition."
+      "text": "If the target is a Large or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "large"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ],
     "bonus_actions": [
@@ -24025,7 +25958,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The tough has Advantage on an attack roll against a creature if at least one of the tough's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The tough has Advantage on an attack roll against a creature if at least one of the tough's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -24107,12 +26052,36 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The tough has Advantage on an attack roll against a creature if at least one of the tough's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The tough has Advantage on an attack roll against a creature if at least one of the tough's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 2,
-     "text": "The tough makes two attacks, using Warhammer or Heavy Crossbow in any combination."
+     "text": "The tough makes two attacks, using Warhammer or Heavy Crossbow in any combination.",
+     "attacks": [
+      {
+       "name": "Warhammer",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Warhammer",
+       "with": "Heavy Crossbow"
+      }
+     ]
     },
     "actions": [
      {
@@ -24198,7 +26167,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The treant makes two Slam attacks."
+     "text": "The treant makes two Slam attacks.",
+     "attacks": [
+      {
+       "name": "Slam",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -24271,7 +26246,13 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 2,
-     "text": "The triceratops makes two Gore attacks."
+     "text": "The triceratops makes two Gore attacks.",
+     "attacks": [
+      {
+       "name": "Gore",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -24341,7 +26322,13 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The troll makes three Rend attacks."
+     "text": "The troll makes three Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -24465,7 +26452,17 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 1,
-     "text": "The tyrannosaurus makes one Bite attack and one Tail attack."
+     "text": "The tyrannosaurus makes one Bite attack and one Tail attack.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      },
+      {
+       "name": "Tail",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -24492,7 +26489,22 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Huge or smaller creature, it has the Prone condition."
+      "text": "If the target is a Huge or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "huge"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -24555,7 +26567,17 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The unicorn makes one Hooves attack and one Radiant Horn attack."
+     "text": "The unicorn makes one Hooves attack and one Radiant Horn attack.",
+     "attacks": [
+      {
+       "name": "Hooves",
+       "n": 1
+      },
+      {
+       "name": "Radiant Horn",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -24674,7 +26696,12 @@
      },
      {
       "name": "Spider Climb",
-      "text": "The vampire can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The vampire can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      },
      {
       "name": "Vampire Weakness",
@@ -24700,7 +26727,13 @@
     "multiattack": {
      "count": 2,
      "text": "The vampire makes two Grave Strike attacks and uses Bite.",
-     "qualifier": "Vampire Form Only"
+     "qualifier": "Vampire Form Only",
+     "attacks": [
+      {
+       "name": "Grave Strike",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -24831,7 +26864,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The familiar makes two Umbral Dagger attacks."
+     "text": "The familiar makes two Umbral Dagger attacks.",
+     "attacks": [
+      {
+       "name": "Umbral Dagger",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -24915,7 +26954,12 @@
     "traits": [
      {
       "name": "Spider Climb",
-      "text": "The vampire can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      "text": "The vampire can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "effects": [
+       {
+        "flag": "spider_climb"
+       }
+      ]
      },
      {
       "name": "Vampire Weakness",
@@ -24940,7 +26984,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The vampire makes two Claw attacks and uses Bite."
+     "text": "The vampire makes two Claw attacks and uses Bite.",
+     "attacks": [
+      {
+       "name": "Claw",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -25076,7 +27126,13 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The fungus makes two Rotting Touch attacks."
+     "text": "The fungus makes two Rotting Touch attacks.",
+     "attacks": [
+      {
+       "name": "Rotting Touch",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -25159,7 +27215,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The vrock makes two Shred attacks."
+     "text": "The vrock makes two Shred attacks.",
+     "attacks": [
+      {
+       "name": "Shred",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -25249,7 +27311,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The vulture has Advantage on an attack roll against a creature if at least one of the vulture's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The vulture has Advantage on an attack roll against a creature if at least one of the vulture's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -25420,7 +27494,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The warrior has Advantage on an attack roll against a creature if at least one of the warrior's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The warrior has Advantage on an attack roll against a creature if at least one of the warrior's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -25489,7 +27575,19 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The warrior makes two Greatsword or Heavy Crossbow attacks."
+     "text": "The warrior makes two Greatsword or Heavy Crossbow attacks.",
+     "attacks": [
+      {
+       "name": "Greatsword",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Greatsword",
+       "with": "Heavy Crossbow"
+      }
+     ]
     },
     "actions": [
      {
@@ -25594,7 +27692,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The elemental makes two Slam attacks."
+     "text": "The elemental makes two Slam attacks.",
+     "attacks": [
+      {
+       "name": "Slam",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -25608,7 +27712,22 @@
         "type": "bludgeoning"
        }
       ],
-      "text": "If the target is a Medium or smaller creature, it has the Prone condition."
+      "text": "If the target is a Medium or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "medium"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Whelm",
@@ -25732,7 +27851,23 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 2,
-     "text": "The werebear makes two attacks, using Handaxe or Rend in any combination. It can replace one attack with a Bite attack."
+     "text": "The werebear makes two attacks, using Handaxe or Rend in any combination. It can replace one attack with a Bite attack.",
+     "attacks": [
+      {
+       "name": "Handaxe",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Handaxe",
+       "with": "Rend"
+      },
+      {
+       "replace": "Handaxe",
+       "with": "Bite"
+      }
+     ]
     },
     "actions": [
      {
@@ -25838,7 +27973,23 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The wereboar makes two attacks, using Javelin or Tusk in any combination. It can replace one attack with a Gore attack."
+     "text": "The wereboar makes two attacks, using Javelin or Tusk in any combination. It can replace one attack with a Gore attack.",
+     "attacks": [
+      {
+       "name": "Javelin",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Javelin",
+       "with": "Tusk"
+      },
+      {
+       "replace": "Javelin",
+       "with": "Gore"
+      }
+     ]
     },
     "actions": [
      {
@@ -25948,7 +28099,23 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The wererat makes two attacks, using Scratch or Hand Crossbow in any combination. It can replace one attack with a Bite attack."
+     "text": "The wererat makes two attacks, using Scratch or Hand Crossbow in any combination. It can replace one attack with a Bite attack.",
+     "attacks": [
+      {
+       "name": "Scratch",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Scratch",
+       "with": "Hand Crossbow"
+      },
+      {
+       "replace": "Scratch",
+       "with": "Bite"
+      }
+     ]
     },
     "actions": [
      {
@@ -26049,7 +28216,23 @@
     "proficiency_bonus": 2,
     "multiattack": {
      "count": 2,
-     "text": "The weretiger makes two attacks, using Scratch or Longbow in any combination. It can replace one attack with a Bite attack."
+     "text": "The weretiger makes two attacks, using Scratch or Longbow in any combination. It can replace one attack with a Bite attack.",
+     "attacks": [
+      {
+       "name": "Scratch",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Scratch",
+       "with": "Longbow"
+      },
+      {
+       "replace": "Scratch",
+       "with": "Bite"
+      }
+     ]
     },
     "actions": [
      {
@@ -26162,12 +28345,40 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The werewolf has Advantage on an attack roll against a creature if at least one of the werewolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The werewolf has Advantage on an attack roll against a creature if at least one of the werewolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 2,
-     "text": "The werewolf makes two attacks, using Scratch or Longbow in any combination. It can replace one attack with a Bite attack."
+     "text": "The werewolf makes two attacks, using Scratch or Longbow in any combination. It can replace one attack with a Bite attack.",
+     "attacks": [
+      {
+       "name": "Scratch",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Scratch",
+       "with": "Longbow"
+      },
+      {
+       "replace": "Scratch",
+       "with": "Bite"
+      }
+     ]
     },
     "actions": [
      {
@@ -26286,7 +28497,13 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The dragon makes two Rend attacks."
+     "text": "The dragon makes two Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 2
+      }
+     ]
     },
     "actions": [
      {
@@ -26387,7 +28604,23 @@
     ],
     "multiattack": {
      "count": 2,
-     "text": "The wight makes two attacks, using Necrotic Sword or Necrotic Bow in any combination. It can replace one attack with a use of Life Drain."
+     "text": "The wight makes two attacks, using Necrotic Sword or Necrotic Bow in any combination. It can replace one attack with a use of Life Drain.",
+     "attacks": [
+      {
+       "name": "Necrotic Sword",
+       "n": 2
+      }
+     ],
+     "or": [
+      {
+       "replace": "Necrotic Sword",
+       "with": "Necrotic Bow"
+      },
+      {
+       "replace": "Necrotic Sword",
+       "with": "Life Drain"
+      }
+     ]
     },
     "actions": [
      {
@@ -26598,7 +28831,19 @@
     "traits": [
      {
       "name": "Pack Tactics",
-      "text": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition."
+      "text": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -26613,7 +28858,22 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Large or smaller creature, it has the Prone condition."
+      "text": "If the target is a Large or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "large"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "name": "Cold Breath",
@@ -26676,7 +28936,18 @@
      {
       "name": "Pack Tactics",
       "text": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
-      "mechanic": {"kind": "PACK_TACTICS"}
+      "effects": [
+       {
+        "modifier": {
+         "target": "attack",
+         "op": "adv",
+         "side": "self",
+         "when": {
+          "ally_within": 5
+         }
+        }
+       }
+      ]
      }
     ],
     "actions": [
@@ -26691,8 +28962,22 @@
         "type": "piercing"
        }
       ],
-      "text": "If the target is a Medium or smaller creature, it has the Prone condition unless it succeeds on a DC 11 Strength saving throw.",
-      "on_hit": {"save": "STR", "dc": 11, "condition": "PRONE", "max_size": "Medium"}
+      "text": "If the target is a Medium or smaller creature, it has the Prone condition.",
+      "effects": [
+       {
+        "on": {
+         "event": "hit",
+         "do": [
+          {
+           "condition": {
+            "name": "prone",
+            "max_size": "medium"
+           }
+          }
+         ]
+        }
+       }
+      ]
      }
     ]
    }
@@ -26884,7 +29169,17 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 1,
-     "text": "The wyvern makes one Bite attack and one Sting attack."
+     "text": "The wyvern makes one Bite attack and one Sting attack.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      },
+      {
+       "name": "Sting",
+       "n": 1
+      }
+     ]
     },
     "actions": [
      {
@@ -26980,7 +29275,17 @@
     ],
     "multiattack": {
      "count": 1,
-     "text": "The xorn makes one Bite attack and three Claw attacks."
+     "text": "The xorn makes one Bite attack and three Claw attacks.",
+     "attacks": [
+      {
+       "name": "Bite",
+       "n": 1
+      },
+      {
+       "name": "Claw",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -27071,12 +29376,23 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks."
+     "text": "The dragon makes three Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -27170,7 +29486,13 @@
     "proficiency_bonus": 4,
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks."
+     "text": "The dragon makes three Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -27265,7 +29587,13 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace two attacks with a use of Sleep Breath."
+     "text": "The dragon makes three Rend attacks. It can replace two attacks with a use of Sleep Breath.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -27368,12 +29696,29 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Repulsion Breath."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Repulsion Breath.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Repulsion Breath"
+      }
+     ]
     },
     "actions": [
      {
@@ -27475,7 +29820,19 @@
     "proficiency_bonus": 3,
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Slowing Breath."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Slowing Breath.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Slowing Breath"
+      }
+     ]
     },
     "actions": [
      {
@@ -27579,12 +29936,29 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Weakening Breath."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Weakening Breath.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Weakening Breath"
+      }
+     ]
     },
     "actions": [
      {
@@ -27690,12 +30064,23 @@
     "traits": [
      {
       "name": "Amphibious",
-      "text": "The dragon can breathe air and water."
+      "text": "The dragon can breathe air and water.",
+      "effects": [
+       {
+        "flag": "amphibious"
+       }
+      ]
      }
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks."
+     "text": "The dragon makes three Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -27789,7 +30174,13 @@
     "proficiency_bonus": 4,
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks."
+     "text": "The dragon makes three Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {
@@ -27883,7 +30274,19 @@
     "proficiency_bonus": 4,
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Paralyzing Breath."
+     "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Paralyzing Breath.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ],
+     "or": [
+      {
+       "replace": "Rend",
+       "with": "Paralyzing Breath"
+      }
+     ]
     },
     "actions": [
      {
@@ -27986,7 +30389,13 @@
     ],
     "multiattack": {
      "count": 3,
-     "text": "The dragon makes three Rend attacks."
+     "text": "The dragon makes three Rend attacks.",
+     "attacks": [
+      {
+       "name": "Rend",
+       "n": 3
+      }
+     ]
     },
     "actions": [
      {

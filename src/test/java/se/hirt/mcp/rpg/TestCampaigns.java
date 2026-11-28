@@ -52,9 +52,28 @@ final class TestCampaigns {
 		return "op-" + OPS.incrementAndGet();
 	}
 
+	/** Every database directory made by a test, removed when the test JVM ends. */
+	private static final List<Path> TEMP = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
+	static {
+		Runtime.getRuntime().addShutdownHook(new Thread(TestCampaigns::sweep));
+	}
+
 	static Path tempDb(String name) throws Exception {
 		Path dir = Files.createTempDirectory("rpg-mcp-" + name);
+		TEMP.add(dir);
 		return dir.resolve("rpg.db");
+	}
+
+	/** A suite leaves nothing behind: a full run made about two gigabytes of databases. */
+	private static void sweep() {
+		for (Path dir : TEMP) {
+			try (var files = Files.walk(dir)) {
+				files.sorted(java.util.Comparator.reverseOrder()).forEach(f -> f.toFile().delete());
+			} catch (java.io.IOException | java.io.UncheckedIOException e) {
+				// best effort: the operating system clears what is left
+			}
+		}
 	}
 
 	static Engine engine(Path db) {

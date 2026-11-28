@@ -16,6 +16,7 @@
     "creatures.json",
     "spells.json",
     "rules.json",
+    "masteries.json",
     "magic-items.json"
   ]
 }

@@ -202,9 +202,10 @@ final class BuildCreatures {
 		schema.put("cr", "string, cr_times_8 integer, xp_value integer (xp_in_lair when the SRD gives one)");
 		schema.put("actions",
 				"[{name, kind: MELEE_ATTACK|RANGED_ATTACK|OTHER, attack_bonus, reach|range, damage: [{dice, type}], save: {ability, dc, targets, failure, success}, recharge, uses, text}]");
-		schema.put("multiattack", "{count, text} when the creature attacks more than once per Attack action");
+		schema.put("multiattack",
+				"{count, text, attacks: [{name, n}], or: [{replace, with}]}: attacks is the Multiattack as records (the engine reads it before count); or names what may replace an attack");
 		schema.put("traits, bonus_actions, reactions, legendary_actions",
-				"[{name, text}]; legendary_action_uses when present; a trait the engine applies carries mechanic: {kind} (PACK_TACTICS), an attack whose rider it applies carries on_hit: {save, dc, condition, max_size}");
+				"[{name, text, effects?}]; legendary_action_uses when present; effects are records (CODE-DESIGN-EFFECTS.md: modifier, on, flag) the engine applies; a trait or rider without them is text the game master rules on (unmodelled)");
 		doc.set("schema", schema);
 		ArrayNode entries = doc.putArray("entries");
 		int kept = 0;
@@ -215,6 +216,9 @@ final class BuildCreatures {
 				entries.add(old);
 				kept++;
 			} else {
+				if (old != null) {
+					keepRecords(old.get("payload"), e.getValue().with("payload"));
+				}
 				entries.add(e.getValue());
 			}
 		}
@@ -615,6 +619,32 @@ final class BuildCreatures {
 		}
 		a.put("text", text);
 		return a;
+	}
+
+	/**
+	 * The effect records are written by hand from the SRD text, not parsed: a regenerated entry
+	 * keeps those of its previous version, by trait or action name, and its Multiattack's.
+	 */
+	private static void keepRecords(JsonNode old, ObjectNode fresh) {
+		for (String section : List.of("traits", "actions", "bonus_actions", "reactions")) {
+			if (old.get(section) == null || fresh.get(section) == null) {
+				continue;
+			}
+			for (JsonNode o : old.get(section)) {
+				for (JsonNode f : fresh.get(section)) {
+					if (o.get("effects") != null && o.get("name").equals(f.get("name"))) {
+						((ObjectNode) f).set("effects", o.get("effects"));
+					}
+				}
+			}
+		}
+		if (old.get("multiattack") != null && fresh.get("multiattack") instanceof ObjectNode multi) {
+			for (String field : List.of("attacks", "or")) {
+				if (old.get("multiattack").get(field) != null) {
+					multi.set(field, old.get("multiattack").get(field));
+				}
+			}
+		}
 	}
 
 	private static int multiattackCount(String text) {

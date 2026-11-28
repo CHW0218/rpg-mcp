@@ -147,7 +147,8 @@ public final class InventoryService {
 		// Unarmored Defense competes with an effect's base (Mage Armor): the better one counts.
 		Integer unarmored = MartialFeatures.unarmoredBase(tx, rules, character, shield);
 		Integer base = unarmored == null || mods.acBase != null && mods.acBase > unarmored ? mods.acBase : unarmored;
-		int defense = armored ? MartialFeatures.featBonus(tx, rules, character, "armored_ac_bonus") : 0;
+		int defense = se.hirt.mcp.rpg.rules.Interpreter
+				.own(tx, rules, character, se.hirt.mcp.rpg.rules.EffectRecords.Target.AC, null, armored).bonus();
 		Map<String, Object> ac = Derived.armorClass(character.integer("dex_score"), equipped, base,
 				mods.acBonus + defense, mods.acFloor,
 				se.hirt.mcp.rpg.rules.Training.shieldTrained(tx, rules, character));
