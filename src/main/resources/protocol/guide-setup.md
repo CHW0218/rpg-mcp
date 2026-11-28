@@ -37,7 +37,8 @@ session:STATE → session:CREATE
 - `character_draft:UPDATE` accepts `name`, `description`, `appearance`, `personality`, `backstory`, `goals`,
   `alignment`, `age`, `presentation`, `species`, `class`, `background`, `background_ability_scores`,
   `ability_scores`, `skills`, `species_skill`, `species_choice`, `origin_feat`, `feat_choices`,
-  `background_tool`, `starting_equipment`, `background_equipment`, `cantrips`, `spells`.
+  `background_tool`, `starting_equipment`, `background_equipment`, `cantrips`, `spells`, `fighting_style` (a
+  Fighting Style feat, Fighter) and `weapon_mastery` (the weapon kinds; the sheet's `class_choices` shows the count).
 - Validate with `character_draft:VALIDATE`, read the sheet back in prose, and lock it in with
   `character_draft:COMMIT`.
 

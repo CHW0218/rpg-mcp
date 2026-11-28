@@ -64,7 +64,8 @@ public final class CharacterService {
 	private static final List<String> DRAFT_FIELD_ORDER = List.of("name", "description", "appearance", "personality",
 			"backstory", "goals", "alignment", "age", "presentation", "species", "class", "background",
 			"ability_scores", "background_ability_scores", "background_tool", "background_equipment", "species_choice",
-			"species_skill", "origin_feat", "feat_choices", "skills", "cantrips", "spells", "starting_equipment");
+			"species_skill", "origin_feat", "feat_choices", "skills", "cantrips", "spells", "fighting_style",
+			"weapon_mastery", "starting_equipment");
 	private static final Set<String> DRAFT_FIELDS = Set.copyOf(DRAFT_FIELD_ORDER);
 
 	private final Database db;
@@ -409,6 +410,7 @@ public final class CharacterService {
 					tx.delete("character_class", existing.id());
 				}
 				tx.insert("character_class", Map.of("character_id", c.id(), "class_ref", cls.id(), "level", 1));
+				se.hirt.mcp.rpg.progression.MartialFeatures.clearChoices(tx, c);
 				// Saving-throw proficiencies come from the class; class-chosen skills and spells are reset,
 				// background/species/feat grants stay.
 				for (Row t : tx.query(
@@ -535,6 +537,18 @@ public final class CharacterService {
 				if (!spellViolations.isEmpty()) {
 					throw RpgException.validation(spellViolations);
 				}
+			}
+			case "fighting_style" -> {
+				RulesData.Definition cls = classOf(tx, c).orElseThrow(
+						() -> RpgException.invalidArgument("Choose a class before choosing a Fighting Style."));
+				se.hirt.mcp.rpg.progression.MartialFeatures.grantFightingStyle(tx, rules, c,
+						se.hirt.mcp.rpg.progression.MartialFeatures.fightingStyle(rules, cls, 1, value, key));
+			}
+			case "weapon_mastery" -> {
+				RulesData.Definition cls = classOf(tx, c).orElseThrow(
+						() -> RpgException.invalidArgument("Choose a class before choosing Weapon Mastery."));
+				se.hirt.mcp.rpg.progression.MartialFeatures.setMasteries(tx, c,
+						se.hirt.mcp.rpg.progression.MartialFeatures.masteryChoice(tx, rules, c, cls, 1, value, false));
 			}
 			case "background_equipment" -> {
 				RulesData.Definition bg = requireBackground(tx, c, cols);
@@ -999,6 +1013,9 @@ public final class CharacterService {
 				e.put("level", f.get("level"));
 				e.put("summary", f.get("summary"));
 				e.put("adjudication", "ENGINE".equals(f.get("enforcement")) ? "engine" : "GM");
+				if (f.get("resource") instanceof Map<?, ?> pool) {
+					e.put("resource", pool.get("ref"));
+				}
 				if (f.get("mechanic") instanceof Map<?, ?> mech
 						&& "SNEAK_ATTACK".equals(((Map<String, Object>) mech).get("kind"))) {
 					se.hirt.mcp.rpg.progression.ClassFeatures.mechanic(tx, rules, c, "SNEAK_ATTACK")
@@ -1006,6 +1023,10 @@ public final class CharacterService {
 				}
 				return e;
 			}).toList());
+		}
+		Map<String, Object> classChoices = se.hirt.mcp.rpg.progression.MartialFeatures.sheet(tx, rules, c);
+		if (!classChoices.isEmpty()) {
+			m.put("class_choices", classChoices);
 		}
 		Origins.appendSheet(tx, rules, c, m, detail);
 		m.put("money", money(c.lng("money_cp")));

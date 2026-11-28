@@ -343,6 +343,12 @@ public final class RestService {
 				c.id())) {
 			tx.update("resource_state", res.id(), Map.of("current", res.intOr("max", 0)));
 		}
+		// "You regain one expended use when you finish a Short Rest" (SRD 5.2.1 Rage, Second Wind, Channel Divinity).
+		for (Row res : tx.query("SELECT * FROM resource_state WHERE character_id = ? AND recharge = 'SHORT_REST_ONE'",
+				c.id())) {
+			tx.update("resource_state", res.id(),
+					Map.of("current", Math.min(res.intOr("max", 0), res.intOr("current", 0) + 1)));
+		}
 		// Sorcerous Restoration: some sorcery points back on a Short Rest, once per Long Rest (SRD 5.2.1 "Sorcerer").
 		se.hirt.mcp.rpg.magic.Metamagic.sorcerousRestoration(tx, rules, c)
 				.ifPresent(r -> m.put("sorcerous_restoration", r));

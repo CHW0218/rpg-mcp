@@ -47,8 +47,9 @@ are pulled on demand. Startup requires no MCP resource reader or client-specific
 
 Not yet implemented (`CAPABILITY_UNAVAILABLE`, or `false` in `rpg://protocol/capabilities`): Counterspell, Ready
 and other reactions; travel and rest interruptions (travel encounters are suggested, never forced); subclasses
-and most class features (Sneak Attack, Font of Magic, Metamagic and Sorcerous Restoration are data-driven, the
-rest are GM-adjudicated from the sheet); creature spellcasting; area-of-effect geometry (the GM names the
+and most class features (levels 1-3 are seeded for every class; Sneak Attack, Font of Magic, Metamagic, Sorcerous
+Restoration, Fighting Style, Weapon Mastery, Unarmored Defense and Second Wind are data-driven, the rest are
+GM-adjudicated from the sheet with their uses tracked); creature spellcasting; area-of-effect geometry (the GM names the
 creatures in the area). The design documents describe the target surface.
 
 ## Architecture in one paragraph

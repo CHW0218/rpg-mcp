@@ -46,9 +46,10 @@ import java.util.Optional;
  * {@code mechanic.kind} is understood here.
  * <p>
  * Understood kinds so far: {@code SNEAK_ATTACK} and {@code EXTRA_ATTACK} (EncounterService),
- * {@code FONT_OF_MAGIC}, {@code METAMAGIC} and {@code SORCEROUS_RESTORATION} (magic.Metamagic). A
- * feature may also carry a top-level {@code resource} block ({@code ref}, {@code max},
- * {@code recharge}) that Origins.initializeResources turns into a tracked pool.
+ * {@code FONT_OF_MAGIC}, {@code METAMAGIC} and {@code SORCEROUS_RESTORATION} (magic.Metamagic),
+ * {@code FIGHTING_STYLE}, {@code WEAPON_MASTERY}, {@code UNARMORED_DEFENSE} and {@code SECOND_WIND}
+ * (MartialFeatures). A feature may also carry a top-level {@code resource} block ({@code ref},
+ * {@code max}, {@code recharge}) that Origins.initializeResources turns into a tracked pool.
  */
 public final class ClassFeatures {
 
@@ -110,6 +111,41 @@ public final class ClassFeatures {
 			}
 		}
 		return Optional.empty();
+	}
+
+	/**
+	 * The mechanic of a kind that a class grants by the given class level, for a level not yet
+	 * held.
+	 */
+	@SuppressWarnings("unchecked")
+	public static Optional<Mechanic> mechanicAt(RulesData.Definition cls, int classLevel, String kind) {
+		if (cls.payload().get("features") instanceof List<?> list) {
+			for (Object o : list) {
+				if (o instanceof Map<?, ?> f && f.get("mechanic") instanceof Map<?, ?> m && kind.equals(m.get("kind"))
+						&& ((Number) f.get("level")).intValue() <= classLevel) {
+					return Optional
+							.of(new Mechanic(String.valueOf(f.get("name")), (Map<String, Object>) m, classLevel));
+				}
+			}
+		}
+		return Optional.empty();
+	}
+
+	/**
+	 * A value from a class-table column written as {"from level": value}: the entry of the highest
+	 * level not above the class level (Rages: {"1": 2, "3": 3, ...}), 0 below the first.
+	 */
+	public static int atLevel(Map<?, ?> table, int classLevel) {
+		int value = 0;
+		int best = 0;
+		for (var e : table.entrySet()) {
+			int from = Integer.parseInt(String.valueOf(e.getKey()));
+			if (from <= classLevel && from >= best) {
+				best = from;
+				value = ((Number) e.getValue()).intValue();
+			}
+		}
+		return value;
 	}
 
 	/** A feature's mechanic block plus the character's level in the class that granted it. */

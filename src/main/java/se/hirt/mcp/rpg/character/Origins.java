@@ -1018,7 +1018,8 @@ public final class Origins {
 			}
 		});
 		// Class features with a tracked resource (sorcery points, Innate Sorcery uses, ...): the feature block's
-		// `resource` names the pool; `max` may be a number, CLASS_LEVEL, HALF_CLASS_LEVEL or PROFICIENCY_BONUS.
+		// `resource` names the pool; `max` may be a number, CLASS_LEVEL, HALF_CLASS_LEVEL, PROFICIENCY_BONUS,
+		// ABILITY_MODIFIER of `ability` (minimum 1) or a class-table column {"from level": n}, times `multiplier`.
 		for (Map<String, Object> feature : se.hirt.mcp.rpg.progression.ClassFeatures.featuresOf(tx, rules, c)) {
 			Map<String, Object> resource = feature.get("resource") instanceof Map<?, ?>
 					? castMap(feature.get("resource")) : null;
@@ -1026,10 +1027,8 @@ public final class Origins {
 				continue;
 			}
 			int classLevel = feature.get("class_level") instanceof Number n ? n.intValue() : level;
-			Object maxSpec = resource.get("max");
-			int max = "CLASS_LEVEL".equals(maxSpec) ? classLevel
-					: "HALF_CLASS_LEVEL".equals(maxSpec) ? Math.max(1, classLevel / 2)
-							: "PROFICIENCY_BONUS".equals(maxSpec) ? pb : maxSpec instanceof Number n ? n.intValue() : 1;
+			int max = resourceMax(c, resource, classLevel, pb);
+			max *= resource.get("multiplier") instanceof Number m ? m.intValue() : 1;
 			upsertResource(tx, c.id(), String.valueOf(resource.get("ref")), max,
 					String.valueOf(resource.getOrDefault("recharge", "LONG_REST")));
 		}
@@ -1043,6 +1042,21 @@ public final class Origins {
 				upsertResource(tx, c.id(), ref, 1, "LONG_REST");
 			}
 		}
+	}
+
+	private static int resourceMax(Row c, Map<String, Object> resource, int classLevel, int pb) {
+		Object spec = resource.get("max");
+		if (spec instanceof Map<?, ?> table) {
+			return se.hirt.mcp.rpg.progression.ClassFeatures.atLevel(table, classLevel);
+		}
+		return switch (String.valueOf(spec)) {
+		case "CLASS_LEVEL" -> classLevel;
+		case "HALF_CLASS_LEVEL" -> Math.max(1, classLevel / 2);
+		case "PROFICIENCY_BONUS" -> pb;
+		case "ABILITY_MODIFIER" ->
+			Math.max(1, Rules.modifier(c.intOr(Ability.parse(String.valueOf(resource.get("ability"))).column(), 10)));
+		default -> spec instanceof Number n ? n.intValue() : 1;
+		};
 	}
 
 	static void upsertResource(Tx tx, long characterId, String ref, int max, String recharge) {

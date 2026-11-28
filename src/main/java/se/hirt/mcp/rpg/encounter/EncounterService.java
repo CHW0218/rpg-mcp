@@ -47,6 +47,7 @@ import se.hirt.mcp.rpg.party.TacticalControl;
 import se.hirt.mcp.rpg.persistence.Database;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
+import se.hirt.mcp.rpg.progression.MartialFeatures;
 import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.protocol.RpgException;
@@ -1854,7 +1855,7 @@ public final class EncounterService {
 	 * strike.
 	 */
 	private record Setup(Combat.AttackProfile profile, List<String> warnings, Long weaponEntryId, boolean light,
-			boolean thrown) {
+			boolean thrown, Map<String, Object> mastery) {
 	}
 
 	private Setup resolveProfile(Tx tx, Row actor, Map<String, Object> action) {
@@ -1904,7 +1905,7 @@ public final class EncounterService {
 		} else {
 			profile = Combat.unarmed(actor, prof);
 		}
-		return new Setup(profile, warnings, null, false, false);
+		return new Setup(profile, warnings, null, false, false, null);
 	}
 
 	private Setup carriedProfile(
@@ -1951,17 +1952,24 @@ public final class EncounterService {
 			abilityOverride = se.hirt.mcp.rpg.rules.Rules
 					.modifier(actor.intOr(se.hirt.mcp.rpg.rules.Ability.parse(bound.useAbility).column(), 10));
 		}
-		Combat.AttackProfile profile = Combat.weapon(actor, item.name(), attackPayload(weaponEntry, item, warnings),
-				prof, Boolean.TRUE.equals(action.get("two_handed")), abilityOverride, bound.weaponDie,
-				bound.weaponDamageType, Boolean.TRUE.equals(action.get("light_extra_attack"))
+		Map<String, Object> payload = attackPayload(weaponEntry, item, warnings);
+		Combat.AttackProfile profile = Combat.weapon(actor, item.name(), payload, prof,
+				Boolean.TRUE.equals(action.get("two_handed")), abilityOverride, bound.weaponDie, bound.weaponDamageType,
+				Boolean.TRUE.equals(action.get("light_extra_attack"))
 						&& !se.hirt.mcp.rpg.character.Origins.twoWeaponFighting(tx, rules, actor));
-		if (thrown) {
+		// Archery: +2 to attack rolls with Ranged weapons, not with a thrown Melee weapon (SRD 5.2.1 "Fighting Style").
+		int archery = String.valueOf(payload.get("category")).endsWith("RANGED")
+				? MartialFeatures.featBonus(tx, rules, actor, "ranged_attack_bonus") : 0;
+		if (thrown || archery != 0) {
 			// Thrown (SRD 5.2.1 "Weapon Properties"): a ranged attack at the weapon's range, with the melee ability.
-			profile = new Combat.AttackProfile(profile.name(), true, profile.attackBonus(), profile.damage(), false,
-					null, profile.range(), profile.source(), profile.finesse());
+			profile = new Combat.AttackProfile(profile.name(), true, profile.attackBonus() + archery, profile.damage(),
+					profile.usesAmmunition(), profile.ammunitionRef(), profile.range(), profile.source(),
+					profile.finesse());
 		}
+		Map<String, Object> mastery = MartialFeatures.mastery(tx, actor, item,
+				abilityOverride != null ? abilityOverride : Combat.weaponAbilityModifier(actor, payload));
 		return new Setup(Combat.withBuff(profile, bound), warnings, weaponEntry.id(), lightWeapon(item.payload()),
-				thrown);
+				thrown, mastery);
 	}
 
 	private static boolean lightWeapon(Map<String, Object> payload) {
@@ -2242,6 +2250,10 @@ public final class EncounterService {
 			ctx.put("ammunition_recovery", ammoRecovery);
 		}
 		ctx.put("warnings", setup.warnings());
+		// A mastery property is used at the attacker's option ("you can"): use_mastery: false declines it.
+		if (setup.mastery() != null && !Boolean.FALSE.equals(action.get("use_mastery"))) {
+			ctx.put("mastery", setup.mastery());
+		}
 
 		// Shield (SRD 5.2.1): "a reaction, which you take when you are hit by an attack roll" — any hit, an Opportunity
 		// Attack, a natural 20 or a hit beyond AC + 5 included: the +5 lasts until the start of the caster's next turn,
@@ -2446,6 +2458,11 @@ public final class EncounterService {
 			if (rider != null) {
 				out.put("on_hit", rider);
 			}
+			if (ctx.get("mastery") instanceof Map<?, ?> mastery && !knockOut
+					&& !"DEAD".equals(applied.get("life_state"))) {
+				MartialFeatures.topple(tx, rules, roller, campaignId, actor, target, (Map<String, Object>) mastery)
+						.ifPresent(t -> out.put("mastery", t));
+			}
 			summary = actor.str("name") + " hits " + target.str("name") + " with " + label
 					+ (critical ? " (critical)" : "") + " for " + dr.totalDealt() + " damage"
 					+ (knockOut
@@ -2458,6 +2475,26 @@ public final class EncounterService {
 		} else {
 			summary = actor.str("name") + " misses " + target.str("name") + " with " + label + " (" + attackTotal
 					+ " vs AC " + targetAc + (ctx.get("shield") != null ? ", Shield" : "") + ").";
+			// Graze (SRD 5.2.1 "Mastery Properties"): a miss still deals the attack's ability modifier, of the
+			// weapon's damage type.
+			if (ctx.get("mastery") instanceof Map<?, ?> mastery && "graze".equals(mastery.get("property"))
+					&& ((Number) mastery.get("ability_modifier")).intValue() > 0) {
+				int amount = ((Number) mastery.get("ability_modifier")).intValue();
+				String type = profile.damage().get(0).type();
+				Combat.DamageResult dr = Combat.applyDamage(target.intOr("current_hp", 0), target.intOr("temp_hp", 0),
+						Math.max(1, RuntimeService.effectiveMaxHp(tx, target)),
+						List.of(new Combat.RolledDamage(type, roller.roll(Integer.toString(amount)), amount)),
+						RuntimeService.defensesOf(tx, rules, target));
+				Map<String, Object> applied = RuntimeService.applyDamageResult(tx, rules, roller, target, dr, false,
+						actor.id(), "killed by " + actor.str("name") + "'s " + profile.name() + " (Graze)");
+				if ("DEAD".equals(applied.get("life_state"))) {
+					tx.update("encounter_participant", targetParticipant.id(), Map.of("status", "DEFEATED"));
+				}
+				out.putAll(applied);
+				out.put("mastery", Map.of("property", "graze", "damage", dr.totalDealt(), "type", type));
+				summary += " Graze: " + dr.totalDealt() + " " + type + " damage (" + dr.hpBefore() + " → "
+						+ dr.hpAfter() + " HP).";
+			}
 		}
 		out.put("summary", summary);
 		if (ctx.get("warnings") instanceof List<?> w && !w.isEmpty()) {
