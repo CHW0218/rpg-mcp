@@ -24,9 +24,12 @@ public final class Peace {
 	 * Ends the war if the attacker has won, the defender has won, or neither can: in that order.
 	 */
 	public static void consider(World w, War war) {
+		Realm attacker = w.realm(war.attacker);
+		if (attacker.pretenderOf != World.NONE) {
+			return; // a civil war ends by its own rules (stage 1 spec b.7)
+		}
 		double score = warScore(w, war);
 		int age = w.month - war.start;
-		Realm attacker = w.realm(war.attacker);
 		Realm defender = w.realm(war.defender);
 		boolean longWar = age >= WarTuning.LONG_WAR_MONTHS;
 		if (score >= WarTuning.WIN_SCORE_MIN && (score >= WarTuning.DECISIVE_SCORE || longWar

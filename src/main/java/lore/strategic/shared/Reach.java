@@ -14,7 +14,7 @@ public final class Reach {
 	private Reach() {
 	}
 
-	/** reach = max(0.4, 1 - 0.12 x dist). */
+	/** reach = max(0.5, 1 - 0.06 x dist) (stage 1 spec b.9 item 1). */
 	public static double of(int dist) {
 		return Math.max(WorldTuning.REACH_MIN, 1 - WorldTuning.REACH_PER_STEP * dist);
 	}

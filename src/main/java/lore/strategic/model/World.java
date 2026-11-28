@@ -22,6 +22,7 @@ public final class World {
 	/** Every realm ever created; a realm's id is its index. */
 	public final List<Realm> realms = new ArrayList<>();
 	public final List<Person> persons = new ArrayList<>();
+	public final List<House> houses = new ArrayList<>();
 	/** Armies in the field, ascending id. */
 	public final List<Army> armies = new ArrayList<>();
 	/** Wars in progress, ascending id. */

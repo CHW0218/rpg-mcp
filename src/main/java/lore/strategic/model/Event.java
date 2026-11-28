@@ -77,13 +77,29 @@ public sealed interface Event {
 	record RealmFounded(int month, int province, int realm, int ruler, int company) implements Event {
 	}
 
-	record Succession(int month, int ruler, int realm, int age, int heir) implements Event {
+	record Succession(int month, int ruler, int realm, int age, int heir, boolean chosen) implements Event {
 	}
 
 	record Regency(int month, int ruler, int realm, int age, int heir, int heirAge) implements Event {
 	}
 
-	record Disputed(int month, int ruler, int realm, int age, int newRuler) implements Event {
+	record NewHouse(int month, int ruler, int realm, int age, int newRuler, int house) implements Event {
+	}
+
+	/** {@code kin}: the pretender is of the ruling house, not the marshal. */
+	record PretenderRose(int month, int pretender, int ruler, int realm, int provinces, boolean kin) implements Event {
+	}
+
+	record Usurped(int month, int pretender, int realm, int old, boolean killed) implements Event {
+	}
+
+	record PretenderFell(int month, int ruler, int realm, int pretender) implements Event {
+	}
+
+	record Partition(int month, int realm, int pretender, List<Integer> provinces, int newRealm) implements Event {
+	}
+
+	record Coup(int month, int candidate, int realm, boolean seized) implements Event {
 	}
 
 	record Alliance(int month, int a, int b) implements Event {

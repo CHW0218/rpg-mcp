@@ -3,6 +3,7 @@ package lore.strategic;
 import java.util.List;
 import lore.strategic.model.Army;
 import lore.strategic.model.Cause;
+import lore.strategic.model.House;
 import lore.strategic.model.Person;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
@@ -35,7 +36,10 @@ final class Fixture {
 		return w.provinces[id];
 	}
 
-	/** A KINGDOM of the given people owning the provinces, with cores; the first is its capital. */
+	/**
+	 * A KINGDOM of the given people owning the provinces, with cores; the first is its capital. Its
+	 * ruler, aged 30, founds a house of the people.
+	 */
 	Realm kingdom(int people, int ... provinces) {
 		return realm(RealmKind.KINGDOM, people, provinces);
 	}
@@ -55,7 +59,11 @@ final class Fixture {
 			p.controller = r.id;
 			p.cores.add(r.id);
 		}
-		Changes.ruler(w, r, person(people, 30));
+		Person ruler = person(people, 30);
+		w.houses.add(new House(w.houses.size(), "House " + r.id, people, 0));
+		r.house = w.houses.size() - 1;
+		ruler.house = r.house;
+		Changes.ruler(w, r, ruler);
 		return r;
 	}
 

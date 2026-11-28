@@ -4,13 +4,17 @@ import java.util.ArrayList;
 import lore.strategic.model.Army;
 import lore.strategic.model.Grid;
 import lore.strategic.model.World;
+import lore.strategic.shared.Armies;
 
 /** Tick step 6, second half (spec 8.1): armies with orders advance along the shortest path. */
 public final class Movement {
 	private Movement() {
 	}
 
-	/** One step a month; entering mountains or marsh takes two. Orders end on arrival. */
+	/**
+	 * One step a month; entering mountains or marsh takes two. Orders end on arrival. Then armies
+	 * merge (stage 1 spec b.9 item 3).
+	 */
 	public static void monthly(World w) {
 		for (Army a : new ArrayList<>(w.armies)) {
 			if (!a.hasOrders()) {
@@ -32,5 +36,6 @@ public final class Movement {
 				}
 			}
 		}
+		Armies.merge(w);
 	}
 }

@@ -22,14 +22,14 @@ public final class Stability {
 	}
 
 	/**
-	 * 1 + (1 if the ruler is at least 16 and has an heir) + (1 if adm >= 4) - floor(max(0,
-	 * provinces - 4) / 3) - (1 if regency) - (1 if exhaustion >= 8) - (1 if bankrupt in the last 10
-	 * years), clamped to -3..+3.
+	 * 1 + (1 if legitimacy >= 60) + (1 if adm >= 4) - floor(max(0, provinces - 8) / 4) - (1 if
+	 * exhaustion >= 8) - (1 if bankrupt in the last 10 years), clamped to -3..+3 (stage 1 spec b.9
+	 * item 2).
 	 */
 	public static int target(World w, Realm r) {
 		Person ruler = w.person(r.ruler);
 		int target = PeopleTuning.STABILITY_BASE;
-		if (ruler != null && ruler.age(w.now()) >= WorldTuning.ADULT_AGE && r.heir != World.NONE) {
+		if (r.legitimacy >= PeopleTuning.STABILITY_MIN_LEGITIMACY) {
 			target++;
 		}
 		if (ruler != null && ruler.adm >= PeopleTuning.STABILITY_MIN_ADM) {
@@ -37,9 +37,6 @@ public final class Stability {
 		}
 		int extra = Math.max(0, Realms.owned(w, r.id).size() - PeopleTuning.STABILITY_FREE_PROVINCES);
 		target -= extra / PeopleTuning.STABILITY_PROVINCES_PER_STEP;
-		if (r.regency) {
-			target--;
-		}
 		if (r.exhaustion >= PeopleTuning.STABILITY_WEARY_EXHAUSTION) {
 			target--;
 		}

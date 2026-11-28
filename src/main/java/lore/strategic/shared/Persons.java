@@ -1,6 +1,7 @@
 package lore.strategic.shared;
 
 import lore.strategic.model.Dice;
+import lore.strategic.model.House;
 import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
@@ -34,9 +35,34 @@ public final class Persons {
 		return p;
 	}
 
-	/** A KINGDOM's general: aged 25 + d15, mil d6. */
+	/** A KINGDOM's general: aged 25 + d15, mil d6, then an ambition. */
 	public static Person general(World w, int people) {
-		return leader(w, people, w.dice.d(WorldTuning.GENERAL_MIL_DIE));
+		Person p = leader(w, people, w.dice.d(WorldTuning.GENERAL_MIL_DIE));
+		p.ambition = ambition(w.dice);
+		return p;
+	}
+
+	/** d4 - 1 (stage 1 spec b.1). */
+	public static int ambition(Dice dice) {
+		return dice.d(WorldTuning.AMBITION_DIE) - WorldTuning.AMBITION_OFFSET;
+	}
+
+	/** A new member of the realm's house; an adult also has an ambition (stage 1 spec b.1). */
+	public static Person kin(World w, Realm r, int age, int parent) {
+		Person p = heir(w, r.people, age);
+		p.house = r.house;
+		p.parent = parent;
+		if (age >= WorldTuning.ADULT_AGE) {
+			p.ambition = ambition(w.dice);
+		}
+		r.kin.add(p.id);
+		return p;
+	}
+
+	/** The person founds a house of their people, named as a person is. */
+	public static void foundHouse(World w, Person p) {
+		p.house = w.houses.size();
+		w.houses.add(new House(p.house, "House " + Names.person(w, p.people), p.people, w.now()));
 	}
 
 	/**

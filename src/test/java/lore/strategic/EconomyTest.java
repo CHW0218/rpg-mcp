@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Spec 5.2 as revised by 16 items 5 and 6 and by 17.1, 17.2 and 17.5: the realm economy. A fixture
- * province of prosperity 5 at price ratio 1 yields 5 x 1.2 = 6 at the capital and 6 x 0.88 one step
+ * province of prosperity 5 at price ratio 1 yields 5 x 1.2 = 6 at the capital and 6 x 0.94 one step
  * away, so a kingdom of two provinces has an income of 11, a base income of 10 and a debt limit of
  * -60. The realms with armies are at war, so that nobody stands down.
  */
@@ -36,8 +36,8 @@ class EconomyTest {
 
 		assertEquals(11, r.income);
 		assertEquals(101, r.treasury, "100 + 11 - (5 + 2) = 104, less ceil(2%) = 3");
-		assertEquals(2350, r.maxManpower, "250 x (5 + 5 x 0.88)");
-		assertEquals(20, r.manpower, "manpower recovers ceil(2350 / 120)");
+		assertEquals(2425, r.maxManpower, "250 x (5 + 5 x 0.94)");
+		assertEquals(21, r.manpower, "manpower recovers ceil(2425 / 120)");
 	}
 
 	@Test

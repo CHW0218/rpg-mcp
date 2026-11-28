@@ -1,129 +1,157 @@
 package lore.strategic.people;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import lore.strategic.model.Event;
+import lore.strategic.model.Law;
 import lore.strategic.model.Person;
 import lore.strategic.model.Realm;
-import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
-import lore.strategic.shared.Borders;
-import lore.strategic.shared.Changes;
-import lore.strategic.shared.Opinions;
+import lore.strategic.people.Legitimacy.How;
+import lore.strategic.shared.Armies;
 import lore.strategic.shared.Persons;
 
-/** People in power (spec 11.1): ageing, death, births, new generals and succession. */
+/** Who succeeds a ruler, and seating a ruler (stage 1 spec b.3, b.4, b.6, b.9 item 5). */
 public final class Succession {
+	static final Comparator<Person> ELDEST = Comparator.comparingInt((Person p) -> p.birthMonth)
+			.thenComparingInt(p -> p.id);
+
 	private Succession() {
 	}
 
-	public static void yearly(World w) {
-		for (Realm r : w.living()) {
-			if (!r.alive) {
-				continue;
-			}
-			switch (r.kind) {
-			case KINGDOM, CITY -> court(w, r);
-			case HORDE, COMPANY -> {
-				Person leader = w.person(r.ruler);
-				if (leader != null && dies(w, leader)) {
-					Changes.kill(w, r, leader);
-				}
-			}
-			case REBELS -> {
-				// A rebel leader is no ruler, heir or general; the yearly roll passes him by.
-			}
-			}
-		}
+	/** The law of the realm's house's people; HORDE, COMPANY and REBELS follow NONE. */
+	public static Law law(World w, Realm r) {
+		return r.kind.landed() ? PeopleTuning.LAW[w.houses.get(r.house).people()] : Law.NONE;
 	}
 
-	/** The yearly chance of death at an age: under 40, 40-59, 60-69, 70 and over. */
-	public static double deathChance(int age) {
-		int band = 0;
-		while (band < PeopleTuning.DEATH_AGES.length && age >= PeopleTuning.DEATH_AGES[band]) {
-			band++;
-		}
-		return PeopleTuning.DEATH_CHANCES[band];
+	/** The heir by the realm's law (b.3), or null. */
+	public static Person successor(World w, Realm r) {
+		return switch (law(w, r)) {
+		case SINGLE_HEIR -> r.kin.stream().map(w::person).filter(p -> p.parent == r.ruler).min(ELDEST)
+				.orElseGet(() -> cadets(w, r).stream().min(ELDEST).orElse(null));
+		case ELECTIVE -> elect(w, r);
+		case NONE -> null;
+		};
 	}
 
-	private static boolean dies(World w, Person p) {
-		return w.dice.chance(deathChance(p.age(w.month)));
-	}
-
-	/**
-	 * A KINGDOM's or CITY's year. Dice: deaths of ruler, heir, generals; heir's birth; new general;
-	 * succession.
-	 */
-	private static void court(World w, Realm r) {
-		Person ruler = w.person(r.ruler);
-		boolean rulerDies = dies(w, ruler);
-		Person heir = w.person(r.heir);
-		if (heir != null && dies(w, heir)) {
-			heir.alive = false;
-			r.heir = World.NONE;
+	/** The adult kin and the marshal score adm + dip + d6; the highest wins (ties: eldest). */
+	private static Person elect(World w, Realm r) {
+		List<Person> candidates = adults(w, r);
+		Person marshal = marshal(w, r);
+		if (marshal != null) {
+			candidates.add(marshal);
 		}
-		for (int id : new ArrayList<>(r.generals)) {
-			Person general = w.person(id);
-			if (dies(w, general)) {
-				Changes.kill(w, r, general);
+		Person best = null;
+		int bestScore = 0;
+		for (Person p : candidates) {
+			int score = p.adm + p.dip + w.dice.d(PeopleTuning.ELECTION_DIE);
+			if (best == null || score > bestScore || (score == bestScore && ELDEST.compare(p, best) < 0)) {
+				best = p;
+				bestScore = score;
 			}
 		}
-		int age = ruler.age(w.month);
-		boolean fertile = !rulerDies && age >= PeopleTuning.HEIR_MIN_PARENT_AGE
-				&& age <= PeopleTuning.HEIR_MAX_PARENT_AGE;
-		if (r.heir == World.NONE && fertile && w.dice.chance(PeopleTuning.HEIR_BIRTH_CHANCE)) {
-			r.heir = Persons.heir(w, r.people, 0).id;
-		}
-		if (r.kind == RealmKind.KINGDOM && r.generals.size() < PeopleTuning.MAX_GENERALS
-				&& w.dice.chance(PeopleTuning.NEW_GENERAL_CHANCE)) {
-			r.generals.add(Persons.general(w, r.people).id);
-		}
-		if (rulerDies) {
-			rulerDied(w, r);
-		} else {
-			r.regency = age < WorldTuning.ADULT_AGE;
-		}
+		return best;
 	}
 
-	/**
-	 * The ruler dies: an adult heir succeeds, a child heir succeeds under a regency, or the throne
-	 * is disputed.
-	 */
+	/** The successor or a new house is seated, the cadets cut to two, and the death roll made. */
 	public static void rulerDied(World w, Realm r) {
 		Person old = w.person(r.ruler);
 		old.alive = false;
+		w.stats.rulerDeaths++;
 		int age = old.age(w.now());
-		Person heir = w.person(r.heir);
-		if (heir == null) {
-			disputed(w, r, old, age);
-			return;
-		}
-		r.heir = World.NONE;
-		Persons.crown(w, r, heir);
-		int heirAge = heir.age(w.now());
-		if (heirAge >= WorldTuning.ADULT_AGE) {
-			w.log(new Event.Succession(w.now(), old.id, r.id, age, heir.id));
+		Law law = law(w, r);
+		Person next = successor(w, r);
+		double chance;
+		if (next == null) {
+			newHouse(w, r, old, age, law);
+			chance = PeopleTuning.ROLL_NEW_HOUSE;
 		} else {
-			r.addStability(-PeopleTuning.REGENCY_STABILITY_LOSS);
-			w.log(new Event.Regency(w.now(), old.id, r.id, age, heir.id, heirAge));
+			boolean child = next.parent == old.id;
+			int nextAge = next.age(w.now());
+			How how = law == Law.ELECTIVE ? How.CHOSEN : child ? How.CHILD : How.CADET;
+			seat(w, r, next, how);
+			if (nextAge < WorldTuning.ADULT_AGE) {
+				w.log(new Event.Regency(w.now(), old.id, r.id, age, next.id, nextAge));
+			} else {
+				w.log(new Event.Succession(w.now(), old.id, r.id, age, next.id, how == How.CHOSEN));
+			}
+			chance = switch (how) {
+			case CHOSEN -> child ? PeopleTuning.ROLL_CHOSEN_CHILD : PeopleTuning.ROLL_CHOSEN_OTHER;
+			case CHILD ->
+				nextAge < WorldTuning.ADULT_AGE ? PeopleTuning.ROLL_YOUNG_CHILD : PeopleTuning.ROLL_ADULT_CHILD;
+			default -> PeopleTuning.ROLL_CADET;
+			};
 		}
+		cadets(w, r).stream().sorted(ELDEST).skip(PeopleTuning.MAX_CADETS).forEach(p -> r.kin.remove((Integer) p.id));
+		Pretenders.roll(w, r, chance, true);
 	}
 
-	/**
-	 * No heir: a new ruler aged 20 + d20, stability -2, and THRONE claims for friendly kin kingdoms
-	 * next door.
-	 */
-	private static void disputed(World w, Realm r, Person old, int age) {
-		int newAge = WorldTuning.NEW_RULER_BASE_AGE + w.dice.d(WorldTuning.NEW_RULER_AGE_DIE);
-		Person next = Persons.ruler(w, r.people, newAge);
-		Changes.ruler(w, r, next);
-		r.addStability(-PeopleTuning.DISPUTED_STABILITY_LOSS);
-		w.log(new Event.Disputed(w.now(), old.id, r.id, age, next.id));
+	/** No heir: the marshal, or a new person aged 20 + d20, founds a house (b.3, b.9 item 5). */
+	private static void newHouse(World w, Realm r, Person old, int age, Law law) {
+		Person marshal = marshal(w, r);
+		Person founder = law != Law.NONE && marshal != null ? marshal
+				: Persons.heir(w, r.people, WorldTuning.NEW_RULER_BASE_AGE + w.dice.d(WorldTuning.NEW_RULER_AGE_DIE));
+		int oldHouse = r.house;
+		Persons.foundHouse(w, founder);
+		seat(w, r, founder, How.FOUNDER);
+		w.log(new Event.NewHouse(w.now(), old.id, r.id, age, founder.id, founder.house));
 		for (Realm k : w.landed()) {
-			if (k.kind == RealmKind.KINGDOM && k.id != r.id && k.people == r.people && Borders.adjacent(w, k.id, r.id)
-					&& !k.underTruce(r.id, w.month) && Opinions.of(w, k.id, r.id) >= PeopleTuning.THRONE_MIN_OPINION) {
+			if (k.house == oldHouse) {
 				k.throneClaims.put(r.id, w.now() + PeopleTuning.THRONE_CLAIM_MONTHS);
 			}
 		}
+	}
+
+	/** Seats a ruler (design B section 3) and counts the reign that ends. */
+	static void seat(World w, Realm r, Person p, How how) {
+		int law = law(w, r).ordinal();
+		w.stats.reigns[law]++;
+		w.stats.reignMonths[law] += w.now() - r.reignStart;
+		w.stats.deposed[law] += how == How.USURPER || how == How.USURPER_KIN ? 1 : 0;
+		Persons.crown(w, r, p);
+		r.kin.remove((Integer) p.id);
+		r.generals.remove((Integer) p.id);
+		Armies.unlead(w, p.id);
+		if (p.house == World.NONE) {
+			p.house = r.house;
+		}
+		if (p.house != r.house) {
+			r.kin.clear();
+			r.house = p.house;
+		}
+		r.reignStart = w.now();
+		r.warsWon = 0;
+		r.warsLost = 0;
+		r.lastSuccession = w.now();
+		Legitimacy.atAccession(w, r, how);
+	}
+
+	/** A realm founded by rebels or a company: its ruler founds a house. */
+	static void founded(World w, Realm r) {
+		Person ruler = w.person(r.ruler);
+		Persons.foundHouse(w, ruler);
+		r.house = ruler.house;
+		r.reignStart = w.now();
+		Legitimacy.atAccession(w, r, How.FIRST);
+	}
+
+	/** The living general with the highest mil (ties: lowest id), or null. */
+	static Person marshal(World w, Realm r) {
+		return r.generals.stream().map(w::person)
+				.max(Comparator.comparingInt((Person g) -> g.mil).thenComparingInt(g -> -g.id)).orElse(null);
+	}
+
+	/** The adult kin whose parent is not the ruler, ascending id. */
+	static List<Person> cadets(World w, Realm r) {
+		List<Person> out = adults(w, r);
+		out.removeIf(p -> p.parent == r.ruler);
+		return out;
+	}
+
+	private static List<Person> adults(World w, Realm r) {
+		return new ArrayList<>(
+				r.kin.stream().map(w::person).filter(p -> p.age(w.now()) >= WorldTuning.ADULT_AGE).toList());
 	}
 }

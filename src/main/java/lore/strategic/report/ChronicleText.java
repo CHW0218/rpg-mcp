@@ -5,7 +5,7 @@ import lore.strategic.model.Event;
 import lore.strategic.model.World;
 import lore.strategic.shared.Names;
 
-/** The chronicle's templates, verbatim from spec 12 and 16. */
+/** The chronicle's templates, verbatim from spec 12 and 16 and stage 1 spec b.10. */
 final class ChronicleText {
 	private final World w;
 	/** The month of the event being rendered; realms are named as they were then. */
@@ -45,11 +45,24 @@ final class ChronicleText {
 				: realm(x.company()) + " held " + province(x.province()) + " for two years and founded "
 						+ realm(x.realm()) + ".";
 		case Event.Succession x -> person(x.ruler()) + " of " + realm(x.realm()) + " died aged " + x.age() + ". "
-				+ person(x.heir()) + " succeeded.";
+				+ (x.chosen() ? "The court chose " + person(x.heir()) + "." : person(x.heir()) + " succeeded.");
 		case Event.Regency x -> person(x.ruler()) + " of " + realm(x.realm()) + " died aged " + x.age() + ". "
 				+ person(x.heir()) + ", aged " + x.heirAge() + ", succeeded under a regency.";
-		case Event.Disputed x -> person(x.ruler()) + " of " + realm(x.realm()) + " died aged " + x.age()
-				+ " without an heir. " + person(x.newRuler()) + " took the throne; the succession was disputed.";
+		case Event.NewHouse x ->
+			person(x.ruler()) + " of " + realm(x.realm()) + " died aged " + x.age() + " without an heir. "
+					+ person(x.newRuler()) + " of " + w.houses.get(x.house()).name() + " took the crown.";
+		case Event.PretenderRose x -> person(x.pretender())
+				+ (x.kin() ? ", kin to " + person(x.ruler()) + ", claimed the crown of " + realm(x.realm())
+						: ", marshal of " + realm(x.realm()) + ", claimed the crown")
+				+ ". " + x.provinces() + " provinces followed.";
+		case Event.Usurped x -> person(x.pretender()) + " took the crown of " + realm(x.realm()) + ". "
+				+ person(x.old()) + (x.killed() ? " was killed." : " fled.");
+		case Event.PretenderFell x ->
+			person(x.ruler()) + " of " + realm(x.realm()) + " put down " + person(x.pretender()) + ".";
+		case Event.Partition x -> realm(x.realm()) + " was divided. " + person(x.pretender()) + " kept "
+				+ provinces(x.provinces()) + " as " + w.realm(x.newRealm()).name + ".";
+		case Event.Coup x -> person(x.candidate()) + (x.seized() ? " seized the crown of " + realm(x.realm()) + "."
+				: " tried to seize the crown of " + realm(x.realm()) + " and was put to death.");
 		case Event.Alliance x -> realm(x.a()) + " and " + realm(x.b()) + " made an alliance.";
 		case Event.ClaimPressed x -> realm(x.realm()) + " pressed a claim to " + province(x.province()) + ".";
 		case Event.Settled x -> realm(x.realm()) + " settled " + province(x.province()) + ".";

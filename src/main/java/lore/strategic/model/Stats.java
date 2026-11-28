@@ -14,6 +14,20 @@ public final class Stats {
 	public int landedFounded;
 	/** Rulers of KINGDOMs and CITYs who took a throne, the first rulers included. */
 	public int rulers;
+	/** Stage 1 spec b.11: rulers' deaths, pretenders, coups, and how civil wars ended. */
+	public int rulerDeaths, pretenders, coups, usurpations, pretendersFell, partitions;
+	/**
+	 * By Law: months of crown realms, of those in civil war; ended reigns, their months,
+	 * depositions.
+	 */
+	public final long[] lawMonths = new long[Law.values().length], civilWarMonths = new long[Law.values().length];
+	public final int[] reigns = new int[Law.values().length], deposed = new int[Law.values().length];
+	public final long[] reignMonths = new long[Law.values().length];
+	/** The rolls of b.6 made and fired: at a ruler's death, and while uneasy. */
+	public final int[] rolls = new int[2], fired = new int[2];
+	/** Over the yearly samples: the sum of the mean KINGDOM and CITY size, and the largest. */
+	public double meanRealmSizeSum;
+	public int largestRealmSize;
 	/** Months lived by KINGDOMs and CITYs, summed over realms. */
 	public long landedRealmMonths;
 	/** Province owners by year: year 0 is the generated world, year N the end of year N. */

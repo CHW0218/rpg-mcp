@@ -181,6 +181,8 @@ public final class PeaceTerms {
 		}
 		if (loser != null) {
 			loser.addStability(-WorldTuning.STABILITY_STEP);
+			loser.warsLost++;
+			w.realm(loser.id == war.attacker ? war.defender : war.attacker).warsWon++;
 		}
 		for (int ally : war.attackerAllies) {
 			w.realm(war.attacker).addModifier(ally, ModKind.HELPED_IN_WAR);

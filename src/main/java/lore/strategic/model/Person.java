@@ -1,6 +1,6 @@
 package lore.strategic.model;
 
-/** A ruler, heir, general or leader (spec 2.4). */
+/** A ruler, house member, general or leader (spec 2.4, stage 1 spec b.1). */
 public final class Person {
 	public final int id;
 	public final Components components = new Components();
@@ -12,6 +12,11 @@ public final class Person {
 	public int adm;
 	public boolean zealot;
 	public boolean alive = true;
+	public int house = World.NONE;
+	public int parent = World.NONE;
+	/** 0 content to 3 restless. */
+	public int ambition;
+	public int exiledFrom = World.NONE;
 
 	public Person(int id, int people, int birthMonth) {
 		this.id = id;

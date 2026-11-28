@@ -1,5 +1,6 @@
 package lore.strategic.shared;
 
+import java.util.ArrayList;
 import java.util.List;
 import lore.strategic.model.Army;
 import lore.strategic.model.Person;
@@ -70,6 +71,25 @@ public final class Armies {
 		for (Army a : w.armies) {
 			if (a.leader == person) {
 				a.leader = World.NONE;
+			}
+		}
+	}
+
+	/** A realm's armies standing in one province with no orders merge (stage 1 spec b.9 item 3). */
+	public static void merge(World w) {
+		for (Army a : new ArrayList<>(w.armies)) {
+			if (!w.inField(a) || a.hasOrders()) {
+				continue;
+			}
+			for (Army b : new ArrayList<>(w.armiesAt(a.province))) {
+				if (b.id > a.id && b.realm == a.realm && !b.hasOrders()) {
+					a.size += b.size;
+					if (w.person(b.leader) != null
+							&& (w.person(a.leader) == null || w.person(b.leader).mil > w.person(a.leader).mil)) {
+						a.leader = b.leader;
+					}
+					w.removeArmy(b);
+				}
 			}
 		}
 	}

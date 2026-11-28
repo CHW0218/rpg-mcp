@@ -17,8 +17,12 @@ public final class Devastation {
 
 	public static void monthly(World w) {
 		for (Province p : w.provinces) {
-			boolean hostilePresent = loot(w, p);
-			boolean quiet = !hostilePresent && p.siege == null && drift(w, p);
+			boolean occupied = loot(w, p) || p.siege != null;
+			if (occupied) {
+				// Stage 1 spec b.9 item 4: slow recovery under occupation.
+				p.devastation -= p.devastation / ProvincesTuning.OCCUPIED_RECOVERY_MONTHS;
+			}
+			boolean quiet = !occupied && drift(w, p);
 			p.monthsAtPeace = quiet ? p.monthsAtPeace + 1 : 0;
 		}
 	}

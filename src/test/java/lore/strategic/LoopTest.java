@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import lore.strategic.economy.Economy;
 import lore.strategic.model.Army;
+import lore.strategic.model.Person;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
@@ -68,6 +70,30 @@ class LoopTest {
 		assertTrue(f.worst <= 80, "devastation reached " + f.worst);
 	}
 
+	/**
+	 * Stage 1 spec b.9 item 3: a realm's armies standing in one province with no orders become one.
+	 */
+	@Test
+	void armiesInOneProvinceMerge() {
+		Fixture f = new Fixture();
+		Realm r = f.kingdom(0, TOWN);
+		Army first = f.army(r, 500, TOWN);
+		Army second = f.army(r, 300, TOWN);
+		Army moving = f.army(r, 200, TOWN);
+		Army stranger = f.army(f.kingdom(0, 40), 400, TOWN);
+		first.leader = f.person(0, 30).id;
+		Person bold = f.person(0, 30);
+		bold.mil = 4;
+		second.leader = bold.id;
+		moving.orderTo(11);
+
+		Armies.merge(f.w);
+
+		assertEquals(List.of(first, moving, stranger), f.w.armiesAt(TOWN));
+		assertEquals(800, first.size);
+		assertEquals(bold.id, first.leader, "the best mil leads");
+	}
+
 	@Test
 	void lootedLandFallsBelowTenWithinTenYearsOnceTheArmyLeaves() {
 		Fixture f = new Fixture();
@@ -117,7 +143,8 @@ class LoopTest {
 	}
 
 	/**
-	 * The two rulers are alike: adults with no heir and adm 0, so the small realm's target is 1.
+	 * The two rulers are alike: adults of legitimacy 0 and adm 0, so the small realm's target is 1;
+	 * 13 provinces lower it by floor(5 / 4) (stage 1 spec b.9 item 2).
 	 */
 	@Test
 	void sizeLowersTheStabilityTarget() {
@@ -126,17 +153,19 @@ class LoopTest {
 		Realm large = f.kingdom(0, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29);
 
 		assertEquals(1, Stability.target(f.w, small));
-		assertEquals(Stability.target(f.w, small) - 3, Stability.target(f.w, large));
+		assertEquals(Stability.target(f.w, small) - 1, Stability.target(f.w, large));
 	}
 
-	/** Provinces 8 to 13 lie in a row; 8 is the capital and 13 is five steps from it. */
+	/**
+	 * Provinces 8 to 13 lie in a row; 8 is the capital and 13 is five steps from it (b.9 item 1).
+	 */
 	@Test
-	void aProvinceFiveStepsFromItsCapitalYieldsFortyPercent() {
+	void aProvinceFiveStepsFromItsCapitalYieldsSeventyPercent() {
 		Fixture f = new Fixture();
 		f.kingdom(0, 8, 9, 10, 11, 12, 13);
 
 		assertEquals(5, Reach.dist(f.w, f.province(13)));
-		assertEquals(0.4 * Incomes.provinceIncome(f.w, f.province(8)), Incomes.provinceIncome(f.w, f.province(13)),
+		assertEquals(0.7 * Incomes.provinceIncome(f.w, f.province(8)), Incomes.provinceIncome(f.w, f.province(13)),
 				1e-9);
 	}
 

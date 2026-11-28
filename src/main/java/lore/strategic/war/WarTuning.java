@@ -29,6 +29,9 @@ public final class WarTuning {
 	public static final double SUBJUGATE_MAX_OPINION = 0;
 	public static final double WAR_STRENGTH_RATIO = 1.0, WAR_WEIGHT_MAX_RATIO = 2.0;
 	public static final double WAR_CHANCE = 0.005, WAR_CHANCE_MIL_DIVISOR = 3.0;
+	// Stage 1 spec b.6: opportunism after a succession
+	public static final int OPPORTUNITY_MONTHS = 12;
+	public static final double OPPORTUNITY_FACTOR = 1.7;
 	// by Cause: RECONQUEST, UNIFY, CLAIM, LIBERATE, SUBJUGATE, THRONE
 	public static final double[] CAUSE_WEIGHT = {3, 2, 2, 2, 1, 2};
 	public static final double DEFENDER_ALLY_MIN_OPINION = 0, ATTACKER_ALLY_MIN_OPINION = 20;

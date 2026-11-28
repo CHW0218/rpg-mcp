@@ -79,8 +79,13 @@ class InvariantsTest {
 			if (r.kind.landed()) {
 				assertEquals(r.id, w.provinces[r.capital].owner, at + " capital");
 				checkStats(w.person(r.ruler), at);
-				checkStats(w.person(r.heir), at);
+				assertEquals(r.house, w.person(r.ruler).house, at + " ruler of another house");
+				r.kin.forEach(kin -> checkStats(w.person(kin), at));
 				r.generals.forEach(general -> checkStats(w.person(general), at));
+				long civilWars = w.wars.stream().filter(war -> w.realm(war.attacker).pretenderOf == war.defender
+						&& (war.attacker == r.id || war.defender == r.id)).count();
+				assertTrue(civilWars <= 1, at + " two civil wars");
+				assertTrue(r.pretenderOf == World.NONE || civilWars == 1, at + " a pretender's realm without its war");
 			}
 		}
 	}

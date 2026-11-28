@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import lore.strategic.model.Army;
 import lore.strategic.model.Grid;
+import lore.strategic.model.Person;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
@@ -90,7 +91,7 @@ final class RealmSetup {
 		}
 	}
 
-	/** Step 9. */
+	/** Step 9, with the house of stage 1 spec b.1 and b.4. */
 	private static void startingState(World w, Realm r) {
 		List<Province> land = Realms.owned(w, r.id);
 		Province capital = w.provinces[r.capital];
@@ -102,11 +103,17 @@ final class RealmSetup {
 			}
 		}
 		int rulerAge = WorldTuning.RULER_BASE_AGE + w.dice.d(WorldTuning.RULER_AGE_DIE);
-		Changes.ruler(w, r, Persons.ruler(w, r.people, rulerAge));
-		if (w.dice.chance(WorldTuning.HEIR_CHANCE)) {
-			int heirAge = w.dice.d(WorldTuning.HEIR_AGE_DIE) - WorldTuning.HEIR_AGE_OFFSET;
-			r.heir = Persons.heir(w, r.people, heirAge).id;
+		Person ruler = Persons.ruler(w, r.people, rulerAge);
+		Persons.foundHouse(w, ruler);
+		r.house = ruler.house;
+		Changes.ruler(w, r, ruler);
+		if (w.dice.chance(WorldTuning.CHILD_CHANCE)) {
+			Persons.kin(w, r, w.dice.d(WorldTuning.CHILD_AGE_DIE) - WorldTuning.CHILD_AGE_OFFSET, ruler.id);
 		}
+		if (w.dice.chance(WorldTuning.CADET_CHANCE)) {
+			Persons.kin(w, r, WorldTuning.CADET_BASE_AGE + w.dice.d(WorldTuning.CADET_AGE_DIE), World.NONE);
+		}
+		r.legitimacy = WorldTuning.START_LEGITIMACY + w.dice.d(WorldTuning.START_LEGITIMACY_DIE);
 		if (r.kind == RealmKind.KINGDOM) {
 			r.generals.add(Persons.general(w, r.people).id);
 		}

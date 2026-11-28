@@ -56,8 +56,11 @@ public final class WorldTuning {
 	public static final int CAPITAL_FORT = 2, BORDER_FORT = 1;
 	public static final double BORDER_FORT_CHANCE = 0.4;
 	public static final int RULER_BASE_AGE = 25, RULER_AGE_DIE = 25;
-	public static final double HEIR_CHANCE = 0.6;
-	public static final int HEIR_AGE_DIE = 20, HEIR_AGE_OFFSET = 1;
+	// Stage 1 spec b.1, b.4: the house at world generation, and ambition
+	public static final double CHILD_CHANCE = 0.6, CADET_CHANCE = 0.5;
+	public static final int CHILD_AGE_DIE = 20, CHILD_AGE_OFFSET = 1, CADET_BASE_AGE = 20, CADET_AGE_DIE = 20;
+	public static final int START_LEGITIMACY = 50, START_LEGITIMACY_DIE = 20;
+	public static final int AMBITION_DIE = 4, AMBITION_OFFSET = 1;
 	public static final int GENERAL_MIL_DIE = 6, GENERAL_BASE_AGE = 25, GENERAL_AGE_DIE = 15;
 	public static final int START_STABILITY = 1, START_TREASURY_MONTHS = 6;
 	public static final double START_MANPOWER_SHARE = 0.6;
@@ -71,7 +74,7 @@ public final class WorldTuning {
 
 	// 5.2 Realm economy
 	public static final double PRICE_INCOME_FACTOR = 0.2, CITY_INCOME_FACTOR = 1.5;
-	public static final double REACH_MIN = 0.4, REACH_PER_STEP = 0.12;
+	public static final double REACH_MIN = 0.5, REACH_PER_STEP = 0.06;
 	public static final int DETACHED_DISTANCE = 2;
 	public static final int STABILITY_STEP = 1;
 	public static final int MANPOWER_PER_PROSPERITY = 250;
@@ -138,4 +141,6 @@ public final class WorldTuning {
 	public static final double[] TARGET_UNOWNED_SHARE = {0, 0.25};
 	public static final double[] TARGET_RISINGS_PER_CENTURY = {5, 25};
 	public static final double[] TARGET_BANKRUPTCIES_PER_CENTURY = {0, 10};
+	/** Stage 1 spec b.11 gives its measures no target. */
+	public static final double[] NO_TARGET = {0, Double.POSITIVE_INFINITY};
 }

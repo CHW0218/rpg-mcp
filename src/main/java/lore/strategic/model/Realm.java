@@ -22,7 +22,18 @@ public final class Realm {
 	public int capital = World.NONE;
 	/** The ruler of a KINGDOM or CITY; the leader of a HORDE, COMPANY or REBELS. */
 	public int ruler = World.NONE;
-	public int heir = World.NONE;
+	public int house = World.NONE;
+	/** The living members of the ruling house other than the ruler (stage 1 spec b.1). */
+	public final List<Integer> kin = new ArrayList<>();
+	public double legitimacy;
+	/** The month the ruler was seated. */
+	public int reignStart;
+	/** Wars won and lost this reign. */
+	public int warsWon, warsLost;
+	public int crisisUntil = World.NEVER;
+	/** For a pretender's realm, the crown realm it is at war with. */
+	public int pretenderOf = World.NONE;
+	public int lastSuccession = World.NEVER;
 	public final List<Integer> generals = new ArrayList<>();
 	public boolean regency;
 	public int treasury;

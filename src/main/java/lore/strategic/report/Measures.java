@@ -4,10 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import lore.strategic.model.Grid;
+import lore.strategic.model.Law;
 import lore.strategic.model.Province;
 import lore.strategic.model.Stats;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
+import lore.strategic.model.YearSample;
 
 /** The measurements of spec 13: sampling during a run and the per-run results. */
 public final class Measures {
@@ -31,6 +33,15 @@ public final class Measures {
 			}
 		}
 		s.devastatedShareSum += (double) devastated / Grid.SIZE;
+		int[] size = new int[w.realms.size()];
+		int held = 0;
+		for (Province p : w.provinces) {
+			if (p.owner != World.NONE && w.realm(p.owner).kind.landed()) {
+				held++;
+				s.largestRealmSize = Math.max(s.largestRealmSize, ++size[p.owner]);
+			}
+		}
+		s.meanRealmSizeSum += landed == 0 ? 0 : (double) held / landed;
 		s.yearlySamples++;
 		s.years.add(Series.sample(w));
 		if (w.year() % WorldTuning.TURNOVER_YEARS == 0) {
@@ -80,7 +91,43 @@ public final class Measures {
 				WorldTuning.TARGET_RISINGS_PER_CENTURY));
 		out.add(measure("bankruptcies per century", s.bankruptcies * WorldTuning.CENTURY_YEARS / years,
 				WorldTuning.TARGET_BANKRUPTCIES_PER_CENTURY));
+		people(w, years, out);
 		return out;
+	}
+
+	/** The measures of stage 1 spec b.11, which have no target. */
+	private static void people(World w, double years, List<Measurement> out) {
+		Stats s = w.stats;
+		double century = WorldTuning.CENTURY_YEARS / years;
+		out.add(untargeted("rulers' deaths per century", s.rulerDeaths * century));
+		out.add(untargeted("pretenders per century", s.pretenders * century));
+		out.add(untargeted("coups per century", s.coups * century));
+		out.add(untargeted("civil wars won by the pretender per century", s.usurpations * century));
+		out.add(untargeted("civil wars won by the crown per century", s.pretendersFell * century));
+		out.add(untargeted("civil wars ended in partition per century", s.partitions * century));
+		for (Law law : Law.values()) {
+			int i = law.ordinal();
+			out.add(untargeted(law + ": realm-years in civil war (%)",
+					s.lawMonths[i] == 0 ? 0 : WorldTuning.PERCENT * s.civilWarMonths[i] / s.lawMonths[i]));
+			out.add(untargeted(law + ": mean reign (years)",
+					s.reigns[i] == 0 ? 0 : (double) s.reignMonths[i] / s.reigns[i] / WorldTuning.MONTHS_PER_YEAR));
+			out.add(untargeted(law + ": reigns ended by deposition (%)",
+					s.reigns[i] == 0 ? 0 : WorldTuning.PERCENT * s.deposed[i] / s.reigns[i]));
+		}
+		out.add(untargeted("realm size, yearly mean (provinces)",
+				s.yearlySamples == 0 ? 0 : s.meanRealmSizeSum / s.yearlySamples));
+		out.add(untargeted("largest realm size (provinces)", s.largestRealmSize));
+		double peak = s.years.stream().mapToDouble(YearSample::largestShare).max().orElse(0);
+		out.add(untargeted("largest realm's share at its peak (%)", WorldTuning.PERCENT * peak));
+		for (int i = 0; i < s.rolls.length; i++) {
+			String roll = i == 0 ? "rolls at a ruler's death" : "rolls while uneasy";
+			out.add(untargeted(roll + ", made", s.rolls[i]));
+			out.add(untargeted(roll + ", fired", s.fired[i]));
+		}
+	}
+
+	private static Measurement untargeted(String name, double value) {
+		return measure(name, value, WorldTuning.NO_TARGET);
 	}
 
 	private static Measurement measure(String name, double value, double[] target) {

@@ -11,7 +11,7 @@ public final class ProvincesTuning {
 	// 17.2 Devastation
 	public static final double HORDE_LAND_DEVASTATION = 80, HORDE_LAND_MONTHS = 24;
 	public static final double WILD_LAND_DEVASTATION = 40, WILD_LAND_MONTHS = 120;
-	public static final double RECOVERY_MONTHS = 36, FORT_RECOVERY_MONTHS = 18;
+	public static final double RECOVERY_MONTHS = 36, FORT_RECOVERY_MONTHS = 18, OCCUPIED_RECOVERY_MONTHS = 72;
 	public static final int LOOT_INTERVAL = 6;
 	public static final double LOOT = 10, HORDE_LOOT = 20;
 

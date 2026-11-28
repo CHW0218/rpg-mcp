@@ -23,11 +23,14 @@ public final class WarDeclaration {
 
 	/**
 	 * If the realm is fit for war and has any valid (target, cause) pair, it declares with chance
-	 * 0.005 x (1 + mil/3) and picks the pair at random by weight.
+	 * 0.005 x (1 + mil/3), x 1.7 if every pair's target has a new ruler (stage 1 spec b.6), and
+	 * picks the pair at random by weight.
 	 */
 	static boolean attempt(World w, Realm r) {
 		List<WarTarget> options = fit(w, r) ? CasusBelli.options(w, r) : List.of();
-		if (options.isEmpty() || !w.dice.chance(chance(w, r))) {
+		boolean allFresh = options.stream().allMatch(o -> fresh(w, o));
+		double factor = allFresh ? WarTuning.OPPORTUNITY_FACTOR : 1;
+		if (options.isEmpty() || !w.dice.chance(chance(w, r) * factor)) {
 			return false;
 		}
 		declare(w, r, pick(w, options));
@@ -56,16 +59,25 @@ public final class WarDeclaration {
 	static WarTarget pick(World w, List<WarTarget> options) {
 		double total = 0;
 		for (WarTarget option : options) {
-			total += option.weight();
+			total += weight(w, option);
 		}
 		double draw = w.dice.uniform() * total;
 		for (WarTarget option : options) {
-			draw -= option.weight();
+			draw -= weight(w, option);
 			if (draw < 0) {
 				return option;
 			}
 		}
 		return options.get(options.size() - 1);
+	}
+
+	/** The pair's weight, x 1.7 if its target's ruler was seated in the last 12 months. */
+	public static double weight(World w, WarTarget option) {
+		return option.weight() * (fresh(w, option) ? WarTuning.OPPORTUNITY_FACTOR : 1);
+	}
+
+	private static boolean fresh(World w, WarTarget option) {
+		return w.now() - w.realm(option.realm()).lastSuccession < WarTuning.OPPORTUNITY_MONTHS;
 	}
 
 	/**
