@@ -1381,7 +1381,7 @@ public final class SpellService {
 		// The same table as weapon attacks: the caster's and the target's conditions, Dodge, Blur/Faerie Fire and a
 		// ranged spell attack within 5 feet of an enemy (SRD 5.2.1 "Ranged Attacks in Close Combat").
 		Combat.AttackRollFactors base = Combat.attackRollFactors(tx, rules, encounterId, caster, target, close, !touch,
-				false, false);
+				Set.of(), false, false);
 		boolean grid = encounterId != null && GridCombat.isGrid(tx.get("encounter", encounterId));
 		boolean unseenAttacker = grid
 				&& !GridCombat.canSee(tx, tx.get("encounter", encounterId), target.id(), caster.id());
@@ -1393,13 +1393,14 @@ public final class SpellService {
 		if (unseenTarget)
 			reasons.add("attacker cannot see the target");
 		Combat.AttackRollFactors factors = new Combat.AttackRollFactors(base.advantage() || unseenAttacker,
-				base.disadvantage() || unseenTarget, base.criticalWithinFiveFeet(), List.copyOf(reasons));
+				base.disadvantage() || unseenTarget, base.criticalWithinFiveFeet(), List.copyOf(reasons), base.bonus(),
+				base.because());
 		String dice = factors.form();
 		t.put("advantage", factors.label());
 		if (!factors.reasons().isEmpty()) {
 			t.put("advantage_reasons", factors.reasons());
 		}
-		int bonus = atk + casterMods.attackBonus - Exhaustion.penalty(tx, caster.id());
+		int bonus = atk + casterMods.attackBonus + factors.bonus() - Exhaustion.penalty(tx, caster.id());
 		Roll roll = roller.roll(dice + (bonus >= 0 ? "+" + bonus : Integer.toString(bonus)));
 		long rollId = CharacterService.recordRoll(tx, campaignId, "spell attack " + def.name(), roll);
 		int total = roll.total();
@@ -1500,6 +1501,16 @@ public final class SpellService {
 			t.put("careful", true);
 			t.put("saved", true);
 		}
+		// The target's records on its saving throw (Restrained on Dexterity, Paralyzed failing Strength and Dexterity).
+		Combat.D20Factors factors = automatic ? null
+				: Combat.d20TestFactors(tx, rules, target, true, Ability.parse(saveAbility).name());
+		if (factors != null && !factors.reasons().isEmpty()) {
+			t.put("save_reasons", factors.reasons());
+		}
+		if (factors != null && factors.autoFail()) {
+			automatic = true;
+			t.put("automatic", "fails the saving throw");
+		}
 		if (!automatic) {
 			Ability ability = Ability.parse(saveAbility);
 			int bonus = saveBonus(tx, rules, target, ability);
@@ -1514,7 +1525,7 @@ public final class SpellService {
 			Effects.Modifiers targetMods = Effects.modifiers(tx, rules, target.id());
 			bonus += targetMods.saveBonus;
 			boolean heightened = mm != null && mm.heightenedTarget() != null && mm.heightenedTarget() == target.id();
-			String d20 = heightened ? "2d20kl1" : "1d20";
+			String d20 = Combat.d20(factors.advantage(), factors.disadvantage() || heightened);
 			if (heightened) {
 				t.put("heightened", true);
 			}

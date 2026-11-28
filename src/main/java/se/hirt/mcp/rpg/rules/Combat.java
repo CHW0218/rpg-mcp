@@ -110,16 +110,16 @@ public final class Combat {
 	}
 
 	/**
-	 * Advantage and Disadvantage on one attack roll and whether the target's condition turns a hit
-	 * within 5 feet into a critical hit. Any source of each cancels the other to a plain d20 (SRD
-	 * 5.2.1 "Advantage and Disadvantage").
+	 * Advantage and Disadvantage on one attack roll, the records' bonus and lines, and whether the
+	 * target's condition turns a hit within 5 feet into a critical hit. Any source of each cancels
+	 * the other to a plain d20 (SRD 5.2.1 "Advantage and Disadvantage").
 	 */
 	public record AttackRollFactors(boolean advantage, boolean disadvantage, boolean criticalWithinFiveFeet,
-			List<String> reasons) {
+			List<String> reasons, int bonus, List<Interpreter.Because> because) {
 
 		/** The d20 part of the roll expression. */
 		public String form() {
-			return advantage && !disadvantage ? "2d20kh1" : disadvantage && !advantage ? "2d20kl1" : "1d20";
+			return d20(advantage, disadvantage);
 		}
 
 		public String label() {
@@ -127,25 +127,29 @@ public final class Combat {
 		}
 	}
 
+	public static String d20(boolean advantage, boolean disadvantage) {
+		return advantage && !disadvantage ? "2d20kh1" : disadvantage && !advantage ? "2d20kl1" : "1d20";
+	}
+
 	/**
-	 * The condition table for attack rolls (SRD 5.2.1 Rules Glossary), the Dodge action, the
-	 * effects on the target (Blur, Faerie Fire) and "Ranged Attacks in Close Combat" (p.15), on top
-	 * of what the GM declared. Attacker's conditions: Blinded, Restrained, Prone and Poisoned give
-	 * Disadvantage; Grappled gives Disadvantage against any target other than the recorded grappler
-	 * (an unrecorded grappler imposes nothing); Frightened gives Disadvantage while the recorded
-	 * source of fear is an active participant of the same encounter; Invisible gives Advantage.
-	 * Target's conditions: Blinded, Restrained, Stunned, Paralyzed, Petrified and Unconscious grant
-	 * Advantage (Paralyzed and Unconscious also the critical hit within 5 feet); Prone grants
-	 * Advantage within 5 feet and Disadvantage beyond; Invisible grants Disadvantage. The "if a
-	 * creature can somehow see you" exceptions are the GM's call. A ranged attack has Disadvantage
-	 * if an enemy who can see the attacker (is not Blinded, and the attacker is not Invisible) and
-	 * is not Incapacitated shares the attacker's zone.
+	 * The records of the attacker and the target (Interpreter: their conditions, traits, feats and
+	 * features), the Dodge action, the effects on the target (Blur, Faerie Fire) and "Ranged
+	 * Attacks in Close Combat" (p.15), on top of what the GM declared. Two conditions are not
+	 * records, as no predicate says "the grappler" or "the source of fear is in sight": Grappled
+	 * gives Disadvantage against any target other than the recorded grappler (an unrecorded
+	 * grappler imposes nothing); Frightened gives Disadvantage while the recorded source of fear is
+	 * an active participant of the same encounter. Paralyzed and Unconscious turn a hit within 5
+	 * feet into a critical hit. The "if a creature can somehow see you" exceptions are the GM's
+	 * call. A ranged attack has Disadvantage if an enemy who can see the attacker (is not Blinded,
+	 * and the attacker is not Invisible) and is not Incapacitated shares the attacker's zone.
 	 */
 	public static AttackRollFactors attackRollFactors(
 		Tx tx, RulesData rules, Long encounterId, Row attacker, Row target, boolean withinFiveFeet, boolean ranged,
-		boolean declaredAdvantage, boolean declaredDisadvantage) {
-		boolean advantage = declaredAdvantage;
-		boolean disadvantage = declaredDisadvantage;
+		Set<String> weapon, boolean declaredAdvantage, boolean declaredDisadvantage) {
+		Interpreter.Tilt records = Interpreter.attack(new Interpreter.Situation(tx, rules, encounterId, attacker,
+				target, withinFiveFeet, weapon, null, false));
+		boolean advantage = declaredAdvantage || records.advantage();
+		boolean disadvantage = declaredDisadvantage || records.disadvantage();
 		var reasons = new ArrayList<String>();
 		if (declaredAdvantage) {
 			reasons.add("advantage declared with the action");
@@ -153,14 +157,9 @@ public final class Combat {
 		if (declaredDisadvantage) {
 			reasons.add("disadvantage declared with the action");
 		}
+		records.because().forEach(b -> reasons.add(b.line()));
 		List<Condition> mine = conditionsOf(tx, attacker);
 		List<Condition> theirs = conditionsOf(tx, target);
-		for (String condition : List.of("BLINDED", "RESTRAINED", "PRONE", "POISONED")) {
-			if (has(mine, condition)) {
-				disadvantage = true;
-				reasons.add("attacker is " + condition.toLowerCase());
-			}
-		}
 		List<Long> grapplers = mine.stream().filter(c -> "GRAPPLED".equals(c.name())).map(Condition::sourceCharacterId)
 				.filter(Objects::nonNull).toList();
 		if (!grapplers.isEmpty() && !grapplers.contains(target.id())) {
@@ -171,29 +170,6 @@ public final class Combat {
 		if (fear.isPresent()) {
 			disadvantage = true;
 			reasons.add("attacker is frightened of " + fear.get() + ", who is in sight");
-		}
-		if (has(mine, "INVISIBLE")) {
-			advantage = true;
-			reasons.add("attacker is invisible");
-		}
-		for (String condition : List.of("BLINDED", "RESTRAINED", "STUNNED", "PARALYZED", "PETRIFIED", "UNCONSCIOUS")) {
-			if (has(theirs, condition)) {
-				advantage = true;
-				reasons.add("target is " + condition.toLowerCase());
-			}
-		}
-		if (has(theirs, "PRONE")) {
-			if (withinFiveFeet) {
-				advantage = true;
-				reasons.add("target is prone and the attacker is within 5 feet");
-			} else {
-				disadvantage = true;
-				reasons.add("target is prone and the attacker is more than 5 feet away");
-			}
-		}
-		if (has(theirs, "INVISIBLE")) {
-			disadvantage = true;
-			reasons.add("target is invisible");
 		}
 		boolean critical = has(theirs, "PARALYZED") || has(theirs, "UNCONSCIOUS");
 		if (dodging(tx, rules, target, theirs)) {
@@ -216,46 +192,44 @@ public final class Combat {
 				reasons.add("ranged attack within 5 feet of an enemy (" + enemy.get() + ")");
 			}
 		}
-		return new AttackRollFactors(advantage, disadvantage, critical, List.copyOf(reasons));
+		return new AttackRollFactors(advantage, disadvantage, critical, List.copyOf(reasons), records.bonus(),
+				records.because());
 	}
 
 	/**
-	 * Advantage and Disadvantage the actor's conditions impose on an ability check or saving throw.
+	 * Advantage and Disadvantage on an ability check or saving throw, and whether a saving throw
+	 * fails without a roll.
 	 */
-	public record D20Factors(boolean advantage, boolean disadvantage, List<String> reasons) {
+	public record D20Factors(boolean advantage, boolean disadvantage, boolean autoFail, List<String> reasons) {
+		public String form() {
+			return d20(advantage, disadvantage);
+		}
 	}
 
 	/**
-	 * Conditions on D20 Tests other than attack rolls (SRD 5.2.1 Rules Glossary): Poisoned and
-	 * Frightened (source of fear in sight) give Disadvantage on ability checks; Restrained gives
-	 * Disadvantage on Dexterity saving throws, which the Dodge action makes with Advantage.
+	 * The actor's records on D20 Tests other than attack rolls (Poisoned on ability checks;
+	 * Restrained on Dexterity saving throws; Paralyzed, Petrified, Stunned and Unconscious failing
+	 * Strength and Dexterity ones), Frightened (source of fear in sight) on ability checks, and the
+	 * Dodge action's Advantage on Dexterity saving throws.
 	 */
 	public static D20Factors d20TestFactors(Tx tx, RulesData rules, Row actor, boolean savingThrow, String ability) {
-		boolean advantage = false;
-		boolean disadvantage = false;
-		var reasons = new ArrayList<String>();
+		Interpreter.Tilt records = Interpreter.own(tx, rules, actor,
+				savingThrow ? EffectRecords.Target.SAVE : EffectRecords.Target.CHECK, Ability.parse(ability), false);
+		boolean advantage = records.advantage();
+		boolean disadvantage = records.disadvantage();
+		var reasons = new ArrayList<String>(records.because().stream().map(Interpreter.Because::line).toList());
 		List<Condition> mine = conditionsOf(tx, actor);
 		if (!savingThrow) {
-			if (has(mine, "POISONED")) {
-				disadvantage = true;
-				reasons.add("poisoned");
-			}
 			Optional<String> fear = fearInSight(tx, runningEncounterOf(tx, actor.id()), mine);
 			if (fear.isPresent()) {
 				disadvantage = true;
 				reasons.add("frightened of " + fear.get() + ", who is in sight");
 			}
-		} else if ("DEX".equals(ability)) {
-			if (has(mine, "RESTRAINED")) {
-				disadvantage = true;
-				reasons.add("restrained: Disadvantage on Dexterity saving throws");
-			}
-			if (dodging(tx, rules, actor, mine)) {
-				advantage = true;
-				reasons.add("dodging: Dexterity saving throws have Advantage");
-			}
+		} else if ("DEX".equals(ability) && dodging(tx, rules, actor, mine)) {
+			advantage = true;
+			reasons.add("dodging: Dexterity saving throws have Advantage");
 		}
-		return new D20Factors(advantage, disadvantage, List.copyOf(reasons));
+		return new D20Factors(advantage, disadvantage, records.autoFail(), List.copyOf(reasons));
 	}
 
 	/** The encounter the character is an active participant of, if one is running. */
@@ -364,14 +338,6 @@ public final class Combat {
 	/** One attack option: weapon, unarmed strike or creature action. */
 	public record AttackProfile(String name, boolean ranged, int attackBonus, List<DamagePart> damage,
 			boolean usesAmmunition, String ammunitionRef, Map<String, Object> range, String source, boolean finesse) {
-
-		/**
-		 * Sneak Attack and similar features ask only whether the weapon qualifies (SRD 5.2.1
-		 * "Rogue").
-		 */
-		public boolean finesseOrRanged() {
-			return finesse || ranged;
-		}
 	}
 
 	/** A damage component: a dice expression (may include a constant), a fixed modifier, a type. */

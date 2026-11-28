@@ -118,7 +118,19 @@
         "summary": "+2 to attack rolls with Ranged weapons.",
         "text": "You gain a +2 bonus to attack rolls you make with Ranged weapons.",
         "enforcement": "ENGINE",
-        "ranged_attack_bonus": 2
+        "effects": [
+          {
+            "modifier": {
+              "target": "attack",
+              "op": "bonus",
+              "side": "self",
+              "n": 2,
+              "when": {
+                "weapon_has": "ranged"
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -130,7 +142,19 @@
         "summary": "+1 AC while wearing Light, Medium or Heavy armor.",
         "text": "While you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class.",
         "enforcement": "ENGINE",
-        "armored_ac_bonus": 1
+        "effects": [
+          {
+            "modifier": {
+              "target": "ac",
+              "op": "bonus",
+              "side": "self",
+              "n": 1,
+              "when": {
+                "wearing_armor": true
+              }
+            }
+          }
+        ]
       }
     },
     {

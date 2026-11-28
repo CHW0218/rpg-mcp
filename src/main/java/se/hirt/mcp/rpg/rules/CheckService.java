@@ -256,8 +256,11 @@ public final class CheckService {
 			}
 			result.put("total", total);
 			result.put("difficulty", difficulty);
+			if (conditions.autoFail()) {
+				result.put("automatic_failure", conditions.reasons());
+			}
 			if (difficulty != null) {
-				result.put("success", total >= difficulty);
+				result.put("success", !conditions.autoFail() && total >= difficulty);
 				result.put("margin", total - difficulty);
 			}
 			result.put("reason", reason);

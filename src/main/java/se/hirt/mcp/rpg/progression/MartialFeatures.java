@@ -36,14 +36,12 @@ import se.hirt.mcp.rpg.content.RulesData;
 import se.hirt.mcp.rpg.dice.Roll;
 import se.hirt.mcp.rpg.dice.RollService;
 import se.hirt.mcp.rpg.inventory.MagicItems;
-import se.hirt.mcp.rpg.magic.SpellService;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.protocol.RpgException;
 import se.hirt.mcp.rpg.protocol.Violation;
 import se.hirt.mcp.rpg.rules.Ability;
-import se.hirt.mcp.rpg.rules.Effects;
 import se.hirt.mcp.rpg.rules.Rules;
 import se.hirt.mcp.rpg.rules.Training;
 
@@ -174,32 +172,6 @@ public final class MartialFeatures {
 	}
 
 	/**
-	 * Topple (SRD 5.2.1 "Mastery Properties"): on a hit, a Constitution saving throw against 8 plus
-	 * the attack's ability modifier and Proficiency Bonus, or the Prone condition.
-	 */
-	public static Optional<Map<String, Object>> topple(
-		Tx tx, RulesData rules, RollService roller, long campaignId, Row actor, Row target,
-		Map<String, Object> mastery) {
-		if (!"topple".equals(mastery.get("property"))) {
-			return Optional.empty();
-		}
-		int dc = 8 + ((Number) mastery.get("ability_modifier")).intValue()
-				+ RuntimeService.proficiencyBonus(tx, rules, actor);
-		int bonus = SpellService.saveBonus(tx, rules, target, Ability.CON)
-				+ Effects.modifiers(tx, rules, target.id()).saveBonus;
-		Roll roll = roller.roll("1d20" + (bonus >= 0 ? "+" + bonus : Integer.toString(bonus)));
-		CharacterService.recordRoll(tx, campaignId, "CON save vs Topple " + Ref.of(Ref.CHARACTER, target.id()), roll);
-		boolean saved = roll.total() >= dc;
-		boolean prone = tx.count("SELECT COUNT(*) FROM active_effect WHERE character_id = ? AND condition_ref = ?",
-				target.id(), RuntimeService.conditionRef("PRONE")) > 0;
-		if (!saved && !prone) {
-			RuntimeService.addCondition(tx, campaignId, target.id(), "PRONE", null, "toppled by " + actor.str("name"),
-					"MECHANICAL_CONSEQUENCE", actor.id());
-		}
-		return Optional.of(Map.of("property", "topple", "save_dc", dc, "save", roll.toMap(), "saved", saved));
-	}
-
-	/**
 	 * Unarmored Defense's base, 10 plus the feature's ability modifier (Dexterity is added by the
 	 * Armor Class formula), or null without the feature or with a Shield the feature excludes.
 	 */
@@ -235,12 +207,6 @@ public final class MartialFeatures {
 			}
 		}
 		return Optional.empty();
-	}
-
-	/** A number a feat adds: armored_ac_bonus (Defense), ranged_attack_bonus (Archery). */
-	public static int featBonus(Tx tx, RulesData rules, Row c, String key) {
-		return Origins.featRows(tx, c).stream().mapToInt(f -> Origins.featDefinition(rules, f)
-				.map(d -> d.payload().get(key) instanceof Number n ? n.intValue() : 0).orElse(0)).sum();
 	}
 
 	private static Optional<Row> styleRow(Tx tx, Row c) {
