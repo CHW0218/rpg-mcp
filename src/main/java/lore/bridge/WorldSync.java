@@ -53,9 +53,9 @@ final class WorldSync {
 		Map<String, Long> bound = bound(tx, cid);
 		places(tx, cid, w, bound, null);
 		List<Event> events = w.log.events();
-		for (Event e : events.subList(firstEvent, events.size())) {
-			if (!e.minor()) {
-				event(tx, cid, w, bound, e);
+		for (int id = firstEvent; id < events.size(); id++) {
+			if (!events.get(id).minor()) {
+				event(tx, cid, w, bound, events.get(id), id);
 			}
 		}
 	}
@@ -143,18 +143,18 @@ final class WorldSync {
 	}
 
 	/** A road ends at the province's town, or at its region where it has none. */
-	private static long end(Map<String, Long> bound, int province) {
+	static long end(Map<String, Long> bound, int province) {
 		Long town = bound.get("p" + province + "/town");
 		return town != null ? town : bound.get("p" + province);
 	}
 
 	/** Not NarrativeService.applyOne: it also appends a ledger event, and only this is written. */
-	private static void event(Tx tx, long cid, World w, Map<String, Long> bound, Event e) {
+	private static void event(Tx tx, long cid, World w, Map<String, Long> bound, Event e, int id) {
 		List<String> regions = new ArrayList<>();
 		for (int p : new TreeSet<>(WorldView.named(e).provinces())) {
 			regions.add(Ref.of(Ref.LOCATION, bound.get("p" + p)));
 		}
-		long seq = WorldStore.firstMinute(e.month());
+		long seq = WorldStore.eventMinute(e.month(), id);
 		var cols = new LinkedHashMap<String, Object>();
 		cols.put("campaign_id", cid);
 		cols.put("visibility", "GM_ONLY");

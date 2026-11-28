@@ -2,6 +2,7 @@ package lore.bridge;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ import se.hirt.mcp.rpg.protocol.Ref;
 /** The maps returned to the model (code design stage 2, section 6). */
 final class WorldView {
 	static final int RECENT_MONTHS = 24, REALM_EVENTS = 20, HISTORY_LINES = 60, STARTING_TOWNS = 6;
+	static final int NEWS_MONTHS = 12, NEWS_ITEMS = 8, SMALL_NEWS_DAYS = 8;
 
 	/** Numbers in words by fixed bands: a value at or above the n-th threshold takes word n + 1. */
 	enum Scale {
@@ -104,7 +106,7 @@ final class WorldView {
 		m.put("bands", Ground.bands(w, id).stream().map(b -> realmName(w.realm(b.realm())) + ": " + b.size() + " men"
 				+ (b.leader().isEmpty() ? "" : " under " + b.leader()) + ", " + b.doing()).toList());
 		m.put("events", lines(w, n -> n.provinces.contains(id) || n.realms.contains(p.owner),
-				w.month - RECENT_MONTHS + 1, Integer.MAX_VALUE));
+				w.month - RECENT_MONTHS + 1, Integer.MAX_VALUE, true));
 		m.put("region", Ref.ofNullable(Ref.LOCATION, bound.get("p" + id)));
 		m.put("terrain", p.terrain.name().toLowerCase());
 		m.put("places",
@@ -115,6 +117,47 @@ final class WorldView {
 			return n.name + " (" + ownerName(w, n) + "), " + r.days() + " days";
 		}).toList());
 		return m;
+	}
+
+	/**
+	 * HERE's news: the events of the last 12 months not naming the province or its owner that have
+	 * reached it by road, newest arrival first (code design stage 3, section 1).
+	 */
+	static List<Map<String, Object>> news(World w, int[][] days, int id, long clock) {
+		record Heard(long arrival, String text) {
+		}
+		int owner = w.provinces[id].owner;
+		List<Heard> heard = new ArrayList<>();
+		List<Event> events = w.log.events();
+		for (int e = events.size() - 1; e >= 0 && events.get(e).month() > w.month - NEWS_MONTHS; e--) {
+			Event event = events.get(e);
+			Named n = named(event);
+			int from = source(w, days, n, id);
+			if (from == World.NONE || n.provinces.contains(id) || n.realms.contains(owner)
+					|| (event.minor() && days[from][id] > SMALL_NEWS_DAYS)) {
+				continue;
+			}
+			long arrival = WorldStore.eventMinute(event.month(), e)
+					+ days[from][id] * (long) WorldStore.MINUTES_PER_DAY;
+			if (arrival <= clock) {
+				heard.add(new Heard(arrival, Chronicle.line(w, event)));
+			}
+		}
+		return heard.stream().sorted(Comparator.comparingLong(Heard::arrival).reversed()).limit(NEWS_ITEMS).map(h -> {
+			var m = new LinkedHashMap<String, Object>();
+			m.put("text", h.text);
+			m.put("days_ago", (clock - h.arrival) / WorldStore.MINUTES_PER_DAY);
+			return (Map<String, Object>) m;
+		}).toList();
+	}
+
+	/** The named province nearest to {@code to}, else the first named realm's capital, or NONE. */
+	private static int source(World w, int[][] days, Named n, int to) {
+		if (n.provinces.isEmpty()) {
+			Realm r = n.realms.isEmpty() ? null : w.realm(n.realms.getFirst());
+			return r == null ? World.NONE : r.capital;
+		}
+		return n.provinces.stream().min(Comparator.comparingInt(p -> days[p][to])).orElseThrow();
 	}
 
 	/** MAP: every province and every living realm in one line. */
@@ -144,17 +187,17 @@ final class WorldView {
 				.toList());
 		m.put("alliances", r.alliances.stream().map(a -> w.realm(a).name).toList());
 		m.put("provinces", provinceNames(w, p -> p.owner == r.id));
-		m.put("events", lines(w, n -> n.realms.contains(r.id), World.NEVER, REALM_EVENTS));
+		m.put("events", lines(w, n -> n.realms.contains(r.id), World.NEVER, REALM_EVENTS, false));
 		return m;
 	}
 
 	/**
 	 * The last {@code limit} lines from {@code fromMonth} that name what is asked, oldest first.
 	 */
-	static List<String> lines(World w, Predicate<Named> naming, int fromMonth, int limit) {
+	static List<String> lines(World w, Predicate<Named> naming, int fromMonth, int limit, boolean small) {
 		List<String> out = new ArrayList<>();
 		for (Event e : w.log.events()) {
-			if (!e.minor() && e.month() >= fromMonth && naming.test(named(e))) {
+			if ((small || !e.minor()) && e.month() >= fromMonth && naming.test(named(e))) {
 				out.add(Chronicle.line(w, e));
 			}
 		}

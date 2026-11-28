@@ -87,7 +87,7 @@ public final class Harness {
 					"get_continuation_options", "restore_checkpoint", "materialize_location", "upsert_narrative_state",
 					"commit_director_changes", "apply_gm_override", "prepare_spells", "update_character",
 					"update_house_rules", "complete_campaign", "set_calendar", "create_account", "transfer_money",
-					"define_cash_flow", "update_cash_flow", "write_chronicle"));
+					"define_cash_flow", "update_cash_flow", "write_chronicle", "act_world"));
 		case EXPLORATION -> ops.addAll(List.of("bootstrap_session", "get_character_sheet", "resolve_check", "roll_dice",
 				"record_memory", "query_memories", "query_timeline", "advance_time", "create_checkpoint",
 				"get_continuation_options", "restore_checkpoint", "transfer_item", "give_money", "equip_item", "trade",
@@ -96,7 +96,8 @@ public final class Harness {
 				"apply_runtime_change", "award_xp", "transfer_player_control", "begin_level_up", "update_character",
 				"update_party_membership", "update_relationship", "update_house_rules", "materialize_location",
 				"move_party", "upsert_narrative_state", "commit_director_changes", "perform_rest", "apply_gm_override",
-				"cast_spell", "prepare_spells", "suspend_session", "complete_campaign", "write_chronicle"));
+				"cast_spell", "prepare_spells", "suspend_session", "complete_campaign", "write_chronicle",
+				"act_world"));
 		// bootstrap_session is legal in every play state: a conversation that ends mid-fight, mid-level-up or at a
 		// continuation decision must be able to rebuild its context, and bootstrap keeps that state.
 		case LEVEL_UP -> ops.addAll(List.of("bootstrap_session", "get_level_up_choices", "update_level_up",

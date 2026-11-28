@@ -13,7 +13,7 @@ import lore.strategic.shared.Strength;
 import lore.strategic.shared.Wars;
 
 /** Act 1 (spec 7.2): what a realm at war does with its month. */
-final class WarEffort {
+public final class WarEffort {
 	private WarEffort() {
 	}
 
@@ -36,11 +36,23 @@ final class WarEffort {
 		Recruiting.recruit(w, r, (int) (WarTuning.WAR_STANDING_SHARE * r.maxManpower));
 	}
 
+	private static void hireIfOutmatched(World w, Realm r) {
+		int enemy = outmatchedBy(w, r);
+		Realm company = enemy != World.NONE ? CompanyRoster.idleNear(w, r.capital, WarTuning.HIRE_RANGE) : null;
+		if (company != null) {
+			r.treasury -= WarTuning.HIRE_COST;
+			Wars.release(w, company);
+			company.company.fightFor(r.id);
+			w.log(new Event.Contract(w.now(), r.id, company.id, World.NONE, enemy));
+		}
+	}
+
 	/**
 	 * Compares this realm's side with the enemy's: in its lowest-id War, the two sides; otherwise
-	 * this realm and its allies against the hordes and rebels on its own or core land.
+	 * this realm and its allies against the hordes and rebels on its own or core land. Returns the
+	 * enemy if this side is the weaker, else World.NONE.
 	 */
-	private static void hireIfOutmatched(World w, Realm r) {
+	public static int outmatchedBy(World w, Realm r) {
 		War war = firstWar(w, r.id);
 		double mine;
 		double theirs = 0;
@@ -53,7 +65,7 @@ final class WarEffort {
 		} else {
 			List<Realm> intruders = Relations.intruders(w, r, true);
 			if (intruders.isEmpty()) {
-				return;
+				return World.NONE;
 			}
 			mine = Strength.withAllies(w, r.id);
 			for (Realm intruder : intruders) {
@@ -61,13 +73,7 @@ final class WarEffort {
 			}
 			enemy = intruders.get(0).id;
 		}
-		Realm company = mine < theirs ? CompanyRoster.idleNear(w, r.capital, WarTuning.HIRE_RANGE) : null;
-		if (company != null) {
-			r.treasury -= WarTuning.HIRE_COST;
-			Wars.release(w, company);
-			company.company.fightFor(r.id);
-			w.log(new Event.Contract(w.now(), r.id, company.id, World.NONE, enemy));
-		}
+		return mine < theirs ? enemy : World.NONE;
 	}
 
 	private static War firstWar(World w, int realm) {

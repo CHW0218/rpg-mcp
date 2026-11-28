@@ -48,14 +48,15 @@ public class WorldTools {
 
 	@Tool(name = "world", description = "The world that moves without the party (see get_instructions topic WORLD). Actions: "
 			+ "GENERATE (mut, setup only) {seed?}; "
-			+ "VIEW (read) {of?: here|map|realm|province|history, ref?: name, realm:N or location:N}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
-	ToolResponse world(@ToolArg(description = "GENERATE | VIEW")
+			+ "VIEW (read) {of?: here|leads|map|realm|province|history, ref?: name, realm:N or location:N, days?}; "
+			+ "ACT (mut, play) {deed: clear_lair|slay|pay|rob|stir|siege|empty_site|standing, province?, person?, realm?, place?, coin?, amount?, months?, delta?, reason?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
+	ToolResponse world(@ToolArg(description = "GENERATE | VIEW | ACT")
 	String action, @ToolArg(description = "campaign:N")
 	String campaign, @ToolArg(description = "Idempotency key (required for mutating actions)", required = false)
 	String operation_id, @ToolArg(description = "Action parameters (see description)", required = false)
 	Map<String, Object> params) {
 		return ToolSupport.run("world", () -> {
-			String act = ToolArgs.action("world", action, List.of("GENERATE", "VIEW"));
+			String act = ToolArgs.action("world", action, List.of("GENERATE", "VIEW", "ACT"));
 			String c = ToolArgs.reqCampaign("world", act, campaign);
 			return switch (act) {
 			case "GENERATE" -> {
@@ -64,8 +65,17 @@ public class WorldTools {
 				yield Bridge.generate(engine.db(), op, c, a.optLong("seed"));
 			}
 			case "VIEW" -> {
-				ToolArgs a = ToolArgs.of("world", act, "WORLD", params, "of?, ref?", "of", "ref");
-				yield Bridge.view(engine.db(), c, a.optStr("of"), a.optStr("ref"));
+				ToolArgs a = ToolArgs.of("world", act, "WORLD", params, "of?, ref?, days?", "of", "ref", "days");
+				yield Bridge.view(engine.db(), c, a.optStr("of"), a.optStr("ref"), a.optInt("days"));
+			}
+			case "ACT" -> {
+				String op = ToolArgs.reqOp("world", act, operation_id);
+				ToolArgs a = ToolArgs.of("world", act, "WORLD", params, "deed, ...", "deed", "province", "person",
+						"realm", "place", "coin", "amount", "months", "delta", "reason");
+				yield Bridge.act(engine.db(), op, c,
+						new Bridge.Act(a.reqStr("deed"), a.optStr("province"), a.optStr("person"), a.optStr("realm"),
+								a.optStr("place"), a.optInt("coin"), a.optInt("amount"), a.optInt("months"),
+								a.optInt("delta"), a.optStr("reason")));
 			}
 			default -> throw new IllegalStateException(act);
 			};

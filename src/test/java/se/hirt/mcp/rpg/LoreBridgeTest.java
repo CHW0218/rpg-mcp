@@ -184,7 +184,7 @@ class LoreBridgeTest {
 		}
 	}
 
-	private static List<?> warnings(Engine engine, String campaign) {
+	static List<?> warnings(Engine engine, String campaign) {
 		ToolResponse response = tools(engine).world("VIEW", campaign, null, Map.of("of", "map"));
 		Map<?, ?> meta = (Map<?, ?>) Json.readMap(((TextContent) response.firstContent()).text()).get("meta");
 		return (List<?>) meta.get("warnings");
@@ -193,7 +193,7 @@ class LoreBridgeTest {
 	/**
 	 * A committed campaign on the seed's world, opening in the named town or the first candidate.
 	 */
-	private static String campaign(Engine engine, long seed, String town) {
+	static String campaign(Engine engine, long seed, String town) {
 		String campaign = draft(engine, seed, town, null);
 		engine.campaigns().commitSetup(op(), campaign, null);
 		engine.sessions().bootstrap(op(), campaign, null);
@@ -230,20 +230,20 @@ class LoreBridgeTest {
 				.get("summary");
 	}
 
-	private static Map<String, Object> view(Engine engine, String campaign, String of) {
+	static Map<String, Object> view(Engine engine, String campaign, String of) {
 		Map<String, Object> view = ok(tools(engine).world("VIEW", campaign, null, Map.of("of", of)));
 		view.remove("meta");
 		return view;
 	}
 
-	private static WorldTools tools(Engine engine) {
+	static WorldTools tools(Engine engine) {
 		WorldTools tools = new WorldTools();
 		tools.engine = engine;
 		return tools;
 	}
 
 	@SuppressWarnings("unchecked")
-	private static Map<String, Object> ok(ToolResponse response) {
+	static Map<String, Object> ok(ToolResponse response) {
 		assertFalse(response.isError(), () -> ((TextContent) response.firstContent()).text());
 		return (Map<String, Object>) Json.readMap(((TextContent) response.firstContent()).text()).get("result");
 	}
@@ -258,14 +258,14 @@ class LoreBridgeTest {
 		return w.realm(realm).name;
 	}
 
-	private static void advanceYears(Engine engine, String campaign, int years) {
+	static void advanceYears(Engine engine, String campaign, int years) {
 		for (int y = 0; y < years; y++) {
 			engine.sessions().advanceTime(op(), campaign, DAYS_PER_YEAR * MINUTES_PER_DAY, "a year");
 		}
 	}
 
 	/** The seed's world after its history and the given months of play. */
-	private static World fresh(long seed, int months) {
+	static World fresh(long seed, int months) {
 		World w = WorldGen.generate(seed, World.NONE);
 		Schedule schedule = Simulation.schedule();
 		for (int m = 0; m < HISTORY_MONTHS + months; m++) {
@@ -274,18 +274,18 @@ class LoreBridgeTest {
 		return w;
 	}
 
-	private static int province(World w, String name) {
+	static int province(World w, String name) {
 		return java.util.Arrays.stream(w.provinces).filter(p -> p.name.equals(name)).findFirst().orElseThrow().id;
 	}
 
-	private static String town(Engine engine, String campaign) {
+	static String town(Engine engine, String campaign) {
 		return engine.db()
 				.read(tx -> tx
 						.get("location", tx.get("campaign", Ref.id(campaign, Ref.CAMPAIGN)).lng("current_location_id"))
 						.str("name"));
 	}
 
-	private static Long place(Engine engine, long cid, String key) {
+	static Long place(Engine engine, long cid, String key) {
 		return engine.db().read(tx -> tx
 				.queryOne("SELECT location_id FROM lore_place WHERE campaign_id = ? AND place_key = ?", cid, key)
 				.map(r -> r.lng("location_id")).orElse(null));

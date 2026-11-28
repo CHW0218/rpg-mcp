@@ -62,4 +62,10 @@ public final class Legitimacy {
 		}
 		return r.components.get(UNEASE).update(r.legitimacy);
 	}
+
+	/** Whether the realm was uneasy at the latch's last reading; takes no reading itself. */
+	public static boolean wasUneasy(Realm r) {
+		Latch unease = r.components.get(UNEASE);
+		return unease != null && unease.armed();
+	}
 }

@@ -182,6 +182,8 @@ class CheckpointRoundTripTest {
 				tx.update("lore_world",
 						tx.queryOne("SELECT id FROM lore_world WHERE campaign_id = ?", campaignId).orElseThrow().id(),
 						cols("months", 99));
+				tx.insert("lore_deed", cols("campaign_id", campaignId, "month", 2400, "seq", 1, "kind", "STANDING",
+						"payload_json", "{\"target\":0,\"amount\":0,\"realm\":-1,\"standing\":0}"));
 				// Updates and deletes on existing rows.
 				tx.update("character", charId, cols("current_hp", 1, "money_cp", 1, "name", "Renamed", "xp", 300));
 				long beatId = tx.queryOne("SELECT id FROM story_beat WHERE campaign_id = ?", campaignId).orElseThrow()

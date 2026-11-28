@@ -28,6 +28,11 @@ public final class Bridge {
 	private static final List<String> DRIFT = List
 			.of("The world was saved under other rules and no longer matches its log hash.");
 
+	/** The params of world:ACT; the deed says which are read (code design stage 3, section 3). */
+	public record Act(String deed, String province, String person, String realm, String place, Integer coin,
+			Integer amount, Integer months, Integer delta, String reason) {
+	}
+
 	private Bridge() {
 	}
 
@@ -90,21 +95,62 @@ public final class Bridge {
 		});
 	}
 
-	public static Map<String, Object> view(Database db, String campaignRef, String of, String ref) {
+	/**
+	 * Applies a deed and stores it in one transaction; a replayed operation is not applied again.
+	 */
+	public static Map<String, Object> act(Database db, String op, String campaignRef, Act act) {
+		long cid = Ref.id(campaignRef, Ref.CAMPAIGN);
+		// The record's text is its canonical form: the journal only hashes it.
+		return db.mutate(Database.Mutation.of("act_world", cid, op, "GM", act.toString()), tx -> {
+			Row campaign = Harness.requireMutation(tx, campaignRef, "act_world");
+			World w = require(tx, cid);
+			Deeds.Deed deed = Deeds.resolve(tx, cid, w, here(tx, cid), act);
+			int first = w.log.size();
+			WorldStore.act(tx, cid, deed);
+			WorldSync.months(tx, cid, w, first);
+			Map<String, Object> result = Deeds.changed(w, deed, first, Deeds.standing(Deeds.rows(tx, cid)));
+			result.put("meta", Harness.meta(campaign, WorldStore.drifted(tx, cid) ? DRIFT : null));
+			return result;
+		});
+	}
+
+	public static Map<String, Object> view(Database db, String campaignRef, String of, String ref, Integer days) {
 		long cid = Ref.id(campaignRef, Ref.CAMPAIGN);
 		return db.read(tx -> {
 			Row campaign = Harness.campaign(tx, campaignRef);
-			World w = WorldStore.world(tx, cid);
-			if (w == null) {
-				throw RpgException.notFound("A world for " + campaignRef);
-			}
+			World w = require(tx, cid);
 			Map<String, Long> bound = WorldSync.bound(tx, cid);
 			Optional<Realm> realm = realm(w, ref);
+			int here = here(tx, cid);
+			int[][] roads = WorldStore.days(tx, cid);
 			Map<String, Object> result = switch (of == null ? "HERE" : of.toUpperCase()) {
-			case "HERE" -> WorldView.province(w, bound, require(here(tx, cid), "The party's province"));
-			case "MAP" -> WorldView.map(w);
-			case "REALM" -> WorldView.realm(w, realm.orElseThrow(() -> RpgException.notFound("Realm " + ref)));
-			case "PROVINCE" -> WorldView.province(w, bound, province(tx, cid, w, ref));
+			case "HERE" -> {
+				Map<String, Object> view = WorldView.province(w, bound, require(here, "The party's province"));
+				view.put("news", WorldView.news(w, roads, here, GameTime.currentSeq(tx, cid)));
+				yield view;
+			}
+			case "LEADS" ->
+				new LinkedHashMap<>(Map.of("leads", Leads.of(w, bound, roads, require(here, "The party's province"),
+						days == null ? Leads.DEFAULT_DAYS : days, Deeds.rows(tx, cid))));
+			case "MAP" -> {
+				Map<String, Object> view = WorldView.map(w);
+				if (here != World.NONE) {
+					var far = new LinkedHashMap<String, Integer>();
+					Arrays.stream(w.provinces).forEach(p -> far.put(p.name, roads[here][p.id]));
+					view.put("news_days", far);
+				}
+				yield view;
+			}
+			case "REALM" -> {
+				Realm r = realm.orElseThrow(() -> RpgException.notFound("Realm " + ref));
+				Map<String, Object> view = WorldView.realm(w, r);
+				view.put("standing", Deeds.standing(Deeds.rows(tx, cid)).getOrDefault(r.id, 0));
+				yield newsDays(view, here, roads, r.capital);
+			}
+			case "PROVINCE" -> {
+				int p = province(tx, cid, w, ref);
+				yield newsDays(WorldView.province(w, bound, p), here, roads, p);
+			}
 			case "HISTORY" -> {
 				if (realm.isPresent()) {
 					yield history(w, realm.get().name, n -> n.realms().contains(realm.get().id));
@@ -112,11 +158,29 @@ public final class Bridge {
 				int p = province(tx, cid, w, ref);
 				yield history(w, w.provinces[p].name, n -> n.provinces().contains(p));
 			}
-			default -> throw RpgException.invalidArgument("of must be here, map, realm, province or history.");
+			default -> throw RpgException.invalidArgument("of must be here, leads, map, realm, province or history.");
 			};
 			result.put("meta", Harness.meta(campaign, WorldStore.drifted(tx, cid) ? DRIFT : null));
 			return result;
 		});
+	}
+
+	private static World require(Tx tx, long cid) {
+		World w = WorldStore.world(tx, cid);
+		if (w == null) {
+			throw RpgException.notFound("A world for campaign:" + cid);
+		}
+		return w;
+	}
+
+	/**
+	 * The party knows a far place only as it was this many road days ago; absent outside the world.
+	 */
+	private static Map<String, Object> newsDays(Map<String, Object> view, int here, int[][] roads, int province) {
+		if (here != World.NONE && province != World.NONE) {
+			view.put("news_days", roads[here][province]);
+		}
+		return view;
 	}
 
 	private static void advance(Tx tx, long cid, long minutes) {
@@ -128,7 +192,7 @@ public final class Bridge {
 	private static Map<String, Object> history(World w, String of, Predicate<WorldView.Named> naming) {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("of", of);
-		m.put("lines", WorldView.lines(w, naming, World.NEVER, WorldView.HISTORY_LINES));
+		m.put("lines", WorldView.lines(w, naming, World.NEVER, WorldView.HISTORY_LINES, false));
 		return m;
 	}
 
@@ -140,7 +204,7 @@ public final class Bridge {
 	}
 
 	/** By name or `realm:{id}`. */
-	private static Optional<Realm> realm(World w, String ref) {
+	static Optional<Realm> realm(World w, String ref) {
 		if (ref != null && ref.startsWith("realm:")) {
 			return Optional.ofNullable(w.realm(Integer.parseInt(ref.substring("realm:".length()))));
 		}
@@ -148,7 +212,7 @@ public final class Bridge {
 	}
 
 	/** By name or by the ref of a location in it. */
-	private static int province(Tx tx, long cid, World w, String ref) {
+	static int province(Tx tx, long cid, World w, String ref) {
 		if (ref != null && ref.startsWith(Ref.LOCATION + ":")) {
 			return require(WorldSync.province(tx, cid, Ref.id(ref, Ref.LOCATION)), "The province of " + ref);
 		}

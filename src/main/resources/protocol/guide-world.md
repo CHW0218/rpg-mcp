@@ -33,6 +33,27 @@ the clock passes. You do not decide what happens in it; you tell what the party 
 - Events of the world reach the engine as world events on the RUMOR channel, tied to the regions
   they name. `narrative:DIEGETIC` serves them where the party is.
 
+## News, leads and deeds
+
+- News travels by road. `here` carries `news`: what has reached the party's province from
+  elsewhere in the last year, newest first; `days_ago` is how long ago it arrived. Events naming
+  the province or its ruler are in `events` at once.
+- `realm`, `province` and `map` are the truth, not what the party knows: `news_days` is the road
+  days from the party, and the party knows that place only as it was that many days ago.
+- `world:VIEW {of: leads, days?}` lists work the world offers within that many road days (default
+  12): lairs, realms hiring, sieges, civil wars, unrest, uneasy courts, old sites to delve and the
+  deep wild next door. A lead is an offer, not a quest the party must take. When the party takes
+  one up, write it as a quest in the engine with the real names and stake.
+- `world:ACT {deed, ...}` records what the party did to the world: `clear_lair {province}`,
+  `slay {person}` (name or person:N), `pay {realm, coin}`, `rob {realm, coin}`,
+  `stir {province, amount}`, `siege {province, months}`, `empty_site {place}`,
+  `standing {realm, delta, reason}`. Record a deed only after the engine has resolved what the
+  party did (the fight won, the gate opened), once, with the smallest deed that fits. A deed out
+  of bounds is refused with the bound.
+- Standing with a realm is the sum of its deeds; clearing a lair on its land and paying it add
+  to it. It shows in `realm` and in that realm's leads.
+- Nothing the party does reaches the world except through a deed.
+
 ## Rules
 
 - Never invent a realm, ruler, war, army or town that the view does not show. Never change who

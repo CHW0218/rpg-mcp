@@ -23,3 +23,15 @@ CREATE TABLE lore_place
     location_id INTEGER NOT NULL REFERENCES location (id),
     UNIQUE (campaign_id, place_key)
 );
+
+-- A deed of the party, applied to the world once its month has run, in seq order (code design stage 3, section 3).
+CREATE TABLE lore_deed
+(
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign_id  INTEGER NOT NULL REFERENCES campaign (id),
+    revision     INTEGER NOT NULL DEFAULT 0,
+    month        INTEGER NOT NULL,
+    seq          INTEGER NOT NULL,
+    kind         TEXT    NOT NULL,
+    payload_json TEXT    NOT NULL
+);

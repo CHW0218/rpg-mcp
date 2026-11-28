@@ -6,7 +6,7 @@ import lore.strategic.model.World;
 import lore.strategic.shared.Names;
 
 /** The chronicle's templates, verbatim from spec 12 and 16 and stage 1 spec b.10 and c.5. */
-final class ChronicleText {
+public final class ChronicleText {
 	private final World w;
 	/** The month of the event being rendered; realms are named as they were then. */
 	private final int month;
@@ -16,7 +16,7 @@ final class ChronicleText {
 		this.month = month;
 	}
 
-	static String of(World w, Event e) {
+	public static String of(World w, Event e) {
 		return new ChronicleText(w, e.month()).text(e);
 	}
 

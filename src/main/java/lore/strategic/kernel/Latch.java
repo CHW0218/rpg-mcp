@@ -23,4 +23,9 @@ public final class Latch {
 		}
 		return armed;
 	}
+
+	/** Whether the latch is armed, without taking a reading. */
+	public boolean armed() {
+		return armed;
+	}
 }

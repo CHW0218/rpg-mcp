@@ -186,6 +186,7 @@ public final class ToolOperations {
 		// world (Lore)
 		m.put("generate_world", "world:GENERATE");
 		m.put("view_world", "world:VIEW");
+		m.put("act_world", "world:ACT");
 
 		INTERNAL_TO_PUBLIC = Collections.unmodifiableMap(m);
 		var reverse = new LinkedHashMap<String, String>();

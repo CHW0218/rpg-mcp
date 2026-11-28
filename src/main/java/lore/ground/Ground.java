@@ -1,6 +1,7 @@
 package lore.ground;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import lore.strategic.model.Army;
 import lore.strategic.model.Person;
@@ -50,6 +51,29 @@ public final class Ground {
 			}
 		}
 		return out;
+	}
+
+	/** Road days between every two provinces, by the shortest path over the routes. */
+	public static int[][] days(World w) {
+		int n = w.provinces.length;
+		int[][] d = new int[n][n];
+		for (int i = 0; i < n; i++) {
+			// Half the largest int: a sum of two such stays positive. The grid is connected.
+			Arrays.fill(d[i], Integer.MAX_VALUE / 2);
+			d[i][i] = 0;
+		}
+		for (Route r : routes(w)) {
+			d[r.from()][r.to()] = r.days();
+			d[r.to()][r.from()] = r.days();
+		}
+		for (int k = 0; k < n; k++) {
+			for (int i = 0; i < n; i++) {
+				for (int j = 0; j < n; j++) {
+					d[i][j] = Math.min(d[i][j], d[i][k] + d[k][j]);
+				}
+			}
+		}
+		return d;
 	}
 
 	/** The armies standing in a province, ascending id. */
