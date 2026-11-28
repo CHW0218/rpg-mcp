@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static se.hirt.mcp.rpg.TestCampaigns.levelUpOwed;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.meleeZones;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
@@ -167,6 +168,7 @@ class SpellTest {
 				engine.levelUps().update(op(), campaign, transaction, null,
 						map("ability_score_improvement", map("INT", 2)));
 			}
+			levelUpOwed(engine, campaign, transaction);
 			engine.levelUps().commit(op(), campaign, transaction, null);
 		}
 	}
@@ -440,6 +442,7 @@ class SpellTest {
 			String t = (String) m(engine.levelUps().begin(op(), campaign, pc).get("transaction")).get("ref");
 			Map<String, Object> choices = engine.levelUps().choices(campaign, t);
 			assertEquals(5, m(choices.get("spellcasting_at_new_level")).get("prepared_spells"));
+			levelUpOwed(engine, campaign, t);
 			engine.levelUps().commit(op(), campaign, t, null);
 			assertEquals(3,
 					m(m(m(engine.characters().characterSheet(campaign, pc, "PLAY").get("spellcasting")).get("slots"))

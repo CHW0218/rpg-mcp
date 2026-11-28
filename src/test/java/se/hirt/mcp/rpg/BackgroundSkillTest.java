@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
 
@@ -242,7 +243,8 @@ class BackgroundSkillTest {
 
 	private static String skilledSoldier(Engine engine, String campaign, List<String> proficiencies) {
 		return (String) engine.characters().createDraft(op(), campaign,
-				map("name", "Hilda", "species", "Human", "class", "Fighter", "ability_scores",
+				map("name", "Hilda", "species", "Human", "class", "Fighter", "fighting_style", "Great Weapon Fighting",
+						"weapon_mastery", MASTERY, "ability_scores",
 						map("STR", 15, "CON", 14, "DEX", 13, "WIS", 12, "INT", 10, "CHA", 8), "background", "Soldier",
 						"background_ability_scores", map("STR", 2, "CON", 1), "background_tool",
 						"srd5e:item/gaming-set-dice", "species_skill", "Insight", "origin_feat",

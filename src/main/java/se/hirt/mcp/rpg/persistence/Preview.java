@@ -5,6 +5,7 @@ import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -84,6 +85,11 @@ public final class Preview {
 			RollService.previewing(false);
 		}
 		Map<String, Object> shown = stoppedOnTheRoad(m, out) ? planned(tx, m, out) : out;
+		List<Map<String, Object>> unpaid = se.hirt.mcp.rpg.economy.Scheduler.unpaid(tx);
+		if (!unpaid.isEmpty()) {
+			// When the purse runs out: each flow it would leave unpaid, and since when.
+			shown.put("unpaid", unpaid);
+		}
 		shown.put("preview", true);
 		shown.put("token", token);
 		shown.computeIfAbsent("cost", k -> cost(tx));

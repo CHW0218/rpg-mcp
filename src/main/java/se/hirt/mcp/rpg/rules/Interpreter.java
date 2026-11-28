@@ -76,9 +76,9 @@ public final class Interpreter {
 	 * bearer), whether they are within 5 feet, the weapon, the attack roll's mode, worn armor.
 	 */
 	public record Situation(Tx tx, RulesData rules, Long encounterId, Row self, Row other, boolean close,
-			Set<String> weapon, Op mode, boolean armored, boolean spell) {
+			Set<String> weapon, Op mode, boolean armored, boolean spell, Ability ability) {
 		Situation turned() {
-			return new Situation(tx, rules, encounterId, other, self, close, weapon, mode, armored, spell);
+			return new Situation(tx, rules, encounterId, other, self, close, weapon, mode, armored, spell, ability);
 		}
 	}
 
@@ -142,7 +142,7 @@ public final class Interpreter {
 	public static Tilt own(
 		Tx tx, RulesData rules, Row c, Target target, Ability ability, boolean armored, boolean spell) {
 		return tilt(target, ability, Side.SELF,
-				new Situation(tx, rules, null, c, null, false, Set.of(), null, armored, spell));
+				new Situation(tx, rules, null, c, null, false, Set.of(), null, armored, spell, null));
 	}
 
 	private static Tilt tilt(Target target, Ability ability, Side side, Situation s) {
@@ -203,6 +203,14 @@ public final class Interpreter {
 		case WearingArmor a -> new Test(s.armored(), "");
 		case SourceIsSpell a -> new Test(s.spell(), "against a spell");
 		case Charged c -> charged(s, c.feet());
+		case Incapacitated i -> new Test(
+				Combat.conditionsOf(tx, s.self()).stream()
+						.anyMatch(c -> Combat.INCAPACITATING_CONDITIONS.contains(c.name())),
+				s.self().str("name") + " is Incapacitated");
+		case AttackAbility a -> new Test(a.ability() == s.ability(), "an attack with " + a.ability().name());
+		case Raging r ->
+			new Test(tx.count("SELECT COUNT(*) FROM active_effect WHERE character_id = ? AND stacking_key = 'RAGE'",
+					s.self().id()) > 0, s.self().str("name") + " is raging");
 		case TargetSizeAtMost z -> new Test(SIZES.indexOf(size(s.rules(), s.other())) <= SIZES.indexOf(z.size()), "");
 		case All a -> {
 			var tests = a.of().stream().map(x -> test(x, s)).toList();

@@ -29,7 +29,6 @@
 package se.hirt.mcp.rpg.character;
 
 import se.hirt.mcp.rpg.choice.Decision;
-import se.hirt.mcp.rpg.choice.Option;
 import se.hirt.mcp.rpg.content.RulesData;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
@@ -42,15 +41,24 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
- * Expertise chosen at creation: "your Proficiency Bonus is doubled for that check" (SRD 5.2.1 Rules
- * Glossary "Expertise"). It is held as {@code expertise: true} on the skill's proficiency row.
+ * Expertise: "your Proficiency Bonus is doubled for that check" (SRD 5.2.1 Rules Glossary
+ * "Expertise"), chosen at creation (Rogue 1) or a level-up (Bard 2, Ranger 2 Deft Explorer, Wizard
+ * 2 Scholar). It is held as {@code expertise: true} on the skill's proficiency row.
  */
 public final class Expertise {
 
-	/** Skill proficiencies a class gains Expertise in at level 1 (SRD 5.2.1 Rogue "Expertise"). */
-	private static final Map<String, Integer> AT_FIRST_LEVEL = Map.of("srd5e:class/rogue", 2);
+	/** Expertise a class level grants: how many skills, and from which (empty: any proficient). */
+	private record Grant(int level, int count, List<String> skills) {
+	}
+
+	private static final Map<String, Grant> GRANTS = Map.of("srd5e:class/rogue", new Grant(1, 2, List.of()),
+			"srd5e:class/bard", new Grant(2, 2, List.of()), "srd5e:class/ranger", new Grant(2, 1, List.of()),
+			"srd5e:class/wizard",
+			new Grant(2, 1, Stream.of("arcana", "history", "investigation", "medicine", "nature", "religion")
+					.map(n -> "srd5e:skill/" + n).toList()));
 	private static final String KEY = "expertise";
 	private static final int DOUBLED = 2;
 
@@ -65,57 +73,78 @@ public final class Expertise {
 				.map(t -> has(t) ? DOUBLED : 1).orElse(0);
 	}
 
-	/** The Expertise decision, once the class skills are chosen and while it is not yet made. */
+	/** The Expertise a class gains at exactly this level, if any. */
+	public static Optional<String> due(RulesData.Definition cls, int level) {
+		return Optional.ofNullable(GRANTS.get(cls.id())).filter(g -> g.level() == level)
+				.map(g -> cls.name() + " gains Expertise in " + g.count() + " skill proficienc"
+						+ (g.count() == 1 ? "y" : "ies") + (g.skills().isEmpty() ? "" : " among " + g.skills())
+						+ ": pass expertise: [skills].");
+	}
+
+	/**
+	 * The draft's Expertise decision, once the class skills are chosen and while it is not made.
+	 */
 	static Optional<Decision> decision(Tx tx, Row c, RulesData.Definition cls, CharacterChoices choices) {
-		int owed = AT_FIRST_LEVEL.getOrDefault(cls.id(), 0);
 		List<Row> skills = skills(tx, c);
-		if (owed == 0 || skills.stream().noneMatch(t -> Origins.SOURCE_CLASS.equals(Origins.sourceOf(t)))
+		if (due(cls, 1).isEmpty() || skills.stream().noneMatch(t -> Origins.SOURCE_CLASS.equals(Origins.sourceOf(t)))
 				|| skills.stream().anyMatch(Expertise::has)) {
 			return Optional.empty();
 		}
-		List<Option> legal = choices.skills(skills.stream().map(t -> t.str("content_ref")).toList());
-		return Optional.of(Decision.of(KEY, "Which " + owed + " skill proficiencies gain Expertise?")
-				.recordedBy("character_draft", "UPDATE", "params.changes.expertise").legal(legal).choose(owed, owed)
+		int count = GRANTS.get(cls.id()).count();
+		return Optional.of(Decision.of(KEY, due(cls, 1).get())
+				.recordedBy("character_draft", "UPDATE", "params.changes.expertise")
+				.legal(choices.skills(skills.stream().map(t -> t.str("content_ref")).toList())).choose(count, count)
 				.note("Expertise doubles the Proficiency Bonus for checks with the skill (SRD 5.2.1)."));
 	}
 
 	/**
-	 * Records the chosen skills, which must be the character's own proficiencies, as many as owed.
+	 * The skill ids of an Expertise choice at this class level: as many as granted, each a skill
+	 * the character is proficient in (or is {@code granting} at this level) without Expertise, from
+	 * the grant's list when it has one.
 	 */
-	static void choose(Tx tx, RulesData rules, Row c, RulesData.Definition cls, Object value) {
-		int owed = AT_FIRST_LEVEL.getOrDefault(cls.id(), 0);
-		if (!(value instanceof List<?> list) || list.size() != owed) {
-			throw RpgException.validation(List.of(new Violation(KEY, "EXPERTISE_COUNT",
-					cls.name() + " gains Expertise in exactly " + owed + " skill proficiencies at level 1.")));
+	public static List<String> chosen(
+		Tx tx, RulesData rules, Row c, RulesData.Definition cls, int level, Object value, List<?> granting) {
+		Grant grant = Optional.ofNullable(GRANTS.get(cls.id())).filter(g -> g.level() == level).orElseThrow(
+				() -> refused("NOT_AVAILABLE", cls.name() + " gains no Expertise at level " + level + "."));
+		var ids = new ArrayList<String>();
+		if (value instanceof List<?> list) {
+			list.forEach(o -> rules.resolve("SKILL", String.valueOf(o)).map(RulesData.Definition::id)
+					.filter(id -> !ids.contains(id)).ifPresent(ids::add));
 		}
-		var chosen = new ArrayList<String>();
-		for (Object o : list) {
-			rules.resolve("SKILL", String.valueOf(o)).map(RulesData.Definition::id).filter(id -> !chosen.contains(id))
-					.ifPresent(chosen::add);
+		var open = new ArrayList<>(
+				skills(tx, c).stream().filter(t -> !has(t) || level == 1).map(t -> t.str("content_ref")).toList());
+		granting.forEach(s -> open.add(String.valueOf(s)));
+		open.removeIf(id -> !grant.skills().isEmpty() && !grant.skills().contains(id));
+		if (ids.size() != grant.count() || !open.containsAll(ids)) {
+			throw refused("NOT_PROFICIENT", due(cls, level).get() + " Each must be a skill you are proficient in.");
 		}
-		List<Row> skills = skills(tx, c);
-		if (chosen.size() != owed || !skills.stream().map(t -> t.str("content_ref")).toList().containsAll(chosen)) {
-			throw RpgException.validation(List.of(new Violation(KEY, "NOT_PROFICIENT",
-					"Expertise is gained in " + owed + " different skills the character is proficient in.")));
-		}
-		for (Row t : skills) {
+		return ids;
+	}
+
+	/** Marks the skills as Expertise; at creation the choice replaces any earlier one. */
+	public static void grant(Tx tx, Row c, List<String> ids, boolean replace) {
+		for (Row t : skills(tx, c)) {
 			var payload = new LinkedHashMap<String, Object>(
 					t.isNull("payload_json") ? Map.of() : t.map("payload_json"));
-			payload.remove(KEY);
-			if (chosen.contains(t.str("content_ref"))) {
-				payload.put(KEY, true);
+			if (ids.contains(t.str("content_ref")) || replace) {
+				payload.remove(KEY);
+				if (ids.contains(t.str("content_ref"))) {
+					payload.put(KEY, true);
+				}
+				tx.update("character_trait", t.id(), Map.of("payload_json", Json.write(payload)));
 			}
-			tx.update("character_trait", t.id(),
-					Map.of("payload_json", payload.isEmpty() ? "{}" : Json.write(payload)));
 		}
 	}
 
-	/** A violation when the class's Expertise is owed and not chosen. */
+	/** A violation while the class's level 1 Expertise is not chosen. */
 	static Optional<Violation> missing(Tx tx, Row c, RulesData.Definition cls) {
-		int owed = AT_FIRST_LEVEL.getOrDefault(cls.id(), 0);
 		long held = skills(tx, c).stream().filter(Expertise::has).count();
-		return held == owed ? Optional.empty() : Optional.of(new Violation(KEY, "REQUIRED",
-				cls.name() + " chooses Expertise in " + owed + " skill proficiencies; " + held + " chosen."));
+		return due(cls, 1).filter(d -> held != GRANTS.get(cls.id()).count())
+				.map(d -> new Violation(KEY, "REQUIRED", d + " " + held + " chosen."));
+	}
+
+	private static RpgException refused(String rule, String message) {
+		return RpgException.validation(List.of(new Violation(KEY, rule, message)));
 	}
 
 	private static List<Row> skills(Tx tx, Row c) {

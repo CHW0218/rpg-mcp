@@ -117,8 +117,9 @@ class Run3CombatRulesTest {
 			String campaign = ready(e), fighter = npc(e, campaign, "Guard");
 			e.party().updateMembership(op(), campaign, fighter, "JOIN", "A guard trains as a classed Fighter.");
 			String promotion = (String) cast(e.levelUps().begin(op(), campaign, fighter).get("transaction")).get("ref");
-			e.levelUps().update(op(), campaign, promotion, null,
-					map("class", "Fighter", "skills", List.of("Athletics", "Survival")));
+			e.levelUps().update(op(), campaign, promotion, null, map("class", "Fighter", "fighting_style",
+					"Great Weapon Fighting", "weapon_mastery", MASTERY, "skills", List.of("Athletics", "Survival")));
+			levelUpOwed(e, campaign, promotion);
 			e.levelUps().commit(op(), campaign, promotion, null);
 			e.runtime().awardXp(op(), campaign, List.of(fighter), e.rules().xpThreshold(5), "MILESTONE",
 					"Train to Fighter level five.");
@@ -128,6 +129,7 @@ class Run3CombatRulesTest {
 				if (begun.get("ability_score_improvement") instanceof Map<?, ?> improvement)
 					e.levelUps().update(op(), campaign, transaction, null,
 							map("ability_score_improvement", improvement.get("recommended")));
+				levelUpOwed(e, campaign, transaction);
 				e.levelUps().commit(op(), campaign, transaction, null);
 			}
 			assertEquals(5, e.characters().characterSheet(campaign, fighter, "PLAY").get("level"));

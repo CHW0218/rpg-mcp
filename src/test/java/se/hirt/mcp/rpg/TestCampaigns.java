@@ -98,6 +98,34 @@ final class TestCampaigns {
 		return engine.encounters().perform(op(), campaign, encounter, pc, map("kind", "DEATH_SAVE"), true);
 	}
 
+	/**
+	 * Simple Melee weapons, whose mastery a fixture of any class may take (SRD 5.2.1 "Weapon
+	 * Mastery").
+	 */
+	static final List<String> MASTERY = List.of("Dagger", "Handaxe", "Club");
+
+	/** Makes the choices a level-up requires that a fixture does not name (SRD 5.2.1 "Classes"). */
+	static void levelUpOwed(Engine engine, String campaign, String transaction) {
+		String owed = engine.levelUps().validate(campaign, transaction).get("violations").toString();
+		var m = new LinkedHashMap<String, Object>();
+		if (owed.contains("path=fighting_style")) {
+			m.put("fighting_style", "Great Weapon Fighting");
+		}
+		var count = java.util.regex.Pattern.compile("mastery of (\\d) kinds").matcher(owed);
+		if (count.find()) {
+			m.put("weapon_mastery",
+					List.of("Dagger", "Handaxe", "Club", "Spear").subList(0, Integer.parseInt(count.group(1))));
+		}
+		if (owed.contains("path=expertise")) {
+			Object skills = ((Map<?, ?>) engine.levelUps().choices(campaign, transaction).get("chosen")).get("skills");
+			m.put("expertise", skills instanceof List<?> l
+					? l.subList(l.size() - (owed.contains("Expertise in 2") ? 2 : 1), l.size()) : List.of("Arcana"));
+		}
+		if (!m.isEmpty()) {
+			engine.levelUps().update(op(), campaign, transaction, null, m);
+		}
+	}
+
 	static Map<String, Object> map(Object ... kv) {
 		var m = new LinkedHashMap<String, Object>();
 		for (int i = 0; i < kv.length; i += 2) {

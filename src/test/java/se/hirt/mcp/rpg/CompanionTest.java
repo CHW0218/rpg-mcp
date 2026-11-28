@@ -42,6 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static se.hirt.mcp.rpg.TestCampaigns.committedCampaign;
 import static se.hirt.mcp.rpg.TestCampaigns.engine;
+import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
+import static se.hirt.mcp.rpg.TestCampaigns.levelUpOwed;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
 import static se.hirt.mcp.rpg.TestCampaigns.tempDb;
@@ -165,10 +167,11 @@ class CompanionTest {
 			String transaction = (String) m(begun.get("transaction")).get("ref");
 			// The class may be recorded on its own; the concrete skill list arrives once it is known.
 			Map<String, Object> withClass = engine.levelUps().update(op(), campaign, transaction, null,
-					map("class", "Rogue"));
+					map("class", "Rogue", "weapon_mastery", MASTERY.subList(0, 2)));
 			assertEquals(4, m(withClass.get("skill_choice")).get("choose"), "the Rogue chooses four skills");
 			engine.levelUps().update(op(), campaign, transaction, null,
 					map("skills", List.of("Stealth", "Perception", "Deception", "Acrobatics")));
+			levelUpOwed(engine, campaign, transaction);
 			Map<String, Object> committed = engine.levelUps().commit(op(), campaign, transaction, null);
 			assertEquals(1, committed.get("level"));
 
@@ -224,13 +227,15 @@ class CompanionTest {
 			String transaction = (String) m(begun.get("transaction")).get("ref");
 			assertNotNull(begun.get("origin_choice"), "species and background are offered with the class");
 
-			engine.levelUps().update(op(), campaign, transaction, null, map("class", "Rogue"));
+			engine.levelUps().update(op(), campaign, transaction, null,
+					map("class", "Rogue", "weapon_mastery", MASTERY.subList(0, 2)));
 			engine.levelUps().update(op(), campaign, transaction, null,
 					map("species", "Human", "species_skill", "Perception", "origin_feat",
 							map("feat", "Skilled", "proficiencies",
 									List.of("Athletics", "Investigation", "Persuasion")),
 							"background", "Criminal", "skills",
 							List.of("Deception", "Insight", "Acrobatics", "Intimidation")));
+			levelUpOwed(engine, campaign, transaction);
 			engine.levelUps().commit(op(), campaign, transaction, null);
 
 			Map<String, Object> sheet = engine.characters().characterSheet(campaign, vess, "FULL");
@@ -279,8 +284,9 @@ class CompanionTest {
 			engine.party().updateMembership(op(), campaign, vess, "JOIN", "recruited");
 			Map<String, Object> begun = engine.levelUps().begin(op(), campaign, vess);
 			String transaction = (String) m(begun.get("transaction")).get("ref");
-			engine.levelUps().update(op(), campaign, transaction, null,
-					map("class", "Rogue", "skills", List.of("Stealth", "Perception", "Deception", "Acrobatics")));
+			engine.levelUps().update(op(), campaign, transaction, null, map("class", "Rogue", "weapon_mastery",
+					MASTERY.subList(0, 2), "skills", List.of("Stealth", "Perception", "Deception", "Acrobatics")));
+			levelUpOwed(engine, campaign, transaction);
 			engine.levelUps().commit(op(), campaign, transaction, null);
 
 			Map<String, Object> award = engine.runtime().awardXp(op(), campaign, null, 900, "QUEST", "the wharf");

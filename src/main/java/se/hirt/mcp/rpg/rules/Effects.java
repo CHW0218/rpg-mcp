@@ -212,6 +212,9 @@ public final class Effects {
 			if (mod.get("resistance") instanceof String s) {
 				m.resistances.add(s.toLowerCase());
 			}
+			if (mod.get("resistances") instanceof List<?> types) {
+				types.forEach(t -> m.resistances.add(t.toString()));
+			}
 			if (mod.get("speed_bonus") instanceof Number n) {
 				m.speedBonus += n.intValue();
 			}

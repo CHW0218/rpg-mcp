@@ -150,6 +150,16 @@ public final class Database implements AutoCloseable {
 								.map(r -> r.str("harness_state")).orElse(null);
 				Map<String, Object> result = work.apply(tx);
 				se.hirt.mcp.rpg.harness.Harness.offerAllowedOperations(result, stateBefore, mutation.operation());
+				List<Map<String, Object>> unpaid = se.hirt.mcp.rpg.economy.Scheduler.unpaid(tx);
+				if (!unpaid.isEmpty()) {
+					// Upkeep that falls due unpaid is said in the result of the call that moved the clock.
+					@SuppressWarnings("unchecked")
+					var meta = new LinkedHashMap<String, Object>(
+							result.get("meta") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of());
+					meta.put("unpaid", unpaid);
+					result = new LinkedHashMap<>(result);
+					result.put("meta", meta);
+				}
 				finishJournalEntry(tx, mutation, result);
 				conn.commit();
 				return result;

@@ -206,6 +206,8 @@ public final class RuntimeService {
 			"second_wind", "lay_on_hands", "innate_sorcery");
 
 	private static final String HEROIC_INSPIRATION = "heroic_inspiration";
+	private static final String RAGE = "rage";
+	private static final long RAGE_MINUTES = 10;
 
 	/**
 	 * Heroic Inspiration "to reroll any die immediately after rolling it, and you must use the new
@@ -461,6 +463,10 @@ public final class RuntimeService {
 				// Species-trait and feat uses (Breath Weapon, Heroic Inspiration, ...) — tracked by the
 				// engine, triggered by the GM; the sheet's `resources` block lists the refs.
 				String ref = resourceRef(change);
+				if (kind.equals("RESTORE_RESOURCE") && HEROIC_INSPIRATION.equals(ref)) {
+					// Any character can be given Heroic Inspiration (SRD 5.2.1 Rules Glossary); a Human regains it.
+					Origins.upsertResource(tx, c.id(), ref, 1, "GM_GRANT");
+				}
 				Row res = tx
 						.queryOne("SELECT * FROM resource_state WHERE character_id = ? AND resource_ref = ?", c.id(),
 								ref)
@@ -474,6 +480,14 @@ public final class RuntimeService {
 					if (current < n) {
 						throw RpgException.insufficientResource(
 								c.str("name") + " has " + current + " use(s) of " + ref + " left.");
+					}
+					if (RAGE.equals(ref)) {
+						// While raging: Resistance to Bludgeoning, Piercing and Slashing damage, and the feature's
+						// records (Advantage on Strength checks and saves); up to 10 minutes (SRD 5.2.1 "Rage").
+						se.hirt.mcp.rpg.rules.Effects.add(tx, campaignId, c.id(), c.id(), null, "Rage", null,
+								Map.of("resistances", List.of("bludgeoning", "piercing", "slashing")),
+								se.hirt.mcp.rpg.rules.Effects.minutes(tx, campaignId, RAGE_MINUTES, "Rage"), null,
+								RAGE.toUpperCase(), "MECHANICAL_CONSEQUENCE");
 					}
 					if (BONUS_ACTION_USES.contains(ref) && !c.isNull("encounter_id")) {
 						se.hirt.mcp.rpg.rules.TurnEconomy.spendBonusAction(tx,
@@ -853,14 +867,15 @@ public final class RuntimeService {
 			Set<String> resistances = Origins.speciesResistances(tx, rules, c);
 			own = resistances.isEmpty() ? Combat.Defenses.NONE : new Combat.Defenses(resistances, Set.of(), Set.of());
 		}
-		// Petrified: "Resist Damage. You have Resistance to all damage." (SRD 5.2.1 "Petrified").
+		// Petrified: "Resist Damage. You have Resistance to all damage." (SRD 5.2.1 "Petrified"); an effect or an
+		// equipped item may grant some (Rage).
+		var all = new java.util.HashSet<>(own.resistances());
+		all.addAll(se.hirt.mcp.rpg.rules.Effects.modifiers(tx, rules, c.id()).resistances);
 		if (tx.count("SELECT COUNT(*) FROM active_effect WHERE character_id = ? AND condition_ref = ?", c.id(),
 				conditionRef("PETRIFIED")) > 0) {
-			var all = new java.util.HashSet<>(own.resistances());
 			all.addAll(Combat.DAMAGE_TYPES);
-			return new Combat.Defenses(all, own.vulnerabilities(), own.immunities());
 		}
-		return own;
+		return new Combat.Defenses(all, own.vulnerabilities(), own.immunities());
 	}
 
 	private static Set<String> lower(Object list) {

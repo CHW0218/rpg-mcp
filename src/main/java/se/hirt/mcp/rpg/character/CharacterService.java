@@ -544,11 +544,11 @@ public final class CharacterService {
 				se.hirt.mcp.rpg.progression.MartialFeatures.grantFightingStyle(tx, rules, c,
 						se.hirt.mcp.rpg.progression.MartialFeatures.fightingStyle(rules, cls, 1, value, key));
 			}
-			case "expertise" ->
-				Expertise.choose(tx, rules, c,
-						classOf(tx, c).orElseThrow(
-								() -> RpgException.invalidArgument("Choose a class before choosing Expertise.")),
-						value);
+			case "expertise" -> {
+				RulesData.Definition cls = classOf(tx, c)
+						.orElseThrow(() -> RpgException.invalidArgument("Choose a class before choosing Expertise."));
+				Expertise.grant(tx, c, Expertise.chosen(tx, rules, c, cls, 1, value, List.of()), true);
+			}
 			case "weapon_mastery" -> {
 				RulesData.Definition cls = classOf(tx, c).orElseThrow(
 						() -> RpgException.invalidArgument("Choose a class before choosing Weapon Mastery."));
@@ -716,6 +716,7 @@ public final class CharacterService {
 						d.name() + " must choose exactly " + expected + " class skills; " + skills + " chosen."));
 			}
 			Expertise.missing(tx, c, d).ifPresent(v::add);
+			v.addAll(se.hirt.mcp.rpg.progression.MartialFeatures.owed(tx, c, d, 1));
 		});
 		v.addAll(Origins.validate(tx, rules, c));
 		return v;

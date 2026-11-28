@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.meleeZones;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
@@ -161,7 +162,8 @@ class OriginsTest {
 			ScriptedRollService dice = (ScriptedRollService) engine.roller();
 			String campaign = setup(engine, "Hold");
 			String pc = (String) engine.characters().createDraft(op(), campaign,
-					map("name", "Bruni", "species", "Dwarf", "class", "Fighter", "ability_scores",
+					map("name", "Bruni", "species", "Dwarf", "class", "Fighter", "fighting_style",
+							"Great Weapon Fighting", "weapon_mastery", MASTERY, "ability_scores",
 							map("STR", 15, "CON", 14, "DEX", 13, "WIS", 12, "INT", 10, "CHA", 8), "background",
 							"Criminal", "background_ability_scores", map("DEX", 2, "CON", 1), "skills",
 							List.of("Athletics", "Perception"), "personality", "x", "starting_equipment", "A"),
@@ -202,20 +204,18 @@ class OriginsTest {
 		try (Engine engine = TestCampaigns.engine(TestCampaigns.tempDb("origins-orc"))) {
 			ScriptedRollService dice = (ScriptedRollService) engine.roller();
 			String campaign = setup(engine, "Steading");
-			String pc = (String) engine.characters()
-					.createDraft(op(), campaign,
-							map("name", "Hilda", "species", "Human", "class", "Fighter", "ability_scores",
-									map("STR", 15, "CON", 14, "DEX", 13, "WIS", 12, "INT", 10, "CHA", 8), "background",
-									"Soldier", "background_ability_scores", map("STR", 2, "CON", 1), "background_tool",
-									"srd5e:item/gaming-set-dice", "species_skill", "Insight", "origin_feat",
-									map("feat", "Skilled", "proficiencies", List.of("Nature", "Survival", "Medicine")),
-									"skills", List.of("Acrobatics", "Perception"), "personality", "x",
-									"starting_equipment", "A"),
-							true)
+			String pc = (String) engine.characters().createDraft(op(), campaign, map("name", "Hilda", "species",
+					"Human", "class", "Fighter", "fighting_style", "Great Weapon Fighting", "weapon_mastery", MASTERY,
+					"ability_scores", map("STR", 15, "CON", 14, "DEX", 13, "WIS", 12, "INT", 10, "CHA", 8),
+					"background", "Soldier", "background_ability_scores", map("STR", 2, "CON", 1), "background_tool",
+					"srd5e:item/gaming-set-dice", "species_skill", "Insight", "origin_feat",
+					map("feat", "Skilled", "proficiencies", List.of("Nature", "Survival", "Medicine")), "skills",
+					List.of("Acrobatics", "Perception"), "personality", "x", "starting_equipment", "A"), true)
 					.get("character");
 			String orc = (String) engine.characters()
 					.createDraft(op(), campaign,
-							map("name", "Gruk", "species", "Orc", "class", "Fighter", "ability_scores",
+							map("name", "Gruk", "species", "Orc", "class", "Fighter", "fighting_style",
+									"Great Weapon Fighting", "weapon_mastery", MASTERY, "ability_scores",
 									map("STR", 15, "CON", 14, "DEX", 13, "WIS", 12, "INT", 10, "CHA", 8), "background",
 									"Criminal", "background_ability_scores", map("DEX", 2, "CON", 1), "skills",
 									List.of("Athletics", "Perception"), "personality", "x"),

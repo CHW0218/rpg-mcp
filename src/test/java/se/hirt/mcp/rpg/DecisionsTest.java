@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
 
@@ -338,7 +339,8 @@ class DecisionsTest {
 					"SURPRISE_ME", "rules", Map.of(), "continuation", "CHECKPOINT"));
 			String pc = (String) engine.characters()
 					.createDraft(op(), campaign,
-							map("name", "Tav", "species", "Dwarf", "class", "Fighter", "ability_scores",
+							map("name", "Tav", "species", "Dwarf", "class", "Fighter", "fighting_style",
+									"Great Weapon Fighting", "weapon_mastery", MASTERY, "ability_scores",
 									map("STR", 15, "CON", 14, "DEX", 13, "WIS", 12, "INT", 10, "CHA", 8), "background",
 									"Criminal", "background_ability_scores", map("DEX", 2, "CON", 1), "skills",
 									List.of("Athletics", "Perception"), "personality", "Wry."),

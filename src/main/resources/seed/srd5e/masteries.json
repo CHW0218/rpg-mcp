@@ -55,7 +55,8 @@
         "summary": "If you hit a creature with this weapon, you can push the creature up to 10 feet straight away from yourself if it is Large or smaller.",
         "text": "If you hit a creature with this weapon, you can push the creature up to 10 feet straight away from yourself if it is Large or smaller.",
         "text_is_paraphrase": false,
-        "tag": "MASTERY"
+        "tag": "MASTERY",
+        "effects": [{"on": {"event": "hit", "when": {"target_size_at_most": "large"}, "do": [{"push": {"feet": 10}}]}}]
       }
     },
     {

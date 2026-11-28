@@ -116,6 +116,7 @@ final class ToolArgs {
 					.withDetail("tool", tool).withDetail("legal_actions", legalActions);
 		}
 		call.action = normalized;
+		ask(call.params);
 		return normalized;
 	}
 
@@ -124,12 +125,9 @@ final class ToolArgs {
 		String tool, String action, String helpTopic, Map<String, Object> params, String expectedParams,
 		String ... allowedKeys) {
 		var safe = new LinkedHashMap<String, Object>(params == null ? Map.of() : params);
-		Object preview = safe.remove("preview");
-		Object token = safe.remove("token");
-		if (preview != null || token != null) {
-			Preview.ask(new Preview.Ask(Boolean.TRUE.equals(preview),
-					token instanceof Number n ? Long.valueOf(n.longValue()) : null));
-		}
+		ask(safe);
+		safe.remove("preview");
+		safe.remove("token");
 		Call call = CALL.get();
 		call.tool = tool;
 		call.action = action;
@@ -157,6 +155,23 @@ final class ToolArgs {
 			throw err;
 		}
 		return new ToolArgs(tool, action, helpTopic, safe, expectedParams);
+	}
+
+	/**
+	 * A preview is asked at the call's first parse, before anything can mutate, and only by a
+	 * boolean: a "true" string would otherwise commit the act unmarked.
+	 */
+	private static void ask(Map<String, Object> params) {
+		Object preview = params.get("preview"), token = params.get("token");
+		if (preview != null && !(preview instanceof Boolean)) {
+			CALL.get().wrongKey = "preview";
+			CALL.get().rightShape = true;
+			throw RpgException.invalidArgument("preview must be the boolean true or false; nothing was done.");
+		}
+		if (preview != null || token != null) {
+			Preview.ask(new Preview.Ask(Boolean.TRUE.equals(preview),
+					token instanceof Number n ? Long.valueOf(n.longValue()) : null));
+		}
 	}
 
 	/** Requires a non-blank {@code campaign} argument. */
@@ -210,9 +225,11 @@ final class ToolArgs {
 		for (String name : call.expected == null ? new String[0] : call.expected.split(",\\s*")) {
 			String key = name.replace("?", "");
 			if (call.params.get(key) != null || !name.endsWith("?") && !name.startsWith("(")) {
-				params.put(key, key.equals(call.wrongKey) ? call.rightShape
-						: unrejected(key, call.params.getOrDefault(key, "<" + key + ">"), e));
+				params.put(key, unrejected(key, call.params.getOrDefault(key, "<" + key + ">"), e));
 			}
+		}
+		if (params.containsKey(call.wrongKey)) {
+			params.put(call.wrongKey, call.rightShape);
 		}
 		var example = new LinkedHashMap<String, Object>();
 		example.put("tool", call.tool);

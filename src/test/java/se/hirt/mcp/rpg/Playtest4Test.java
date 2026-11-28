@@ -126,7 +126,9 @@ class Playtest4Test {
 			String campaign = (String) engine.campaigns().create(op(), null, "srd5e").get("campaign");
 			engine.campaigns().updateSetup(op(), campaign, null, map("player_age", 40));
 			String pc = (String) engine.characters()
-					.createDraft(op(), campaign, map("species", "Dwarf", "class", "Rogue"), true).get("character");
+					.createDraft(op(), campaign,
+							map("species", "Dwarf", "class", "Rogue", "weapon_mastery", MASTERY.subList(0, 2)), true)
+					.get("character");
 			engine.characters().generateAbilityScores(op(), campaign, pc, null);
 			Map<String, Object> drafted = engine.characters().updateDraft(op(), campaign, pc, null,
 					map("name", "Nim", "ability_scores",
@@ -138,7 +140,7 @@ class Playtest4Test {
 					.orElseThrow(() -> new AssertionError(drafted));
 			assertEquals(6, ((List<?>) offered.get("options")).size(), offered::toString);
 			assertTrue(engine.characters().validateDraft(campaign, pc).get("violations").toString()
-					.contains("Rogue chooses Expertise in 2 skill proficiencies; 0 chosen."));
+					.contains("Rogue gains Expertise in 2 skill proficiencies"));
 			engine.characters().updateDraft(op(), campaign, pc, null,
 					map("expertise", List.of("stealth", "Perception")));
 			assertFalse(

@@ -41,6 +41,7 @@ import se.hirt.mcp.rpg.inventory.InventoryService;
 import se.hirt.mcp.rpg.inventory.AmmunitionRecovery;
 import se.hirt.mcp.rpg.inventory.MagicItems;
 import se.hirt.mcp.rpg.ledger.LedgerService;
+import se.hirt.mcp.rpg.magic.SpellService;
 import se.hirt.mcp.rpg.maps.GridCombat;
 import se.hirt.mcp.rpg.maps.SceneService;
 import se.hirt.mcp.rpg.party.TacticalControl;
@@ -52,6 +53,7 @@ import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.protocol.RpgException;
 import se.hirt.mcp.rpg.protocol.Violation;
+import se.hirt.mcp.rpg.rules.Ability;
 import se.hirt.mcp.rpg.rules.Combat;
 import se.hirt.mcp.rpg.rules.DyingProgression;
 import se.hirt.mcp.rpg.rules.EffectRecords;
@@ -84,7 +86,8 @@ public final class EncounterService {
 	public static final Set<String> STANCES = Set.of("ALLIED", "HOSTILE", "NEUTRAL", "TEMPORARILY_COOPERATIVE",
 			"UNKNOWN");
 	public static final Set<String> ACTIONS = Set.of("ATTACK", "CAST", "DODGE", "DASH", "DISENGAGE", "HELP", "HIDE",
-			"MOVE", "STAND", "USE_ITEM", "INTERACT", "OTHER_RULES_ACTION", "END_TURN", "DEATH_SAVE");
+			"MOVE", "STAND", "USE_ITEM", "INTERACT", "OTHER_RULES_ACTION", "END_TURN", "DEATH_SAVE", "READY",
+			"READIED");
 	public static final Set<String> OUTCOMES = Set.of("PARTY_VICTORY", "PARTY_DEFEAT", "PARTY_FLED", "ENEMIES_FLED",
 			"NEGOTIATED", "OTHER");
 	private static final String DODGING_REF = "srd5e:effect/dodging";
@@ -95,7 +98,7 @@ public final class EncounterService {
 	 * The kinds that take the turn's Action unless the result says the Bonus Action paid instead.
 	 */
 	private static final Set<String> ACTION_KINDS = Set.of("ATTACK", "CAST", "DODGE", "DASH", "DISENGAGE", "HELP",
-			"HIDE", "USE_ITEM", "OTHER_RULES_ACTION");
+			"HIDE", "USE_ITEM", "OTHER_RULES_ACTION", "READY");
 
 	private final Database db;
 	private final RulesData rules;
@@ -1143,7 +1146,8 @@ public final class EncounterService {
 				return recovered;
 			}
 			Long turnId = encounter.lng("turn_participant_id");
-			if (turnId == null || turnId != participant.id()) {
+			boolean readied = "READIED".equals(kind);
+			if (!readied && (turnId == null || turnId != participant.id())) {
 				String whose = turnId == null ? "nobody"
 						: tx.get("character", tx.get("encounter_participant", turnId).lng("character_id")).str("name");
 				if (turnId != null && !GridCombat.knownToParty(tx, encounter)
@@ -1194,7 +1198,8 @@ public final class EncounterService {
 				result.put("turns_skipped", turnsSkipped);
 			}
 			switch (kind) {
-			case "ATTACK" -> result.putAll(attack(tx, campaignId, encounter, actor, participant, action, round, false));
+			case "ATTACK" -> result.putAll(action.get("shove") != null ? shove(tx, campaignId, encounter, actor, action)
+					: attack(tx, campaignId, encounter, actor, participant, action, round, false));
 			case "CAST" -> {
 				if (action.get("spell") == null) {
 					throw RpgException.invalidArgument("action.spell is required for CAST.");
@@ -1281,6 +1286,8 @@ public final class EncounterService {
 			case "END_TURN" -> {
 				// nothing to resolve
 			}
+			case "READY" -> result.put("readied", ready(tx, participant, action));
+			case "READIED" -> result.putAll(readied(tx, campaignId, encounter, actor, participant, action, round));
 			case "DEATH_SAVE" -> {
 				if (!dyingSave) {
 					throw RpgException.invalidArgument(actor.str("name") + " is not dying: no death saving throw.");
@@ -1313,19 +1320,20 @@ public final class EncounterService {
 						+ " can make an extra Light-weapon attack: ATTACK with light_extra_attack:true and a listed weapon ref, or END_TURN.");
 			}
 			// A death save that brings the creature back (a natural 20) leaves it its turn to act.
-			boolean finish = dyingSave ? !"ALIVE".equals(tx.get("character", actor.id()).str("life_state"))
-					: explicitEnd == null ? !Set.of("MOVE", "STAND").contains(kind)
-							&& !"BONUS_ACTION".equals(result.get("action_cost")) : explicitEnd;
+			boolean finish = readied ? false
+					: dyingSave ? !"ALIVE".equals(tx.get("character", actor.id()).str("life_state"))
+							: explicitEnd == null ? !Set.of("MOVE", "STAND").contains(kind)
+									&& !"BONUS_ACTION".equals(result.get("action_cost")) : explicitEnd;
 			List<Map<String, Object>> pending = pendingChoices(tx, encounter.id());
 			Row liveActor = tx.get("character", actor.id()),
 					liveParticipant = tx.get("encounter_participant", participant.id());
 			boolean forcedEnd = pending.isEmpty()
 					&& Objects.equals(tx.get("encounter", encounter.id()).lng("turn_participant_id"), participant.id())
 					&& (!"ACTIVE".equals(liveParticipant.str("status")) || !"ALIVE".equals(liveActor.str("life_state")))
-					&& !dyingSave;
+					&& !dyingSave && !readied;
 			boolean advance = kind.equals("END_TURN") || forcedEnd
 					|| (finish && remaining == 0 && lightWeapons.isEmpty());
-			if (!advance && pending.isEmpty()) {
+			if (!advance && pending.isEmpty() && !readied) {
 				// Facts for the GM, not a prompt for the player: whether to ask about a leftover is a judgment of the
 				// declaration and the scene, which the tool description leaves to the GM.
 				Map<String, Object> economy = turnEconomy(tx, encounter, actor, participant, remaining);
@@ -2202,6 +2210,9 @@ public final class EncounterService {
 		ctx.put("attack_mode", profile.ranged() ? "RANGED" : "MELEE");
 		ctx.put("thrown", thrown);
 		ctx.put("close", close);
+		ctx.put("push", Boolean.TRUE.equals(action.get("push")));
+		Ability used = Combat.attackAbility(actor, profile, thrown);
+		ctx.put("ability", used == null ? null : used.name());
 		ctx.put("reaction", reaction);
 		var roll = attackRoll.toMap();
 		roll.put("roll_ref", Ref.of(Ref.ROLL, rollId));
@@ -2321,14 +2332,15 @@ public final class EncounterService {
 		String summary;
 		Riders.Strike strike = new Riders.Strike(campaignId,
 				ctx.get("mastery") instanceof Map<?, ?> m ? ((Number) m.get("ability_modifier")).intValue() : 0,
-				profile.damage().isEmpty() ? "piercing" : profile.damage().get(0).type(), critical);
+				profile.damage().isEmpty() ? "piercing" : profile.damage().get(0).type(), critical,
+				Boolean.TRUE.equals(ctx.get("push")));
 		Interpreter.Situation situation = new Interpreter.Situation(tx, rules, encounter.id(), actor, target,
 				Boolean.TRUE.equals(ctx.get("close")), weapon(profile, Boolean.TRUE.equals(ctx.get("thrown"))),
 				switch (String.valueOf(ctx.get("advantage"))) {
 				case "ADVANTAGE" -> EffectRecords.Op.ADV;
 				case "DISADVANTAGE" -> EffectRecords.Op.DIS;
 				default -> null;
-				}, false, false);
+				}, false, false, ctx.get("ability") == null ? null : Ability.valueOf(ctx.get("ability").toString()));
 		List<Riders.Fired> fired;
 		var untold = new ArrayList<String>();
 		if (hit) {
@@ -2940,6 +2952,96 @@ public final class EncounterService {
 
 	// ── items in combat ────────────────────────────────────────────────
 
+	private static final String READIED = "readied";
+
+	/**
+	 * The Ready action (SRD 5.2.1): an ATTACK or a MOVE held for a trigger the game master states
+	 * in words, taken later with the creature's Reaction.
+	 */
+	private static Map<String, Object> ready(Tx tx, Row participant, Map<String, Object> action) {
+		if (!(action.get("readied") instanceof Map<?, ?> held)
+				|| !Set.of("ATTACK", "MOVE").contains(String.valueOf(held.get("kind")).toUpperCase())
+				|| !(action.get("trigger") instanceof String trigger) || trigger.isBlank()) {
+			throw RpgException.invalidArgument(
+					"READY takes trigger (the circumstance, in words) and readied: {kind: ATTACK|MOVE, ...}.");
+		}
+		var flags = new LinkedHashMap<>(tx.get("encounter_participant", participant.id()).map("once_per_turn_json"));
+		var stored = Map.of("trigger", trigger, "action", held);
+		flags.put(READIED, stored);
+		tx.update("encounter_participant", participant.id(), Map.of("once_per_turn_json", Json.write(flags)));
+		return stored;
+	}
+
+	/**
+	 * The readied action taken out of turn when its trigger occurs: it spends the Reaction and is
+	 * resolved as any attack or move is; the call may add what only the trigger tells (a target, a
+	 * destination).
+	 */
+	@SuppressWarnings("unchecked")
+	private Map<String, Object> readied(
+		Tx tx, long campaignId, Row encounter, Row actor, Row participant, Map<String, Object> action, long round) {
+		Row live = tx.get("encounter_participant", participant.id());
+		var flags = new LinkedHashMap<>(live.map("once_per_turn_json"));
+		if (!(flags.remove(READIED) instanceof Map<?, ?> stored) || live.intOr("reaction_used", 0) != 0) {
+			throw RpgException.notAllowed(actor.str("name") + " has no readied action and Reaction to take it with.");
+		}
+		var taken = new LinkedHashMap<>((Map<String, Object>) stored.get("action"));
+		action.forEach((k, v) -> taken.putIfAbsent(k, v));
+		taken.put("kind", String.valueOf(taken.get("kind")).toUpperCase());
+		tx.update("encounter_participant", live.id(),
+				Map.of("reaction_used", 1, "once_per_turn_json", Json.write(flags)));
+		var out = new LinkedHashMap<String, Object>("ATTACK".equals(taken.get("kind"))
+				? attack(tx, campaignId, encounter, actor, participant, taken, round, false)
+				: moveOnGrid(tx, campaignId, encounter, actor, participant, taken));
+		out.put("trigger", stored.get("trigger"));
+		out.put("action_cost", "REACTION");
+		return out;
+	}
+
+	/**
+	 * Shove, an Unarmed Strike option (SRD 5.2.1 "Unarmed Strike"): the target, no more than one
+	 * size larger and within 5 feet, makes the better of its Strength and Dexterity saves against 8
+	 * + Strength modifier + Proficiency Bonus, or is pushed 5 feet away (PUSH) or knocked Prone.
+	 */
+	private Map<String, Object> shove(Tx tx, long campaignId, Row encounter, Row actor, Map<String, Object> action) {
+		String choice = String.valueOf(action.get("shove")).toUpperCase();
+		Row target = CharacterService.character(tx, campaignId, String.valueOf(action.get("target")));
+		if (!Set.of("PUSH", "PRONE").contains(choice)) {
+			throw RpgException.invalidArgument("action.shove is PUSH or PRONE.");
+		}
+		if (Interpreter.SIZES.indexOf(
+				Interpreter.size(rules, target)) > Interpreter.SIZES.indexOf(Interpreter.size(rules, actor)) + 1
+				|| !Combat.withinFiveFeet(tx, encounter.id(), actor.id(), target.id(), false)) {
+			throw RpgException
+					.notAllowed(target.str("name") + " is not within 5 feet or is more than one size larger.");
+		}
+		int dc = 8 + Rules.modifier(actor.intOr("str_score", 10)) + RuntimeService.proficiencyBonus(tx, rules, actor);
+		Ability ability = SpellService.saveBonus(tx, rules, target, Ability.DEX) > SpellService.saveBonus(tx, rules,
+				target, Ability.STR) ? Ability.DEX : Ability.STR;
+		Combat.D20Factors factors = Combat.d20TestFactors(tx, rules, target, true, ability.name(), false);
+		var out = new LinkedHashMap<String, Object>(Map.of("shove", choice, "target",
+				Ref.of(Ref.CHARACTER, target.id()), "save_ability", ability.name(), "save_dc", dc));
+		boolean saved = false;
+		if (!factors.autoFail()) {
+			int bonus = SpellService.saveBonus(tx, rules, target, ability);
+			Roll roll = roller.roll(factors.form() + (bonus >= 0 ? "+" + bonus : Integer.toString(bonus)));
+			CharacterService.recordRoll(tx, campaignId,
+					ability.name() + " save vs shove " + Ref.of(Ref.CHARACTER, target.id()), roll);
+			saved = roll.total() >= dc;
+			out.put("save", roll.toMap());
+		}
+		out.put("saved", saved);
+		if (!saved) {
+			out.put("PRONE".equals(choice) ? "prone" : "pushed", "PRONE".equals(choice)
+					? RuntimeService.addCondition(tx, campaignId, target.id(), "PRONE", null, "shoved",
+							"MECHANICAL_CONSEQUENCE") > 0
+					: GridCombat.isGrid(encounter) && GridCombat.pushAway(tx, encounter, actor.id(), target.id()));
+		}
+		log(tx, campaignId, encounter.id(), encounter.lng("round"), actor.id(), "ATTACK", actor.str("name") + " shoves "
+				+ target.str("name") + (saved ? ", who resists." : ": " + choice.toLowerCase() + "."), null);
+		return out;
+	}
+
 	/**
 	 * Said at a start with no surprise and no Stealth rolled: the approach comes before initiative.
 	 */
@@ -3250,7 +3352,11 @@ public final class EncounterService {
 				}
 			}
 			tx.update("encounter", encounter.id(), Map.of("turn_participant_id", p.id()));
-			tx.update("encounter_participant", p.id(), Map.of("reaction_used", 0));
+			// A readied action not taken is lost at the start of the creature's next turn (SRD 5.2.1 "Ready").
+			var flags = new LinkedHashMap<>(p.map("once_per_turn_json"));
+			flags.remove(READIED);
+			tx.update("encounter_participant", p.id(),
+					Map.of("reaction_used", 0, "once_per_turn_json", Json.write(flags)));
 			var out = new LinkedHashMap<String, Object>();
 			if (ending != null) {
 				out.put("repeat_saves", ending.get("saves"));

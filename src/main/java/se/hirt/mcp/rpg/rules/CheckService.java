@@ -185,7 +185,12 @@ public final class CheckService {
 				profBonus = 0;
 				modifier = block;
 			} else {
-				profBonus = proficient ? proficiencies * rules.proficiencyBonus(Math.max(1, level)) : 0;
+				// Jack of All Trades: half the Proficiency Bonus, rounded down, on a check with a skill the Bard
+				// lacks (SRD 5.2.1 "Bard").
+				boolean jack = !proficient && skill != null && se.hirt.mcp.rpg.progression.ClassFeatures
+						.mechanic(tx, rules, actor, "JACK_OF_ALL_TRADES").isPresent();
+				profBonus = proficient ? proficiencies * rules.proficiencyBonus(Math.max(1, level))
+						: jack ? rules.proficiencyBonus(Math.max(1, level)) / 2 : 0;
 				modifier = abilityMod + profBonus;
 			}
 			modifier -= Exhaustion.penalty(tx, actor.id());
@@ -266,6 +271,18 @@ public final class CheckService {
 			if (difficulty != null) {
 				result.put("success", !conditions.autoFail() && total >= difficulty);
 				result.put("margin", total - difficulty);
+				// Tactical Mind is the player's to call, so the engine does not spend it; but nothing is skipped in
+				// silence, whatever it costs in lines: a failed ability check says it is there while Second Wind is.
+				if (total < difficulty && !k.equals("SAVING_THROW") && tx.count(
+						"SELECT COUNT(*) FROM resource_state WHERE character_id = ? AND resource_ref = 'second_wind' AND current > 0",
+						actor.id()) > 0
+						&& se.hirt.mcp.rpg.progression.ClassFeatures.featuresOf(tx, rules, actor).stream()
+								.anyMatch(f -> "Tactical Mind".equals(f.get("name")))) {
+					result.put("unmodelled",
+							java.util.List.of("Tactical Mind: the player may expend a use of Second Wind"
+									+ " to add 1d10 to this check (character:RUNTIME_CHANGE {kind: USE_RESOURCE, resource:"
+									+ " second_wind, heal: false}, then roll_check:DICE 1d10); if it still fails, restore the use."));
+				}
 			}
 			result.put("reason", reason);
 			result.put("meta", Harness.meta(campaign, null));

@@ -147,7 +147,7 @@ public final class Combat {
 		Tx tx, RulesData rules, Long encounterId, Row attacker, Row target, boolean withinFiveFeet, boolean ranged,
 		Set<String> weapon, boolean declaredAdvantage, boolean declaredDisadvantage) {
 		Interpreter.Tilt records = Interpreter.attack(new Interpreter.Situation(tx, rules, encounterId, attacker,
-				target, withinFiveFeet, weapon, null, false, false));
+				target, withinFiveFeet, weapon, null, false, false, null));
 		boolean advantage = declaredAdvantage || records.advantage();
 		boolean disadvantage = declaredDisadvantage || records.disadvantage();
 		var reasons = new ArrayList<String>();
@@ -411,6 +411,13 @@ public final class Combat {
 	 * Melee weapons use Strength; ranged weapons use Dexterity; finesse lets you pick the better
 	 * one.
 	 */
+	/** The ability a character's attack uses: Dexterity at range, the better one for Finesse. */
+	public static Ability attackAbility(Row c, AttackProfile profile, boolean thrown) {
+		boolean dex = Rules.modifier(c.intOr("dex_score", 10)) > Rules.modifier(c.intOr("str_score", 10));
+		return "creature".equals(profile.source()) ? null : profile.finesse() ? (dex ? Ability.DEX : Ability.STR)
+				: profile.ranged() && !thrown ? Ability.DEX : Ability.STR;
+	}
+
 	public static int weaponAbilityModifier(Row character, Map<String, Object> payload) {
 		int str = Rules.modifier(character.intOr("str_score", 10));
 		int dex = Rules.modifier(character.intOr("dex_score", 10));

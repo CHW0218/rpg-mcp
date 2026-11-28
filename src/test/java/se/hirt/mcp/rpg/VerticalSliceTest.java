@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
 
@@ -126,8 +127,9 @@ class VerticalSliceTest {
 					map("ability_scores", map("STR", 18, "DEX", 18, "CON", 18, "INT", 18, "WIS", 18, "CHA", 18))));
 			assertEquals(ErrorCode.VALIDATION_FAILED, bad.code());
 			second.characters().updateDraft(op(), campaign, pc, null, map("species", "Halfling", "class", "Rogue",
-					"ability_scores", map("DEX", 15, "CON", 14, "INT", 13, "WIS", 12, "CHA", 10, "STR", 8),
-					"background", "Acolyte", "background_ability_scores", map("INT", 2, "WIS", 1), "feat_choices",
+					"weapon_mastery", MASTERY.subList(0, 2), "ability_scores",
+					map("DEX", 15, "CON", 14, "INT", 13, "WIS", 12, "CHA", 10, "STR", 8), "background", "Acolyte",
+					"background_ability_scores", map("INT", 2, "WIS", 1), "feat_choices",
 					map("feat", "Magic Initiate", "ability", "WIS", "cantrips", List.of("Light", "Guidance"), "spell",
 							"Cure Wounds"),
 					"skills", List.of("Stealth", "Sleight of Hand", "Deception", "Perception"), "expertise",

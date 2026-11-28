@@ -38,6 +38,7 @@ import se.hirt.mcp.rpg.protocol.Ref;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static se.hirt.mcp.rpg.TestCampaigns.committedCampaign;
 import static se.hirt.mcp.rpg.TestCampaigns.engine;
+import static se.hirt.mcp.rpg.TestCampaigns.levelUpOwed;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
 import static se.hirt.mcp.rpg.TestCampaigns.tempDb;
@@ -253,6 +254,7 @@ class FontOfMagicSlotLifetimeTest {
 			engine.levelUps().update(op(), campaign, transaction, null,
 					map("ability_score_improvement", improvement.get("recommended")));
 		}
+		levelUpOwed(engine, campaign, transaction);
 		return engine.levelUps().commit(op(), campaign, transaction, null);
 	}
 
@@ -289,6 +291,7 @@ class FontOfMagicSlotLifetimeTest {
 		String transaction = (String) m(engine.levelUps().begin(op(), campaign, companion).get("transaction"))
 				.get("ref");
 		engine.levelUps().update(op(), campaign, transaction, null, map("class", characterClass, "skills", skills));
+		levelUpOwed(engine, campaign, transaction);
 		engine.levelUps().commit(op(), campaign, transaction, null);
 		return companion;
 	}

@@ -127,6 +127,38 @@ public final class MartialFeatures {
 		return ids;
 	}
 
+	/**
+	 * The Fighting Style and Weapon Mastery a class level requires and that are not yet chosen (SRD
+	 * 5.2.1 "Classes"), as violations.
+	 */
+	public static List<Violation> owed(Tx tx, Row c, RulesData.Definition cls, int classLevel) {
+		var owed = new ArrayList<Violation>();
+		if (ClassFeatures.mechanicAt(cls, classLevel, "FIGHTING_STYLE").isPresent() && styleRow(tx, c).isEmpty()) {
+			owed.add(new Violation("fighting_style", "REQUIRED",
+					cls.name() + " chooses a Fighting Style feat: pass fighting_style."));
+		}
+		ClassFeatures.mechanicAt(cls, classLevel, "WEAPON_MASTERY").ifPresent(m -> {
+			int count = ClassFeatures.atLevel((Map<?, ?>) m.spec().get("count"), classLevel);
+			if (masteryRows(tx, c).size() < count) {
+				owed.add(new Violation("weapon_mastery", "REQUIRED",
+						cls.name() + " chooses the mastery of " + count + " kinds of weapons: pass weapon_mastery."));
+			}
+		});
+		return owed;
+	}
+
+	/** The weapons whose mastery the class may choose: proficient, and Melee where it says so. */
+	public static List<RulesData.Definition> masterable(
+		Tx tx, RulesData rules, Row c, RulesData.Definition cls, int classLevel) {
+		boolean meleeOnly = ClassFeatures.mechanicAt(cls, classLevel, "WEAPON_MASTERY")
+				.map(m -> Boolean.TRUE.equals(m.spec().get("melee_only"))).orElse(false);
+		return rules.ofKind("ITEM").stream()
+				.filter(d -> d.payload().get("mastery") != null
+						&& (!meleeOnly || String.valueOf(d.payload().get("category")).endsWith("MELEE"))
+						&& Training.proficientWithWeapon(tx, rules, c, d.payload()))
+				.toList();
+	}
+
 	public static void setMasteries(Tx tx, Row c, List<String> weaponIds) {
 		masteryRows(tx, c).forEach(r -> tx.delete("character_trait", r.id()));
 		weaponIds.forEach(id -> Origins.insertTrait(tx, c.id(), "MASTERY", id, null));

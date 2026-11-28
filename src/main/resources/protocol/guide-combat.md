@@ -13,7 +13,7 @@
    Use `encounter:ADD_PARTICIPANTS` only for existing physically present actors joining mid-fight (never spawns
    reinforcements). Use `encounter:CONVERT_TO_GRID` only for legacy zone fights.
 3. Call `encounter:ACTION` once per action for whoever's turn it is. Action kinds:
-   - `ATTACK` `{target, weapon|attack?, ammunition?, thrown?|mode: RANGED?, two_handed?, light_extra_attack?, advantage?, nonlethal?, confirm_hostile_ally?}`
+   - `ATTACK` `{target, weapon|attack?, ammunition?, thrown?|mode: RANGED?, two_handed?, light_extra_attack?, advantage?, nonlethal?, confirm_hostile_ally?, push?}` (`push: true` uses the Push mastery)
      A stat block's attack with no `attack` named is the next one of its Multiattack (a bear bites, then claws).
      The result's `because` lists each rule that applied (Pack Tactics, Prone, a rider) and why; `unmodelled` quotes
      every trait or rider of the two creatures the engine does not apply: rule on those yourself.
@@ -24,6 +24,9 @@
    - `STAND` (costs half Speed, movement not Action; refused at Speed 0)
    - `DODGE`, `DISENGAGE`, `HELP`, `USE_ITEM` `{item, target?}` (potions cost Bonus Action), `INTERACT` /
      `OTHER_RULES_ACTION` `{description}`, `END_TURN`
+   - `READY` `{trigger, readied: {kind: ATTACK|MOVE, ...}}` holds an attack or move (the Action); when the trigger
+     occurs, `READIED` (out of turn, adding a target or destination) takes it with the Reaction; it is lost at the
+     start of the creature's next turn. `ATTACK` with `shove: PUSH|PRONE` is the Unarmed Strike's shove.
    - `DEATH_SAVE` on a dying player character's turn (the turn says `death_save_due`): call it once the player has
      had their say; other creatures' saves are rolled as their turns come up.
    - `character:RUNTIME_CHANGE` `USE_RESOURCE` of a Bonus Action feature (Second Wind, Rage, Bardic Inspiration, Wild

@@ -56,7 +56,7 @@ import java.util.Optional;
 public final class Riders {
 
 	/** The attack the records fire on. */
-	public record Strike(long campaignId, int abilityModifier, String damageType, boolean critical) {
+	public record Strike(long campaignId, int abilityModifier, String damageType, boolean critical, boolean push) {
 	}
 
 	/** One record that fired, with the damage it rolled, what is left to land and its report. */
@@ -67,7 +67,21 @@ public final class Riders {
 		}
 	}
 
+	private static final int FEET_PER_SQUARE = 5;
+
 	private Riders() {
+	}
+
+	/** Pushes square by square, stopping at the first square refused (a wall, a creature). */
+	private static int pushed(Situation s, int feet) {
+		Row encounter = s.encounterId() == null ? null : s.tx().get("encounter", s.encounterId());
+		int squares = 0;
+		while (encounter != null && se.hirt.mcp.rpg.maps.GridCombat.isGrid(encounter)
+				&& squares < feet / FEET_PER_SQUARE
+				&& se.hirt.mcp.rpg.maps.GridCombat.pushAway(s.tx(), encounter, s.self().id(), s.other().id())) {
+			squares++;
+		}
+		return squares;
 	}
 
 	/**
@@ -126,6 +140,8 @@ public final class Riders {
 				f.effects().add("Speed " + st.speed() + " ft until the start of " + s.self().str("name") + "'s turn");
 			}
 			case Damage d -> throw new IllegalStateException("damage is rolled when the record fires");
+			case Push p when !k.push() -> f.effects().add("not pushed: the attack did not ask (push: true)");
+			case Push p -> f.effects().add("pushed " + FEET_PER_SQUARE * pushed(s, p.feet()) + " ft");
 			}
 		}
 	}

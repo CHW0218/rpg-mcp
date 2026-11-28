@@ -432,7 +432,7 @@ public class RpgTools {
 	@Tool(name = "encounter", description = "Tactical grid encounters, turn resolution, reactions and post-combat digests (see get_instructions topic COMBAT). Actions: "
 			+ "START (mut) {sides, stances?, zones?, environment?, objectives?, location?, options?}; "
 			+ "STATE (read) {encounter?, log_limit?, audience?: PLAYER|GM}; "
-			+ "ACTION (mut) {actor, action: {kind: ATTACK|CAST|DODGE|DASH|MOVE|STAND|DISENGAGE|HELP|USE_ITEM|INTERACT|OTHER_RULES_ACTION|END_TURN|DEATH_SAVE, ...} "
+			+ "ACTION (mut) {actor, action: {kind: ATTACK|CAST|DODGE|DASH|MOVE|STAND|DISENGAGE|HELP|USE_ITEM|INTERACT|OTHER_RULES_ACTION|END_TURN|DEATH_SAVE|READY|READIED, ...} "
 			+ "or steps: [action, ...] for a creature's whole turn in one call, encounter?, end_turn?}; "
 			+ "RESOLVE_CHOICE (mut) {transaction, choice: {option: TAKE|DECLINE|CAST_SHIELD, weapon?, nonlethal?}}; "
 			+ "END (mut) {outcome: PARTY_VICTORY|PARTY_DEFEAT|PARTY_FLED|ENEMIES_FLED|NEGOTIATED|OTHER, encounter?, summary?, narrative?}; "
