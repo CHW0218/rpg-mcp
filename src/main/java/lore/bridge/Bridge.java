@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import lore.strategic.model.Event;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import se.hirt.mcp.rpg.campaign.SetupDraft;
@@ -153,10 +154,10 @@ public final class Bridge {
 			}
 			case "HISTORY" -> {
 				if (realm.isPresent()) {
-					yield history(w, realm.get().name, n -> n.realms().contains(realm.get().id));
+					yield history(w, realm.get().name, e -> e.namedRealms().contains(realm.get().id));
 				}
 				int p = province(tx, cid, w, ref);
-				yield history(w, w.provinces[p].name, n -> n.provinces().contains(p));
+				yield history(w, w.provinces[p].name, e -> e.namedProvinces().contains(p));
 			}
 			default -> throw RpgException.invalidArgument("of must be here, leads, map, realm, province or history.");
 			};
@@ -189,7 +190,7 @@ public final class Bridge {
 	}
 
 	/** The chronicle lines naming a realm or a province, oldest first. */
-	private static Map<String, Object> history(World w, String of, Predicate<WorldView.Named> naming) {
+	private static Map<String, Object> history(World w, String of, Predicate<Event> naming) {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("of", of);
 		m.put("lines", WorldView.lines(w, naming, World.NEVER, WorldView.HISTORY_LINES, false));

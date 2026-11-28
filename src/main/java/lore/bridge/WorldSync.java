@@ -151,7 +151,7 @@ final class WorldSync {
 	/** Not NarrativeService.applyOne: it also appends a ledger event, and only this is written. */
 	private static void event(Tx tx, long cid, World w, Map<String, Long> bound, Event e, int id) {
 		List<String> regions = new ArrayList<>();
-		for (int p : new TreeSet<>(WorldView.named(e).provinces())) {
+		for (int p : new TreeSet<>(e.namedProvinces())) {
 			regions.add(Ref.of(Ref.LOCATION, bound.get("p" + p)));
 		}
 		long seq = WorldStore.eventMinute(e.month(), id);

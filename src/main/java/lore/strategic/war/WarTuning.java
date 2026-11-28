@@ -64,7 +64,7 @@ public final class WarTuning {
 	public static final double WIN_SCORE_MIN = 20.0, DECISIVE_SCORE = 50.0, WEARY_EXHAUSTION = 8.0;
 	public static final int LONG_WAR_MONTHS = 18;
 	public static final double TRIBUTE_SCORE = 60.0;
-	public static final int ANNEX_MAX_PROVINCES = 2;
+	public static final int ANNEX_MAX_PROVINCES = 2, SURRENDER_PROVINCES = 1;
 	public static final int PROVINCE_COST = 4, CAPITAL_COST = 10;
 	public static final int LOSER_PAYMENT_MONTHS = 6, ATTACKER_PAYMENT_MONTHS = 12;
 	public static final int WHITE_PEACE_MONTHS = 48;

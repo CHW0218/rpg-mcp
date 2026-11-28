@@ -6,6 +6,7 @@ import static se.hirt.mcp.rpg.TestCampaigns.*;
 import io.quarkiverse.mcp.server.TextContent;
 import io.quarkiverse.mcp.server.ToolResponse;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import lore.ground.Ground;
@@ -25,7 +26,8 @@ import se.hirt.mcp.rpg.protocol.RpgException;
 
 /** Code design stage 2, section 8: the world behind a campaign, through the engine. */
 class LoreBridgeTest {
-	private static final int HISTORY_MONTHS = 2400, DAYS_PER_YEAR = 360, MINUTES_PER_DAY = 1440;
+	static final int SEEDS = 40, HISTORY_MONTHS = 2400, DAYS_PER_MONTH = 30, DAYS_PER_YEAR = 360,
+			MINUTES_PER_DAY = 1440;
 
 	@Test
 	void committedCampaignHasTheWorldsGeographyAndOpensInItsTown() throws Exception {
@@ -38,7 +40,7 @@ class LoreBridgeTest {
 					tx.count("SELECT COUNT(*) FROM location WHERE campaign_id = ? AND kind = 'SETTLEMENT'", cid),
 					"roads",
 					tx.count("SELECT COUNT(*) FROM location_connection WHERE campaign_id = ? AND kind = 'ROAD'", cid)));
-			long towns = java.util.Arrays.stream(w.provinces).filter(p -> !p.wild()).count();
+			long towns = Arrays.stream(w.provinces).filter(p -> !p.wild()).count();
 			assertEquals(Map.of("regions", 48L, "towns", towns, "roads", (long) Ground.routes(w).size()), kinds);
 			Row opening = engine.db()
 					.read(tx -> tx.get("location", tx.get("campaign", cid).lng("current_location_id")));
@@ -93,11 +95,18 @@ class LoreBridgeTest {
 	@Test
 	void hereNamesTheOwnerBeforeAndAfterTheProvinceChangesHands() throws Exception {
 		try (Engine engine = engine(tempDb("lore-owner"))) {
-			// On seed 3, Ilel passes from realm 3 to realm 56 in the campaign's first year.
-			String campaign = campaign(engine, 3, "Ilel");
-			assertTrue(owner(view(engine, campaign, "here")).startsWith(owner(fresh(3, 1), 3)));
-			advanceYears(engine, campaign, 1);
-			assertTrue(owner(view(engine, campaign, "here")).startsWith(owner(fresh(3, 13), 56)));
+			Found<Province> found = find("a town that changes owner", 120,
+					w -> Arrays.stream(w.provinces)
+							.filter(p -> !p.wild() && p.ownerSince == w.month && w.month > HISTORY_MONTHS).findFirst()
+							.orElse(null));
+			String before = ownerName(fresh(found.seed(), found.months() - 1), found.it()),
+					after = ownerName(found.world(), found.it());
+			assertNotEquals(before, after);
+			String campaign = campaign(engine, found.seed(), found.it().name);
+			advanceMonths(engine, campaign, found.months() - 2);
+			assertTrue(owner(view(engine, campaign, "here")).startsWith(before));
+			advanceMonths(engine, campaign, 1);
+			assertTrue(owner(view(engine, campaign, "here")).startsWith(after));
 		}
 	}
 
@@ -145,17 +154,17 @@ class LoreBridgeTest {
 					() -> engine.campaigns().commitSetup(op(), campaign, null));
 			assertTrue(String.valueOf(refused.details()).contains("world:GENERATE"), refused.toString());
 
-			// A camp in the deep wild of Zaggul: placed in its region; no one owns it; its bands and sites.
-			String wild = draft(engine, 1, "Camp", "Zaggul");
+			// A camp in the first province of the deep wild: placed in its region; no one owns it; its bands and sites.
+			World w = fresh(1, 1);
+			int camp = Arrays.stream(w.provinces).filter(Province::wild).findFirst().orElseThrow().id;
+			String wild = draft(engine, 1, "Camp", w.provinces[camp].name);
 			engine.campaigns().commitSetup(op(), wild, null);
 			long cid = Ref.id(wild, Ref.CAMPAIGN);
-			World w = fresh(1, 1);
-			int zaggul = province(w, "Zaggul");
-			assertEquals(place(engine, cid, "p" + zaggul),
+			assertEquals(place(engine, cid, "p" + camp),
 					engine.db().read(tx -> tx.get("location", tx.get("campaign", cid).lng("current_location_id")))
 							.lng("parent_id"));
 			Map<String, Object> here = view(engine, wild, "here");
-			assertEquals(List.of("no one", true, w.armiesAt(zaggul).size(), w.provinces[zaggul].sites.size()),
+			assertEquals(List.of("no one", true, w.armiesAt(camp).size(), w.provinces[camp].sites.size()),
 					List.of(here.get("owner"), here.get("deep_wild"), ((List<?>) here.get("bands")).size(),
 							((List<?>) here.get("places")).size()));
 			Map<?, ?> world = (Map<?, ?>) engine.sessions().bootstrap(op(), wild, null).get("world");
@@ -252,10 +261,14 @@ class LoreBridgeTest {
 		return view.get("owner").toString();
 	}
 
-	/** The name of Ilel's owner, checked to be the expected realm. */
-	private static String owner(World w, int realm) {
-		assertEquals(realm, w.provinces[province(w, "Ilel")].owner);
-		return w.realm(realm).name;
+	private static String ownerName(World w, Province p) {
+		return w.provinces[p.id].owner == World.NONE ? "no one" : w.realm(w.provinces[p.id].owner).name;
+	}
+
+	static void advanceMonths(Engine engine, String campaign, int months) {
+		for (int m = 0; m < months; m++) {
+			engine.sessions().advanceTime(op(), campaign, DAYS_PER_MONTH * MINUTES_PER_DAY, "a month");
+		}
 	}
 
 	static void advanceYears(Engine engine, String campaign, int years) {
@@ -274,8 +287,31 @@ class LoreBridgeTest {
 		return w;
 	}
 
+	/** The seed, the months of play that give the world, and what a test's need found in it. */
+	record Found<T>(long seed, int months, World world, T it) {
+	}
+
+	/**
+	 * The first of seeds 1 to 40, and of their months of play 1 to {@code months}, where
+	 * {@code need} finds something; so a test finds its situation instead of pinning one world's.
+	 */
+	static <T> Found<T> find(String what, int months, java.util.function.Function<World, T> need) {
+		for (long seed = 1; seed <= SEEDS; seed++) {
+			World w = WorldGen.generate(seed, World.NONE);
+			Schedule schedule = Simulation.schedule();
+			for (int m = 1 - HISTORY_MONTHS; m <= months; m++) {
+				schedule.month(w);
+				T it = m < 1 ? null : need.apply(w);
+				if (it != null) {
+					return new Found<>(seed, m, w, it);
+				}
+			}
+		}
+		return fail("No seed of 1 to " + SEEDS + " has " + what + " in " + months + " months of play.");
+	}
+
 	static int province(World w, String name) {
-		return java.util.Arrays.stream(w.provinces).filter(p -> p.name.equals(name)).findFirst().orElseThrow().id;
+		return Arrays.stream(w.provinces).filter(p -> p.name.equals(name)).findFirst().orElseThrow().id;
 	}
 
 	static String town(Engine engine, String campaign) {

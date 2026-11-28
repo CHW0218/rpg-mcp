@@ -58,10 +58,6 @@ final class WorldView {
 		}
 	}
 
-	/** The provinces and realms an event names. */
-	record Named(List<Integer> provinces, List<Integer> realms) {
-	}
-
 	private WorldView() {
 	}
 
@@ -105,7 +101,7 @@ final class WorldView {
 		m.put("unrest", Scale.UNREST.of(p.unrest));
 		m.put("bands", Ground.bands(w, id).stream().map(b -> realmName(w.realm(b.realm())) + ": " + b.size() + " men"
 				+ (b.leader().isEmpty() ? "" : " under " + b.leader()) + ", " + b.doing()).toList());
-		m.put("events", lines(w, n -> n.provinces.contains(id) || n.realms.contains(p.owner),
+		m.put("events", lines(w, e -> e.namedProvinces().contains(id) || e.namedRealms().contains(p.owner),
 				w.month - RECENT_MONTHS + 1, Integer.MAX_VALUE, true));
 		m.put("region", Ref.ofNullable(Ref.LOCATION, bound.get("p" + id)));
 		m.put("terrain", p.terrain.name().toLowerCase());
@@ -131,9 +127,8 @@ final class WorldView {
 		List<Event> events = w.log.events();
 		for (int e = events.size() - 1; e >= 0 && events.get(e).month() > w.month - NEWS_MONTHS; e--) {
 			Event event = events.get(e);
-			Named n = named(event);
-			int from = source(w, days, n, id);
-			if (from == World.NONE || n.provinces.contains(id) || n.realms.contains(owner)
+			int from = source(w, days, event, id);
+			if (from == World.NONE || event.namedProvinces().contains(id) || event.namedRealms().contains(owner)
 					|| (event.minor() && days[from][id] > SMALL_NEWS_DAYS)) {
 				continue;
 			}
@@ -152,12 +147,12 @@ final class WorldView {
 	}
 
 	/** The named province nearest to {@code to}, else the first named realm's capital, or NONE. */
-	private static int source(World w, int[][] days, Named n, int to) {
-		if (n.provinces.isEmpty()) {
-			Realm r = n.realms.isEmpty() ? null : w.realm(n.realms.getFirst());
+	private static int source(World w, int[][] days, Event e, int to) {
+		if (e.namedProvinces().isEmpty()) {
+			Realm r = e.namedRealms().isEmpty() ? null : w.realm(e.namedRealms().getFirst());
 			return r == null ? World.NONE : r.capital;
 		}
-		return n.provinces.stream().min(Comparator.comparingInt(p -> days[p][to])).orElseThrow();
+		return e.namedProvinces().stream().min(Comparator.comparingInt(p -> days[p][to])).orElseThrow();
 	}
 
 	/** MAP: every province and every living realm in one line. */
@@ -187,83 +182,21 @@ final class WorldView {
 				.toList());
 		m.put("alliances", r.alliances.stream().map(a -> w.realm(a).name).toList());
 		m.put("provinces", provinceNames(w, p -> p.owner == r.id));
-		m.put("events", lines(w, n -> n.realms.contains(r.id), World.NEVER, REALM_EVENTS, false));
+		m.put("events", lines(w, e -> e.namedRealms().contains(r.id), World.NEVER, REALM_EVENTS, false));
 		return m;
 	}
 
 	/**
 	 * The last {@code limit} lines from {@code fromMonth} that name what is asked, oldest first.
 	 */
-	static List<String> lines(World w, Predicate<Named> naming, int fromMonth, int limit, boolean small) {
+	static List<String> lines(World w, Predicate<Event> naming, int fromMonth, int limit, boolean small) {
 		List<String> out = new ArrayList<>();
 		for (Event e : w.log.events()) {
-			if ((small || !e.minor()) && e.month() >= fromMonth && naming.test(named(e))) {
+			if ((small || !e.minor()) && e.month() >= fromMonth && naming.test(e)) {
 				out.add(Chronicle.line(w, e));
 			}
 		}
 		return out.subList(Math.max(0, out.size() - limit), out.size());
-	}
-
-	static Named named(Event e) {
-		return switch (e) {
-		case Event.WarDeclared x -> at(x.province(), x.attacker(), x.defender());
-		case Event.AllyJoined x -> at(World.NONE, x.ally(), x.leader());
-		case Event.CallRefused x -> at(World.NONE, x.ally(), x.leader());
-		case Event.Battle x -> at(x.province(), x.winner(), x.loser());
-		case Event.LeaderKilled x -> at(x.province(), x.realm());
-		case Event.SiegeWon x -> at(x.province(), x.realm());
-		case Event.Peace x -> new Named(x.provinces(), List.of(x.winner(), x.loser()));
-		case Event.Annexed x -> at(World.NONE, x.winner(), x.loser());
-		case Event.RealmFell x -> at(World.NONE, x.realm());
-		case Event.Revolt x -> at(x.province(), x.realm());
-		case Event.RevoltCrushed x -> at(x.province(), x.realm());
-		case Event.Defected x -> at(x.province(), x.realm());
-		case Event.RealmFounded x -> at(x.province(), x.realm(), x.company());
-		case Event.Succession x -> at(World.NONE, x.realm());
-		case Event.Regency x -> at(World.NONE, x.realm());
-		case Event.NewHouse x -> at(World.NONE, x.realm());
-		case Event.PretenderRose x -> at(World.NONE, x.realm());
-		case Event.Usurped x -> at(World.NONE, x.realm());
-		case Event.PretenderFell x -> at(World.NONE, x.realm());
-		case Event.Partition x -> new Named(x.provinces(), List.of(x.realm(), x.newRealm()));
-		case Event.Coup x -> at(World.NONE, x.realm());
-		case Event.Alliance x -> at(World.NONE, x.a(), x.b());
-		case Event.ClaimPressed x -> at(x.province(), x.realm());
-		case Event.Settled x -> at(x.province(), x.realm());
-		case Event.Fortified x -> at(x.province(), x.realm());
-		case Event.Developed x -> at(x.province(), x.realm());
-		case Event.Recruited x -> at(World.NONE, x.realm());
-		case Event.GoodYear x -> at(x.province());
-		case Event.PolicyChanged x -> at(World.NONE, x.realm());
-		case Event.Expelled x -> at(x.province());
-		case Event.Plague x -> at(x.province());
-		case Event.FailedHarvest x -> at(x.province());
-		case Event.Incursion x -> at(x.province(), x.horde());
-		case Event.HordeBroken x -> at(World.NONE, x.horde());
-		case Event.HordeSettled x -> at(x.province(), x.horde(), x.realm());
-		case Event.CompanyRaised x -> at(x.province(), x.company());
-		case Event.Contract x -> at(x.province(), x.realm(), x.company(), x.enemy());
-		case Event.LairFormed x -> at(x.province());
-		case Event.LairCleared x -> at(x.province(), x.company());
-		case Event.CompanyLost x -> at(x.province(), x.company());
-		case Event.Raid x -> new Named(List.of(x.from(), x.province()), List.of());
-		case Event.Uncovered x -> at(x.province());
-		case Event.Bankrupt x -> at(World.NONE, x.realm());
-		case Event.Declined x -> at(x.province());
-		case Event.GreatIncursion x -> at(World.NONE);
-		case Event.LostToWild x -> at(x.province());
-		case Event.Crowned x -> at(World.NONE, x.realm());
-		case Event.Coalition x -> at(World.NONE, x.realm(), x.aggressor());
-		case Event.Rose x -> at(World.NONE, x.realm());
-		case Event.Waned x -> at(World.NONE, x.realm());
-		case Event.EdgeLeft x -> at(x.province(), x.from(), x.to());
-		case Event.FellApart x -> at(World.NONE, x.realm());
-		};
-	}
-
-	private static Named at(int province, int ... realms) {
-		return new Named(province == World.NONE ? List.of() : List.of(province),
-				Arrays.stream(realms).filter(r -> r != World.NONE).boxed().toList());
 	}
 
 	/** Per slot the first free town that fits it; then any town, up to six. */

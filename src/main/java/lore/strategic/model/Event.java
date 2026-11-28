@@ -1,5 +1,6 @@
 package lore.strategic.model;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -12,6 +13,43 @@ public sealed interface Event {
 	/** Minor events appear in the chronicle only with --verbose. */
 	default boolean minor() {
 		return false;
+	}
+
+	/** By default an event names its province and its horde, realm, company, winner and loser. */
+	default int province() {
+		return World.NONE;
+	}
+
+	default int horde() {
+		return World.NONE;
+	}
+
+	default int realm() {
+		return World.NONE;
+	}
+
+	default int company() {
+		return World.NONE;
+	}
+
+	default int winner() {
+		return World.NONE;
+	}
+
+	default int loser() {
+		return World.NONE;
+	}
+
+	default List<Integer> namedProvinces() {
+		return ids(province());
+	}
+
+	default List<Integer> namedRealms() {
+		return ids(horde(), realm(), company(), winner(), loser());
+	}
+
+	private static List<Integer> ids(int ... ids) {
+		return Arrays.stream(ids).filter(id -> id != World.NONE).boxed().toList();
 	}
 
 	/** Battle results from the winner's view. */
@@ -30,12 +68,24 @@ public sealed interface Event {
 	}
 
 	record WarDeclared(int month, int attacker, int defender, Cause cause, int province, int people) implements Event {
+		@Override
+		public List<Integer> namedRealms() {
+			return ids(attacker, defender);
+		}
 	}
 
 	record AllyJoined(int month, int ally, int leader) implements Event {
+		@Override
+		public List<Integer> namedRealms() {
+			return ids(ally, leader);
+		}
 	}
 
 	record CallRefused(int month, int ally, int leader) implements Event {
+		@Override
+		public List<Integer> namedRealms() {
+			return ids(ally, leader);
+		}
 	}
 
 	record Battle(int month, int province, Outcome outcome, int winner, int loser, int losses,
@@ -57,6 +107,10 @@ public sealed interface Event {
 	}
 
 	record Peace(int month, Terms terms, int winner, int loser, List<Integer> provinces, int coin) implements Event {
+		@Override
+		public List<Integer> namedProvinces() {
+			return provinces;
+		}
 	}
 
 	record Annexed(int month, int winner, int loser) implements Event {
@@ -100,12 +154,25 @@ public sealed interface Event {
 	}
 
 	record Partition(int month, int realm, int pretender, List<Integer> provinces, int newRealm) implements Event {
+		@Override
+		public List<Integer> namedProvinces() {
+			return provinces;
+		}
+
+		@Override
+		public List<Integer> namedRealms() {
+			return List.of(realm, newRealm);
+		}
 	}
 
 	record Coup(int month, int candidate, int realm, boolean seized) implements Event {
 	}
 
 	record Alliance(int month, int a, int b) implements Event {
+		@Override
+		public List<Integer> namedRealms() {
+			return ids(a, b);
+		}
 	}
 
 	record ClaimPressed(int month, int realm, int province) implements Event {
@@ -179,6 +246,10 @@ public sealed interface Event {
 	}
 
 	record Contract(int month, int realm, int company, int province, int enemy) implements Event {
+		@Override
+		public List<Integer> namedRealms() {
+			return ids(realm, company, enemy);
+		}
 	}
 
 	record LairFormed(int month, int province) implements Event {
@@ -194,6 +265,11 @@ public sealed interface Event {
 		@Override
 		public boolean minor() {
 			return true;
+		}
+
+		@Override
+		public List<Integer> namedProvinces() {
+			return List.of(from, province);
 		}
 	}
 
@@ -220,6 +296,10 @@ public sealed interface Event {
 	}
 
 	record Coalition(int month, int realm, int aggressor) implements Event {
+		@Override
+		public List<Integer> namedRealms() {
+			return ids(realm, aggressor);
+		}
 	}
 
 	record Rose(int month, int realm) implements Event {
@@ -237,6 +317,10 @@ public sealed interface Event {
 	}
 
 	record EdgeLeft(int month, int province, int from, int to, boolean freeTown) implements Event {
+		@Override
+		public List<Integer> namedRealms() {
+			return ids(from, to);
+		}
 	}
 
 	record FellApart(int month, int realm, int provinces) implements Event {

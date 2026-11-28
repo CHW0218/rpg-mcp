@@ -26,6 +26,10 @@ public final class PeaceTerms {
 	public static void attackerWins(World w, War war, double score) {
 		Realm winner = w.realm(war.attacker);
 		Realm loser = w.realm(war.defender);
+		if (Realms.owned(w, loser.id).size() <= WarTuning.SURRENDER_PROVINCES) {
+			annex(w, war, winner, loser); // a realm of one province that loses has nothing to give but itself
+			return;
+		}
 		boolean overlordship = war.cause == Cause.SUBJUGATE || war.cause == Cause.THRONE;
 		if (overlordship && score >= WarTuning.TRIBUTE_SCORE) {
 			if (Realms.owned(w, loser.id).size() <= WarTuning.ANNEX_MAX_PROVINCES) {
