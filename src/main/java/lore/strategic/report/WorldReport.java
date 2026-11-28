@@ -26,7 +26,7 @@ public final class WorldReport {
 		out.add("");
 		out.add("REALMS");
 		out.add(String.format(Locale.ROOT, "%-3s %-30s %-8s %-10s %5s %8s %6s %6s %4s %5s  %s", "id", "name", "kind",
-				"people", "prov", "treasury", "net", "army", "stab", "exh", "ruler"));
+				"people", "prov", "treasury", "net", "army", "step", "exh", "ruler"));
 		for (Realm r : w.living()) {
 			out.add(realm(w, r));
 		}
@@ -45,7 +45,7 @@ public final class WorldReport {
 		String rulerText = ruler == null ? "-" : ruler.name + " (" + ruler.age(w.month) + ")";
 		return String.format(Locale.ROOT, "%-3d %-30s %-8s %-10s %5d %8d %6d %6d %4d %5.1f  %s", r.id, r.name, r.kind,
 				Names.people(r.people), Realms.owned(w, r.id).size(), r.treasury, r.income - Incomes.upkeep(w, r),
-				Armies.total(w, r.id), r.stability, r.exhaustion, rulerText);
+				Armies.total(w, r.id), r.step, r.exhaustion, rulerText);
 	}
 
 	private static String province(World w, Province p) {

@@ -14,6 +14,8 @@ public final class Province {
 	public String name = "";
 	public Terrain terrain = Terrain.PLAINS;
 	public int owner = World.NONE;
+	/** The month of the last change of owner (design C 1.3). */
+	public int ownerSince = World.NEVER;
 	public int controller = World.NONE;
 	public int prosperity = WorldTuning.PROSPERITY_MIN;
 	public double devastation;

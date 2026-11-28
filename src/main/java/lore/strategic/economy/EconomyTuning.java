@@ -19,6 +19,7 @@ public final class EconomyTuning {
 	public static final int DEMOBILIZE_MIN = 250;
 	public static final int DEBT_LIMIT_MONTHS = 6, BANKRUPTCY_RESPITE_MONTHS = 120;
 	public static final int MANPOWER_RECOVERY_MONTHS = 120;
+	public static final int BANKRUPTCY_TOKENS = -3; // stage 1 spec c.2
 
 	// 7.2 KINGDOM and CITY acts
 	// Each act's place in the order of 7.2

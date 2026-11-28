@@ -68,7 +68,8 @@ class InvariantsTest {
 	private static void checkRealms(World w) {
 		for (Realm r : w.living()) {
 			String at = "realm " + r.id + " month " + w.month;
-			assertTrue(r.stability >= WorldTuning.STABILITY_MIN && r.stability <= WorldTuning.STABILITY_MAX, at);
+			assertTrue(r.step >= WorldTuning.STEP_MIN && r.step <= WorldTuning.STEP_MAX, at);
+			assertTrue(r.tokens >= -WorldTuning.STEP_TOKENS && r.tokens < WorldTuning.STEP_TOKENS, at);
 			assertTrue(r.exhaustion >= 0 && r.exhaustion <= WorldTuning.EXHAUSTION_MAX, at);
 			assertTrue(r.manpower >= 0 && r.manpower <= r.maxManpower, at);
 			assertTrue(r.generals.size() <= PeopleTuning.MAX_GENERALS, at);

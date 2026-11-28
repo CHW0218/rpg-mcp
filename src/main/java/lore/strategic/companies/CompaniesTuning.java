@@ -25,7 +25,7 @@ public final class CompaniesTuning {
 	public static final int LAIR_SIZE_PER_TIER = 600, LAIR_WIN_TIERS = 1, LAIR_ROUT_TIERS = 2;
 	public static final int LAIR_CLEAR_DEVASTATION = 30;
 	public static final int RECLAIM_DEVASTATION_STEP = 3, RECLAIMED_DEVASTATION = 20;
-	public static final int HOLD_MONTHS = 24, COMPANY_REALM_STABILITY = 1;
+	public static final int HOLD_MONTHS = 24;
 	public static final int IDLE_MONTHS = 12, FREELANCE_DEVASTATION = 30;
 	public static final double FREELANCE_CHANCE = 0.2;
 	public static final int COMPANY_REALM_TREASURY = 0;

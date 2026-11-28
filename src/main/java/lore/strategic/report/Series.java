@@ -26,13 +26,13 @@ public final class Series {
 			unrest += p.unrest;
 		}
 		List<Realm> landed = w.landed();
-		double stability = 0;
+		double step = 0;
 		long treasury = 0;
 		long income = 0;
 		long maxManpower = 0;
 		long armies = 0;
 		for (Realm r : landed) {
-			stability += r.stability;
+			step += r.step;
 			treasury += r.treasury;
 			income += r.income;
 			maxManpower += r.maxManpower;
@@ -40,20 +40,20 @@ public final class Series {
 		for (Army a : w.armies) {
 			armies += w.realm(a.realm).kind.landed() ? a.size : 0;
 		}
-		return new YearSample(devastation / Grid.SIZE, unrest / Grid.SIZE,
-				landed.isEmpty() ? 0 : stability / landed.size(), landed.size(), Measures.largestShare(w),
-				w.wars.size(), w.stats.risings, treasury, income, armies, maxManpower);
+		return new YearSample(devastation / Grid.SIZE, unrest / Grid.SIZE, landed.isEmpty() ? 0 : step / landed.size(),
+				landed.size(), Measures.largestShare(w), w.wars.size(), w.stats.risings, treasury, income, armies,
+				maxManpower);
 	}
 
 	/**
 	 * One row per decade, each value averaged over the decade's yearly samples and over the seeds:
-	 * devastation and unrest are means over all provinces, stability a mean over living KINGDOMs
-	 * and CITYs; risings are counted per decade; the last two columns are totals divided by totals.
+	 * devastation and unrest are means over all provinces, the step a mean over living KINGDOMs and
+	 * CITYs; risings are counted per decade; the last two columns are totals divided by totals.
 	 */
 	public static List<String> lines(List<Stats> runs) {
 		List<String> out = new ArrayList<>();
 		out.add(String.format(Locale.ROOT, "%-9s %7s %7s %7s %7s %8s %6s %8s %9s %9s", "years", "devast", "unrest",
-				"stabil", "realms", "largest%", "wars", "risings", "treas/inc", "army/max"));
+				"step", "realms", "largest%", "wars", "risings", "treas/inc", "army/max"));
 		int years = runs.isEmpty() ? 0 : runs.get(0).years.size();
 		for (int from = 0; from + WorldTuning.DECADE_YEARS <= years; from += WorldTuning.DECADE_YEARS) {
 			out.add(decade(runs, from));
@@ -64,7 +64,7 @@ public final class Series {
 	private static String decade(List<Stats> runs, int from) {
 		double devastation = 0;
 		double unrest = 0;
-		double stability = 0;
+		double step = 0;
 		double realms = 0;
 		double largest = 0;
 		double wars = 0;
@@ -78,7 +78,7 @@ public final class Series {
 				YearSample y = run.years.get(year);
 				devastation += y.meanDevastation();
 				unrest += y.meanUnrest();
-				stability += y.meanStability();
+				step += y.meanStep();
 				realms += y.livingRealms();
 				largest += y.largestShare();
 				wars += y.wars();
@@ -93,7 +93,7 @@ public final class Series {
 		double samples = (double) runs.size() * WorldTuning.DECADE_YEARS;
 		return String.format(Locale.ROOT, "%-9s %7.1f %7.1f %7.2f %7.1f %8.1f %6.2f %8.1f %9.1f %9.2f",
 				(from + 1) + "-" + (from + WorldTuning.DECADE_YEARS), devastation / samples, unrest / samples,
-				stability / samples, realms / samples, WorldTuning.PERCENT * largest / samples, wars / samples,
+				step / samples, realms / samples, WorldTuning.PERCENT * largest / samples, wars / samples,
 				risings / runs.size(), income == 0 ? 0 : treasury / income,
 				maxManpower == 0 ? 0 : armies / maxManpower);
 	}

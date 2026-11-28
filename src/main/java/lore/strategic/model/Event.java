@@ -215,4 +215,24 @@ public sealed interface Event {
 
 	record Coalition(int month, int realm, int aggressor) implements Event {
 	}
+
+	record Rose(int month, int realm) implements Event {
+		@Override
+		public boolean minor() {
+			return true;
+		}
+	}
+
+	record Waned(int month, int realm) implements Event {
+		@Override
+		public boolean minor() {
+			return true;
+		}
+	}
+
+	record EdgeLeft(int month, int province, int from, int to, boolean freeTown) implements Event {
+	}
+
+	record FellApart(int month, int realm, int provinces) implements Event {
+	}
 }

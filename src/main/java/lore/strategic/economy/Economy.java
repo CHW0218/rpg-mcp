@@ -9,6 +9,7 @@ import lore.strategic.model.Rounding;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 import lore.strategic.shared.Armies;
+import lore.strategic.shared.Changes;
 import lore.strategic.shared.Incomes;
 import lore.strategic.shared.Relations;
 
@@ -69,7 +70,7 @@ public final class Economy {
 		for (Army a : w.armiesOf(r.id)) {
 			Armies.resize(w, a, Rounding.round250(a.size / (double) WorldTuning.HALF));
 		}
-		r.addStability(-WorldTuning.STABILITY_STEP);
+		Changes.tokens(w, r, EconomyTuning.BANKRUPTCY_TOKENS);
 		r.treasury = 0;
 		r.lastBankruptMonth = w.now();
 		w.stats.bankruptcies++;

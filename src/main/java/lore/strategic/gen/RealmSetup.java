@@ -117,7 +117,6 @@ final class RealmSetup {
 		if (r.kind == RealmKind.KINGDOM) {
 			r.generals.add(Persons.general(w, r.people).id);
 		}
-		r.stability = WorldTuning.START_STABILITY;
 		Incomes.assess(w, r);
 		r.treasury = WorldTuning.START_TREASURY_MONTHS * r.income;
 		r.manpower = (int) (WorldTuning.START_MANPOWER_SHARE * r.maxManpower);

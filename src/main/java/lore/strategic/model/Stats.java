@@ -17,6 +17,11 @@ public final class Stats {
 	/** Stage 1 spec b.11: rulers' deaths, pretenders, coups, and how civil wars ended. */
 	public int rulerDeaths, pretenders, coups, usurpations, pretendersFell, partitions;
 	/**
+	 * Stage 1 spec c.5: yearly samples of KINGDOMs and CITYs by step; edge losses, fallings-apart.
+	 */
+	public final long[] stepYears = new long[WorldTuning.STEP_MAX + 1];
+	public int edgeLosses, fallingsApart;
+	/**
 	 * By Law: months of crown realms, of those in civil war; ended reigns, their months,
 	 * depositions.
 	 */

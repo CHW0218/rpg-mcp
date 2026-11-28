@@ -121,14 +121,13 @@ public final class Revolts {
 	}
 
 	/**
-	 * A CITY if prosperity is at least 6, else a KINGDOM, with treasury 30, stability 1, manpower
-	 * at half its maximum and a truce of 120 months with the former owner; the province's
-	 * devastation falls to at most 40.
+	 * A CITY if prosperity is at least 6, else a KINGDOM, with treasury 30, manpower at half its
+	 * maximum and a truce of 120 months with the former owner; the province's devastation falls to
+	 * at most 40.
 	 */
 	private static void found(World w, Province p, Realm rebels, Realm oldOwner) {
 		RealmKind kind = p.prosperity >= ProvincesTuning.REBEL_CITY_PROSPERITY ? RealmKind.CITY : RealmKind.KINGDOM;
-		Realm r = Changes.foundRealm(w, kind, p, rebels, ProvincesTuning.REBEL_REALM_STABILITY,
-				ProvincesTuning.REBEL_REALM_TREASURY);
+		Realm r = Changes.foundRealm(w, kind, p, rebels, ProvincesTuning.REBEL_REALM_TREASURY);
 		p.devastation = Math.min(p.devastation, ProvincesTuning.REBEL_REALM_MAX_DEVASTATION);
 		Incomes.assess(w, r);
 		r.manpower = (int) (ProvincesTuning.REBEL_REALM_MANPOWER_SHARE * r.maxManpower);

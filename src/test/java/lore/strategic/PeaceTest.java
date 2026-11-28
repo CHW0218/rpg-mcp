@@ -46,7 +46,8 @@ class PeaceTest {
 		assertFalse(f.w.wars.contains(war));
 		assertTrue(attacker.underTruce(defender.id, f.w.month + 59));
 		assertFalse(attacker.underTruce(defender.id, f.w.month + 60));
-		assertEquals(-1, defender.stability);
+		assertEquals(-2, defender.tokens);
+		assertEquals(1, attacker.tokens);
 	}
 
 	@Test
@@ -82,8 +83,8 @@ class PeaceTest {
 		assertFalse(f.w.wars.contains(war));
 		Event.Peace peace = assertInstanceOf(Event.Peace.class, f.w.log.events().get(f.w.log.size() - 1));
 		assertEquals(Event.Terms.WHITE, peace.terms());
-		assertEquals(0, attacker.stability);
-		assertEquals(0, defender.stability);
+		assertEquals(0, attacker.tokens);
+		assertEquals(0, defender.tokens);
 	}
 
 	@Test

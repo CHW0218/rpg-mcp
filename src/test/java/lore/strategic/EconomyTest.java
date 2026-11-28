@@ -104,13 +104,12 @@ class EconomyTest {
 		Army large = f.army(r, 2750, 10);
 		Army small = f.army(r, 1000, 11);
 		r.treasury = -57;
-		r.stability = 1;
 
 		Economy.realm(f.w, r);
 
 		assertEquals(1250, large.size, "2750 less 5% is 2612; half, rounded down to a multiple of 250");
 		assertEquals(250, small.size, "1000 less 5% is 950; half is 475, rounded down to 250");
-		assertEquals(0, r.stability);
+		assertEquals(-3, r.tokens);
 		assertEquals(0, r.treasury);
 		assertEquals(f.w.month, r.lastBankruptMonth);
 		assertTrue(f.w.log.events().stream().anyMatch(e -> e instanceof Event.Bankrupt));
@@ -125,7 +124,7 @@ class EconomyTest {
 		Economy.realm(f.w, r);
 
 		assertEquals(-60, r.treasury, "treasury must fall below -6 x base income");
-		assertEquals(0, r.stability);
+		assertEquals(0, r.tokens);
 	}
 
 	@Test
@@ -138,13 +137,13 @@ class EconomyTest {
 
 		Economy.realm(f.w, r);
 		assertEquals(-60, r.treasury);
-		assertEquals(0, r.stability);
+		assertEquals(0, r.tokens);
 
 		f.w.month = 501;
 		r.treasury = -200;
 		Economy.realm(f.w, r);
 		assertEquals(0, r.treasury, "121 months on, the realm can go bankrupt again");
-		assertEquals(-1, r.stability);
+		assertEquals(-3, r.tokens);
 	}
 
 	@Test

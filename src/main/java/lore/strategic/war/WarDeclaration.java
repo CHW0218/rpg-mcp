@@ -38,11 +38,11 @@ public final class WarDeclaration {
 	}
 
 	/**
-	 * The requirements to declare: past the opening peace, not in regency, stability at least 0,
+	 * The requirements to declare: past the opening peace, not in regency, step at least 2,
 	 * exhaustion below 3, treasury at least 3 x upkeep, not already in a war, and no horde to face.
 	 */
 	static boolean fit(World w, Realm r) {
-		return w.month >= WarTuning.OPENING_PEACE_MONTHS && !r.regency && r.stability >= WarTuning.WAR_MIN_STABILITY
+		return w.month >= WarTuning.OPENING_PEACE_MONTHS && !r.regency && r.step >= WarTuning.WAR_MIN_STEP
 				&& r.exhaustion < WarTuning.WAR_MAX_EXHAUSTION
 				&& r.treasury >= WarTuning.WAR_UPKEEP_MONTHS * Incomes.upkeep(w, r) && !Relations.inWar(w, r.id)
 				&& !Relations.facesHorde(w, r);

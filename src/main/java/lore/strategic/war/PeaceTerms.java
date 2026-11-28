@@ -9,7 +9,6 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
-import lore.strategic.model.WorldTuning;
 import lore.strategic.shared.Borders;
 import lore.strategic.shared.Changes;
 import lore.strategic.shared.Realms;
@@ -167,8 +166,8 @@ public final class PeaceTerms {
 
 	/**
 	 * On any peace: occupied provinces return to their owners, sieges between the sides end, every
-	 * pair across the sides takes a truce, the loser's stability falls, leaders remember the allies
-	 * who fought, and company war contracts end.
+	 * pair across the sides takes a truce, the loser loses 2 tokens and the winner gains 1 (stage 1
+	 * spec c.2), leaders remember the allies who fought, and company war contracts end.
 	 */
 	private static void conclude(World w, War war, Realm loser) {
 		Wars.end(w, war);
@@ -180,9 +179,11 @@ public final class PeaceTerms {
 			}
 		}
 		if (loser != null) {
-			loser.addStability(-WorldTuning.STABILITY_STEP);
+			Realm winner = w.realm(loser.id == war.attacker ? war.defender : war.attacker);
+			Changes.tokens(w, loser, WarTuning.LOST_WAR_TOKENS);
+			Changes.tokens(w, winner, WarTuning.WON_WAR_TOKENS);
 			loser.warsLost++;
-			w.realm(loser.id == war.attacker ? war.defender : war.attacker).warsWon++;
+			winner.warsWon++;
 		}
 		for (int ally : war.attackerAllies) {
 			w.realm(war.attacker).addModifier(ally, ModKind.HELPED_IN_WAR);

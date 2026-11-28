@@ -5,7 +5,7 @@ import lore.strategic.model.Event;
 import lore.strategic.model.World;
 import lore.strategic.shared.Names;
 
-/** The chronicle's templates, verbatim from spec 12 and 16 and stage 1 spec b.10. */
+/** The chronicle's templates, verbatim from spec 12 and 16 and stage 1 spec b.10 and c.5. */
 final class ChronicleText {
 	private final World w;
 	/** The month of the event being rendered; realms are named as they were then. */
@@ -89,6 +89,12 @@ final class ChronicleText {
 		case Event.GreatIncursion x -> "Three hordes came down at once.";
 		case Event.LostToWild x -> province(x.province()) + " was lost to the wild.";
 		case Event.Coalition x -> realm(x.realm()) + " took the field against " + realm(x.aggressor()) + ".";
+		case Event.Rose x -> realm(x.realm()) + " grew in strength.";
+		case Event.Waned x -> realm(x.realm()) + " weakened.";
+		case Event.EdgeLeft x ->
+			x.freeTown() ? province(x.province()) + " broke from " + realm(x.from()) + " and stood alone."
+					: province(x.province()) + " went over to " + realm(x.to()) + ".";
+		case Event.FellApart x -> realm(x.realm()) + " fell apart. " + x.provinces() + " provinces went their own way.";
 		case Event.Crowned x -> w.realm(x.realm()).formerName + " took a crown as " + w.realm(x.realm()).name + ".";
 		};
 	}

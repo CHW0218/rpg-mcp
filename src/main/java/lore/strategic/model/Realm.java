@@ -41,7 +41,11 @@ public final class Realm {
 	/** Max manpower and monthly income, as last computed by the economy (spec 5.2). */
 	public int maxManpower;
 	public int income;
-	public int stability;
+	/** Stage 1 spec c.1: the step (1..5), the tokens toward the next, counted age in years. */
+	public int step = WorldTuning.MIDDLE_STEP;
+	public int tokens;
+	public int countedAge;
+	public boolean pastPeak;
 	public double exhaustion;
 	public final Policy[] policy = new Policy[WorldTuning.PEOPLES];
 	public final List<OpinionMod> modifiers = new ArrayList<>();
@@ -95,8 +99,28 @@ public final class Realm {
 		return end != null && month < end;
 	}
 
-	public void addStability(int delta) {
-		stability = Math.clamp(stability + delta, WorldTuning.STABILITY_MIN, WorldTuning.STABILITY_MAX);
+	/**
+	 * Adds tokens; at +5 or -5 the step moves by one, tokens return to 0 and the counted age
+	 * halves. At step 5 tokens stop at +4. At step 1 they stop at -5, which Cohesion reads as
+	 * falling apart. Returns the change of step.
+	 */
+	public int addTokens(int n) {
+		tokens += n;
+		int change = tokens >= WorldTuning.STEP_TOKENS ? 1 : tokens <= -WorldTuning.STEP_TOKENS ? -1 : 0;
+		if (change > 0 && step == WorldTuning.STEP_MAX) {
+			tokens = WorldTuning.STEP_TOKENS - 1;
+			return 0;
+		}
+		if (change < 0 && step == WorldTuning.STEP_MIN) {
+			tokens = -WorldTuning.STEP_TOKENS;
+			return 0;
+		}
+		if (change != 0) {
+			step += change;
+			tokens = 0;
+			countedAge /= WorldTuning.HALF;
+		}
+		return change;
 	}
 
 	public void addExhaustion(double delta) {

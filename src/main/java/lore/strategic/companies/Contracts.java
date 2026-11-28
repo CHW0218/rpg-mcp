@@ -110,8 +110,7 @@ public final class Contracts {
 			return;
 		}
 		Realm sponsor = w.realm(k.sponsor);
-		Realm r = Changes.foundRealm(w, RealmKind.KINGDOM, p, c, CompaniesTuning.COMPANY_REALM_STABILITY,
-				CompaniesTuning.COMPANY_REALM_TREASURY);
+		Realm r = Changes.foundRealm(w, RealmKind.KINGDOM, p, c, CompaniesTuning.COMPANY_REALM_TREASURY);
 		if (sponsor != null && sponsor.alive && Wars.canAlly(sponsor)) {
 			Wars.ally(w, r.id, sponsor.id);
 		}

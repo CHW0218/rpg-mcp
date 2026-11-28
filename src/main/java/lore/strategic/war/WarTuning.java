@@ -20,10 +20,13 @@ public final class WarTuning {
 	public static final int AGGRESSION_RANGE = 3;
 	public static final double COALITION_MAX_OPINION = -50, COALITION_CHANCE = 0.5;
 
+	// Stage 1 spec c.2: the tokens of a war's end
+	public static final int LOST_WAR_TOKENS = -2, WON_WAR_TOKENS = 1;
+
 	// 7.2 KINGDOM and CITY acts
 	public static final int OPENING_PEACE_MONTHS = 24;
 	public static final int WAR_RECRUIT_UPKEEP_MONTHS = 3, HIRE_MIN_TREASURY = 100, HIRE_RANGE = 4;
-	public static final int WAR_MIN_STABILITY = 0, WAR_UPKEEP_MONTHS = 3;
+	public static final int WAR_MIN_STEP = 2, WAR_UPKEEP_MONTHS = 3;
 	public static final double WAR_MAX_EXHAUSTION = 3.0;
 	public static final int SUBJUGATE_PROSPERITY_RATIO = 3;
 	public static final double SUBJUGATE_MAX_OPINION = 0;

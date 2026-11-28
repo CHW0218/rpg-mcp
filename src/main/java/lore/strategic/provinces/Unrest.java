@@ -54,15 +54,16 @@ public final class Unrest {
 	}
 
 	/**
-	 * devastation/20 + oppressed/20 + 0.5 x dist + exhaustion/4 - 2 x stability - 2 - aftermath - 3
-	 * if a friendly army of at least 1000 is present.
+	 * devastation/20 + oppressed/20 + 0.5 x dist + exhaustion/4 - 2 x (step - 3) - 2 - aftermath -
+	 * 3 if a friendly army of at least 1000 is present.
 	 */
 	public static double pressure(World w, Province p, Realm owner, int dist) {
 		double pressure = p.devastation / ProvincesTuning.UNREST_DEVASTATION_DIVISOR
 				+ oppressedShare(p, owner) / ProvincesTuning.UNREST_OPPRESSED_DIVISOR
 				+ ProvincesTuning.UNREST_DISTANCE_FACTOR * dist
 				+ owner.exhaustion / ProvincesTuning.UNREST_EXHAUSTION_DIVISOR
-				- ProvincesTuning.UNREST_STABILITY_FACTOR * owner.stability + ProvincesTuning.UNREST_BASE - p.aftermath;
+				- ProvincesTuning.UNREST_STEP_FACTOR * (owner.step - ProvincesTuning.UNREST_NEUTRAL_STEP)
+				+ ProvincesTuning.UNREST_BASE - p.aftermath;
 		return garrisoned(w, p, owner) ? pressure - ProvincesTuning.UNREST_GARRISON : pressure;
 	}
 

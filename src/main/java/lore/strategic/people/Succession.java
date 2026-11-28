@@ -120,6 +120,7 @@ public final class Succession {
 		if (p.house != r.house) {
 			r.kin.clear();
 			r.house = p.house;
+			r.pastPeak = false;
 		}
 		r.reignStart = w.now();
 		r.warsWon = 0;

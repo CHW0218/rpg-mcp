@@ -17,8 +17,8 @@ import lore.strategic.shared.Names;
 import lore.strategic.shared.Realms;
 
 /**
- * People in power, pretenders, the stability of realms, and their fall and crowning (spec 4 step
- * 10, 17.4; stage 1 spec step (b)).
+ * People in power, pretenders, the cohesion of realms, and their fall and crowning (spec 4 step 10,
+ * 17.4; stage 1 spec step (b)).
  */
 public final class PeopleModule implements Module {
 	@Override
@@ -29,7 +29,7 @@ public final class PeopleModule implements Module {
 	@Override
 	public void install(Registry r) {
 		r.yearly(YearPhase.PEOPLE, Court::yearly);
-		r.yearly(YearPhase.STABILITY, Stability::yearly);
+		r.yearly(YearPhase.STABILITY, Cohesion::yearly);
 		r.monthly(Phase.REALMS, Pretenders::monthly);
 		r.monthly(Phase.REALMS, PeopleModule::deaths);
 		r.on(Event.RealmFounded.class, (w, e) -> Succession.founded(w, w.realm(e.realm())));

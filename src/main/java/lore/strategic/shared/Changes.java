@@ -20,6 +20,7 @@ public final class Changes {
 	public static void owner(World w, Province p, int realm) {
 		Realm old = w.realm(p.owner);
 		p.owner = realm;
+		p.ownerSince = w.now();
 		p.controller = realm;
 		p.siege = null;
 		if (old != null) {
@@ -73,20 +74,25 @@ public final class Changes {
 	/**
 	 * Replaces a rebel realm (spec 6.2) or company (spec 9.2) by a new KINGDOM or CITY on the
 	 * province: its leader becomes ruler, its army the realm's army, its people the realm's primary
-	 * people. The realm starts with a core on the province and no manpower.
+	 * people. With no founders (a free town, stage 1 spec c.4) the people is the province's
+	 * majority and the ruler a new person. The realm starts at step 4 with a core on the province
+	 * and no manpower.
 	 */
-	public static Realm foundRealm(World w, RealmKind kind, Province p, Realm founders, int stability, int treasury) {
-		Realm r = w.newRealm(kind, founders.people);
+	public static Realm foundRealm(World w, RealmKind kind, Province p, Realm founders, int treasury) {
+		Realm r = w.newRealm(kind, founders == null ? p.majority() : founders.people);
 		r.name = Names.landed(kind, p.name);
-		r.stability = stability;
+		r.step = WorldTuning.NEW_REALM_STEP;
 		r.treasury = treasury;
-		for (Army a : w.armiesOf(founders.id)) {
-			a.realm = r.id;
-			a.leader = World.NONE;
-			a.clearOrders();
+		Person leader = null;
+		if (founders != null) {
+			for (Army a : w.armiesOf(founders.id)) {
+				a.realm = r.id;
+				a.leader = World.NONE;
+				a.clearOrders();
+			}
+			leader = w.person(founders.ruler);
+			endRealm(w, founders);
 		}
-		Person leader = w.person(founders.ruler);
-		endRealm(w, founders);
 		owner(w, p, r.id);
 		r.capital = p.id;
 		p.cores.add(r.id);
@@ -152,6 +158,14 @@ public final class Changes {
 			if (other.company != null && other.company.sponsor == r.id) {
 				other.company.sponsor = World.NONE;
 			}
+		}
+	}
+
+	/** Adds tokens to a realm and logs a change of step (stage 1 spec c.2, c.5). */
+	public static void tokens(World w, Realm r, int n) {
+		int change = r.addTokens(n);
+		if (change != 0) {
+			w.log(change > 0 ? new Event.Rose(w.now(), r.id) : new Event.Waned(w.now(), r.id));
 		}
 	}
 

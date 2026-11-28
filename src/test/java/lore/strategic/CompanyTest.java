@@ -67,7 +67,7 @@ class CompanyTest {
 		assertEquals(leader, founded.ruler);
 		assertEquals(company.people, founded.people);
 		assertEquals(founded.id, army.realm);
-		assertEquals(1, founded.stability);
+		assertEquals(4, founded.step);
 		assertTrue(waste.cores.contains(founded.id));
 	}
 

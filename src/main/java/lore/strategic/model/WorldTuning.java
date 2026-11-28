@@ -28,7 +28,6 @@ public final class WorldTuning {
 	public static final int UNREST_MAX = 100;
 	public static final int FORT_MAX = 3;
 	public static final int ADULT_AGE = 16;
-	public static final int STABILITY_MIN = -3, STABILITY_MAX = 3;
 	public static final double EXHAUSTION_MAX = 20.0;
 	public static final int MAX_ALLIANCES = 2;
 	public static final int STAT_DIE = 4, STAT_OFFSET = 2, STAT_MAX = 6;
@@ -62,7 +61,7 @@ public final class WorldTuning {
 	public static final int START_LEGITIMACY = 50, START_LEGITIMACY_DIE = 20;
 	public static final int AMBITION_DIE = 4, AMBITION_OFFSET = 1;
 	public static final int GENERAL_MIL_DIE = 6, GENERAL_BASE_AGE = 25, GENERAL_AGE_DIE = 15;
-	public static final int START_STABILITY = 1, START_TREASURY_MONTHS = 6;
+	public static final int START_TREASURY_MONTHS = 6;
 	public static final double START_MANPOWER_SHARE = 0.6;
 	public static final int UNITE_MIN_PROVINCES = 2, UNITE_RANGE = 2;
 	public static final double NAME_MID_CHANCE = 0.5;
@@ -76,8 +75,11 @@ public final class WorldTuning {
 	public static final double PRICE_INCOME_FACTOR = 0.2, CITY_INCOME_FACTOR = 1.5;
 	public static final double REACH_MIN = 0.5, REACH_PER_STEP = 0.06;
 	public static final int DETACHED_DISTANCE = 2;
-	public static final int STABILITY_STEP = 1;
 	public static final int MANPOWER_PER_PROSPERITY = 250;
+
+	// Stage 1 spec c.1 The step and the tokens, c.3 max manpower
+	public static final int STEP_MIN = 1, STEP_MAX = 5, MIDDLE_STEP = 3, NEW_REALM_STEP = 4, STEP_TOKENS = 5;
+	public static final double MANPOWER_STEP_BASE = 0.8, MANPOWER_PER_STEP = 0.1;
 
 	// 17.2 Devastation
 	public static final int DEVASTATION_HIGH = 50;

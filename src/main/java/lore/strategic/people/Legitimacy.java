@@ -38,7 +38,7 @@ public final class Legitimacy {
 		r.legitimacy = carried + how.base - (young ? PeopleTuning.YOUNG_RULER_PENALTY : 0);
 	}
 
-	/** One yearly step toward the target of b.4. */
+	/** One yearly step toward the target of b.4, which gains 5 x (step - 3) (stage 1 spec c.3). */
 	public static void yearly(World w, Realm r) {
 		int years = (w.now() - r.reignStart) / WorldTuning.MONTHS_PER_YEAR;
 		long adults = r.kin.stream().filter(id -> w.person(id).age(w.now()) >= WorldTuning.ADULT_AGE).count();
@@ -49,7 +49,8 @@ public final class Legitimacy {
 				+ PeopleTuning.PER_WAR
 						* (Math.min(r.warsWon, PeopleTuning.MAX_WARS) - Math.min(r.warsLost, PeopleTuning.MAX_WARS))
 				- (r.regency ? PeopleTuning.REGENCY_PENALTY : 0)
-				- (r.exhaustion >= PeopleTuning.WEARY_EXHAUSTION ? PeopleTuning.WEARY_PENALTY : 0);
+				- (r.exhaustion >= PeopleTuning.WEARY_EXHAUSTION ? PeopleTuning.WEARY_PENALTY : 0)
+				+ PeopleTuning.LEGITIMACY_PER_STEP * (r.step - WorldTuning.MIDDLE_STEP);
 		r.legitimacy = Relaxation.step(r.legitimacy, Math.clamp(target, 0, PeopleTuning.LEGITIMACY_MAX),
 				PeopleTuning.LEGITIMACY_STEPS);
 	}

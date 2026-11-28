@@ -18,7 +18,7 @@ public final class ProvincesTuning {
 	// 17.3 Unrest and risings
 	public static final double UNREST_DEVASTATION_DIVISOR = 20.0, UNREST_OPPRESSED_DIVISOR = 20.0;
 	public static final double UNREST_DISTANCE_FACTOR = 0.5, UNREST_EXHAUSTION_DIVISOR = 4.0;
-	public static final double UNREST_STABILITY_FACTOR = 2.0, UNREST_BASE = -2.0;
+	public static final double UNREST_STEP_FACTOR = 2.0, UNREST_NEUTRAL_STEP = 2, UNREST_BASE = -2.0;
 	public static final double UNREST_GARRISON = 3.0, UNREST_TARGET_FACTOR = 20.0, UNREST_MONTHS = 12.0;
 	public static final int GARRISON_SIZE = 1000;
 	public static final double RISING_CHANCE = 0.02;
@@ -26,7 +26,7 @@ public final class ProvincesTuning {
 	public static final int REBEL_SIZE_PER_PROSPERITY = 300, REBEL_MIL_DIE = 4;
 	public static final int REBEL_HOLD_MONTHS = 12, REBEL_CITY_PROSPERITY = 6;
 	public static final int WILD_LOSS_DEVASTATION = 40;
-	public static final int REBEL_REALM_STABILITY = 1, REBEL_REALM_TREASURY = 30, REBEL_REALM_MAX_DEVASTATION = 40;
+	public static final int REBEL_REALM_TREASURY = 30, REBEL_REALM_MAX_DEVASTATION = 40;
 	public static final double REBEL_REALM_MANPOWER_SHARE = 0.5;
 	public static final int REBEL_TRUCE_MONTHS = 120;
 

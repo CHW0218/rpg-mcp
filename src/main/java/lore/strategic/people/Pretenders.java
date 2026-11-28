@@ -70,7 +70,10 @@ public final class Pretenders {
 		}
 	}
 
-	/** One roll of b.6 by a realm not in crisis that has a candidate: a civil war, or a coup. */
+	/**
+	 * One roll of b.6 by a realm not in crisis that has a candidate: a civil war, or a coup. The
+	 * chance is multiplied by 1.5 at step 2 and 2 at step 1 (stage 1 spec c.3).
+	 */
 	public static void roll(World w, Realm r, double chance, boolean atDeath) {
 		Person candidate = inCrisis(w, r) ? null : candidate(w, r);
 		if (candidate == null) {
@@ -78,7 +81,7 @@ public final class Pretenders {
 		}
 		int hazard = atDeath ? 0 : 1;
 		w.stats.rolls[hazard]++;
-		if (!w.dice.chance(chance)) {
+		if (!w.dice.chance(chance * PeopleTuning.PRETENDER_FACTOR[r.step])) {
 			return;
 		}
 		w.stats.fired[hazard]++;
@@ -116,6 +119,7 @@ public final class Pretenders {
 		Realm party = w.newRealm(RealmKind.KINGDOM, r.people);
 		party.name = "the party of " + pretender.name;
 		party.pretenderOf = r.id;
+		party.step = WorldTuning.NEW_REALM_STEP;
 		for (Province p : taken) {
 			Changes.owner(w, p, party.id);
 			p.cores.add(party.id);

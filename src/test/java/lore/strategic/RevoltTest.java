@@ -23,14 +23,13 @@ class RevoltTest {
 	private static final int TOWN = 10;
 
 	/**
-	 * Stability -3 and devastation 100 hold unrest at 100, where the monthly chance of a rising is
-	 * 0.02.
+	 * Step 1 and devastation 100 hold unrest at 100, where the monthly chance of a rising is 0.02.
 	 */
 	@Test
 	void aRisingRaisesRebels() {
 		Fixture f = new Fixture();
 		Realm owner = f.kingdom(0, 40, TOWN);
-		owner.stability = -3;
+		owner.step = 1;
 		Province town = f.province(TOWN);
 		town.devastation = 100;
 		town.unrest = 100;
@@ -67,7 +66,7 @@ class RevoltTest {
 	void noNewRisingStartsWhileTheRebelsAreInTheField() {
 		Fixture f = new Fixture();
 		Realm owner = f.kingdom(0, TOWN);
-		owner.stability = -3;
+		owner.step = 1;
 		Province town = f.province(TOWN);
 		Revolts.rise(f.w, town, owner);
 		town.devastation = 100;
@@ -125,9 +124,9 @@ class RevoltTest {
 		assertEquals(founded.id, town.controller);
 		assertEquals(leader, founded.ruler);
 		assertEquals(founded.id, army.realm);
-		assertEquals(1, founded.stability);
+		assertEquals(4, founded.step);
 		assertEquals(30, founded.treasury);
-		assertEquals(625, founded.manpower, "half of 250 x prosperity 5");
+		assertEquals(687, founded.manpower, "half of 250 x prosperity 5 x 1.1 at step 4");
 		assertEquals(40, town.devastation, "devastation is reduced to at most 40");
 		assertTrue(town.cores.contains(owner.id), "the old owner keeps its core");
 		assertTrue(town.cores.contains(founded.id));

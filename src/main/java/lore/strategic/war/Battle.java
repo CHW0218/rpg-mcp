@@ -32,9 +32,9 @@ public final class Battle {
 		boolean firstDefends = defends(w, p, first, second);
 		BattleSide attacker = firstDefends ? second : first;
 		BattleSide defender = firstDefends ? first : second;
-		int attack = w.dice.d(WorldTuning.BATTLE_DIE) + attacker.mil();
-		int defence = w.dice.d(WorldTuning.BATTLE_DIE) + defender.mil() + p.terrain.defence()
-				+ (defender.controls(w, p) ? p.fort : 0);
+		int attack = w.dice.d(WorldTuning.BATTLE_DIE) + attacker.mil() + cohesion(w, war, attacker);
+		int defence = w.dice.d(WorldTuning.BATTLE_DIE) + defender.mil() + cohesion(w, war, defender)
+				+ p.terrain.defence() + (defender.controls(w, p) ? p.fort : 0);
 		BattleResult result = BattleResult.of(attack + BattleMath.edge(attacker.size, defender.size) - defence);
 		for (Army a : attacker.armies) {
 			a.lastBattle = w.month;
@@ -67,6 +67,12 @@ public final class Battle {
 			rout(w, result.attackerWon() ? defender : attacker);
 		}
 		return result;
+	}
+
+	/** Step - 3 of the side's leader realm: in a War, the leader of its side (stage 1 spec c.3). */
+	private static int cohesion(World w, War war, BattleSide side) {
+		int realm = war == null ? side.realm : war.onAttackerSide(side.realm) ? war.attacker : war.defender;
+		return w.realm(realm).step - WorldTuning.MIDDLE_STEP;
 	}
 
 	private static boolean defends(World w, Province p, BattleSide a, BattleSide b) {

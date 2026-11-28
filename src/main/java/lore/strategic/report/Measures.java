@@ -1,11 +1,13 @@
 package lore.strategic.report;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import lore.strategic.model.Grid;
 import lore.strategic.model.Law;
 import lore.strategic.model.Province;
+import lore.strategic.model.Realm;
 import lore.strategic.model.Stats;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
@@ -33,6 +35,9 @@ public final class Measures {
 			}
 		}
 		s.devastatedShareSum += (double) devastated / Grid.SIZE;
+		for (Realm r : w.landed()) {
+			s.stepYears[r.step]++;
+		}
 		int[] size = new int[w.realms.size()];
 		int held = 0;
 		for (Province p : w.provinces) {
@@ -95,7 +100,7 @@ public final class Measures {
 		return out;
 	}
 
-	/** The measures of stage 1 spec b.11, which have no target. */
+	/** The measures of stage 1 spec b.11 and c.5, which have no target. */
 	private static void people(World w, double years, List<Measurement> out) {
 		Stats s = w.stats;
 		double century = WorldTuning.CENTURY_YEARS / years;
@@ -124,6 +129,13 @@ public final class Measures {
 			out.add(untargeted(roll + ", made", s.rolls[i]));
 			out.add(untargeted(roll + ", fired", s.fired[i]));
 		}
+		long realmYears = Arrays.stream(s.stepYears).sum();
+		for (int step = WorldTuning.STEP_MIN; step <= WorldTuning.STEP_MAX; step++) {
+			out.add(untargeted("realm-years at step " + step + " (%)",
+					realmYears == 0 ? 0 : WorldTuning.PERCENT * s.stepYears[step] / realmYears));
+		}
+		out.add(untargeted("edge losses per century", s.edgeLosses * century));
+		out.add(untargeted("fallings-apart per century", s.fallingsApart * century));
 	}
 
 	private static Measurement untargeted(String name, double value) {

@@ -47,10 +47,16 @@ public final class PeopleTuning {
 	public static final double USURPED_DEATH = 0.5, FALLEN_PRETENDER_DEATH = 0.6, VICTORY_LEGITIMACY = 15;
 	public static final double COUP_SUCCESS = 0.5, COUP_RULER_DEATH = 0.5;
 
-	// 17.4 Stability as revised by b.9 item 2, and 11.3 Policy toward peoples
-	public static final int STABILITY_BASE = 1, STABILITY_MIN_ADM = 4;
-	public static final int STABILITY_FREE_PROVINCES = 8, STABILITY_PROVINCES_PER_STEP = 4;
-	public static final double STABILITY_MIN_LEGITIMACY = 60;
-	public static final double STABILITY_WEARY_EXHAUSTION = 8.0, STABILITY_MOVE_CHANCE = 0.5;
-	public static final int STABILITY_BANKRUPT_MONTHS = 120;
+	// c.2 The yearly ranking and c.4 the edge; "by step" arrays are indexed by step, 0 unused
+	public static final double STRENGTH_LEGITIMACY_DIVISOR = 20, STRENGTH_THREAT = 5;
+	public static final double STRENGTH_BORDER = 3, BURDEN_PER_GAIN = 4, BURDEN_AGE_DIVISOR = 15;
+	public static final int GAINED_MONTHS = 120, PEAK_PROVINCES = 8;
+	public static final int RANK_MIN_REALMS = 3, RANK_PARTS = 3, RANK_TOKEN = 1;
+	public static final double TOKEN_CHANCE = 0.35;
+	public static final double[] EDGE_CHANCE = {0, 0.08, 0.03, 0, 0, 0}; // by step
+	public static final int EDGE_DISTANCE = 2, FALL_CRISIS_MONTHS = 240, FREE_TOWN_TREASURY = 0;
+
+	// c.3 What the step does
+	public static final double LEGITIMACY_PER_STEP = 5;
+	public static final double[] PRETENDER_FACTOR = {0, 2, 1.5, 1, 1, 1}; // by step
 }

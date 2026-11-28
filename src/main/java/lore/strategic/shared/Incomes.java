@@ -30,7 +30,7 @@ public final class Incomes {
 
 	/**
 	 * Sets the realm's income and max manpower from its paying provinces, each weighted by its
-	 * reach.
+	 * reach; max manpower is multiplied by 0.8 + 0.1 x (step - 1) (stage 1 spec c.3).
 	 */
 	public static void assess(World w, Realm r) {
 		if (!r.kind.landed()) {
@@ -49,7 +49,9 @@ public final class Incomes {
 		}
 		double factor = r.kind == RealmKind.CITY ? WorldTuning.CITY_INCOME_FACTOR : 1.0;
 		r.income = (int) Math.floor(income * factor);
-		r.maxManpower = (int) Math.floor(WorldTuning.MANPOWER_PER_PROSPERITY * prosperity);
+		double cohesion = WorldTuning.MANPOWER_STEP_BASE
+				+ WorldTuning.MANPOWER_PER_STEP * (r.step - WorldTuning.STEP_MIN);
+		r.maxManpower = (int) Math.floor(WorldTuning.MANPOWER_PER_PROSPERITY * prosperity * cohesion);
 	}
 
 	/**

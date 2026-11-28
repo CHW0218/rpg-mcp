@@ -12,7 +12,6 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.WorldTuning;
-import lore.strategic.people.Stability;
 import lore.strategic.provinces.Devastation;
 import lore.strategic.provinces.Unrest;
 import lore.strategic.shared.Armies;
@@ -38,7 +37,6 @@ class LoopTest {
 	void aloneAtPeaceARealmSettles() {
 		Fixture f = new Fixture();
 		Realm r = f.kingdom(0, 11, 10, 12, 3, 19);
-		r.stability = 1;
 		f.army(r, 3000, 11);
 
 		for (int month = 0; month < 50 * WorldTuning.MONTHS_PER_YEAR; month++) {
@@ -143,20 +141,6 @@ class LoopTest {
 	}
 
 	/**
-	 * The two rulers are alike: adults of legitimacy 0 and adm 0, so the small realm's target is 1;
-	 * 13 provinces lower it by floor(5 / 4) (stage 1 spec b.9 item 2).
-	 */
-	@Test
-	void sizeLowersTheStabilityTarget() {
-		Fixture f = new Fixture();
-		Realm small = f.kingdom(0, 0, 1, 2, 3);
-		Realm large = f.kingdom(0, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29);
-
-		assertEquals(1, Stability.target(f.w, small));
-		assertEquals(Stability.target(f.w, small) - 1, Stability.target(f.w, large));
-	}
-
-	/**
 	 * Provinces 8 to 13 lie in a row; 8 is the capital and 13 is five steps from it (b.9 item 1).
 	 */
 	@Test
@@ -177,22 +161,21 @@ class LoopTest {
 	}
 
 	/**
-	 * Stability -3 and devastation 100 hold the target at 100; stability 0 and devastation 90 hold
-	 * it at 50.
+	 * Step 1 and devastation 100 hold the target at 100; step 2 and devastation 90 hold it at 50.
 	 */
 	@Test
 	void theDiceDecideARisingAtTheMonthlyChance() {
-		assertTrue(risesWith(-3, 100, 100, 0.0199));
-		assertFalse(risesWith(-3, 100, 100, 0.02));
-		assertTrue(risesWith(0, 90, 50, 0.0049));
-		assertFalse(risesWith(0, 90, 50, 0.005));
-		assertFalse(risesWith(3, 0, 0, 0.0), "at unrest 0 a province never rises");
+		assertTrue(risesWith(1, 100, 100, 0.0199));
+		assertFalse(risesWith(1, 100, 100, 0.02));
+		assertTrue(risesWith(2, 90, 50, 0.0049));
+		assertFalse(risesWith(2, 90, 50, 0.005));
+		assertFalse(risesWith(5, 0, 0, 0.0), "at unrest 0 a province never rises");
 	}
 
-	private static boolean risesWith(int stability, double devastation, double unrest, double draw) {
+	private static boolean risesWith(int step, double devastation, double unrest, double draw) {
 		Fixture f = new Fixture();
 		Realm owner = f.kingdom(0, TOWN);
-		owner.stability = stability;
+		owner.step = step;
 		Province town = f.province(TOWN);
 		town.devastation = devastation;
 		town.unrest = unrest;

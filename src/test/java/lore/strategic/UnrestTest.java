@@ -9,9 +9,9 @@ import lore.strategic.provinces.Unrest;
 import org.junit.jupiter.api.Test;
 
 /**
- * Spec 17.3: pressure = devastation/20 + oppressed/20 + 0.5 x dist + exhaustion/4 - 2 x stability -
- * 2 - aftermath - (3 if a friendly army of at least 1000 is present); target = clamp(20 x pressure,
- * 0, 100); unrest moves a twelfth of the way to the target each month.
+ * Spec 17.3: pressure = devastation/20 + oppressed/20 + 0.5 x dist + exhaustion/4 - 2 x (step - 2)
+ * - 2 - aftermath - (3 if a friendly army of at least 1000 is present); target = clamp(20 x
+ * pressure, 0, 100); unrest moves a twelfth of the way to the target each month.
  */
 class UnrestTest {
 	private static final int TOWN = 10;
@@ -20,9 +20,9 @@ class UnrestTest {
 	void aQuietProvinceOfAStableRealm() {
 		Fixture f = new Fixture();
 		Realm owner = f.kingdom(0, 40, TOWN);
-		owner.stability = 1;
+		owner.step = 3;
 
-		assertEquals(-4.0, Unrest.pressure(f.w, f.province(TOWN), owner, 0), "-2 x 1 - 2");
+		assertEquals(-4.0, Unrest.pressure(f.w, f.province(TOWN), owner, 0), "-2 x (3 - 2) - 2");
 		assertEquals(0.0, Unrest.target(f.w, f.province(TOWN), owner, 0));
 	}
 
@@ -35,7 +35,7 @@ class UnrestTest {
 		town.peoples[0] = 75;
 		town.peoples[1] = 25;
 		owner.policy[1] = Policy.OPPRESSED;
-		owner.stability = -1;
+		owner.step = 1;
 		owner.exhaustion = 6;
 
 		assertEquals(5.75, Unrest.pressure(f.w, town, owner, 2), 1e-9, "40/20 + 25/20 + 0.5 x 2 + 6/4 + 2 - 2");
@@ -46,6 +46,7 @@ class UnrestTest {
 	void aGarrisonAndTheAftermathOfARisingLowerThePressure() {
 		Fixture f = new Fixture();
 		Realm owner = f.kingdom(0, 40, TOWN);
+		owner.step = 2;
 		Province town = f.province(TOWN);
 		town.devastation = 100;
 		town.peoples[0] = 0;
@@ -63,7 +64,7 @@ class UnrestTest {
 	@Test
 	void unrestMovesATwelfthOfTheWayToItsTargetEachMonth() {
 		Fixture f = new Fixture();
-		f.kingdom(0, 40, 41);
+		f.kingdom(0, 40, 41).step = 2;
 		Province town = f.province(41);
 		town.devastation = 60;
 		town.unrest = 6;
