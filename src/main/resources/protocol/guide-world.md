@@ -13,6 +13,9 @@ the clock passes. You do not decide what happens in it; you tell what the party 
   camp), set `adventure.region` to the town it lies in, or a deep-wild province by name; it is
   placed there. Once a world exists, setup will not validate an opening location outside it.
 - If no world was generated, one is created when the setup is committed.
+- On a generated world, `adventure.factions`, `world_events`, `locations` and `world_map` are refused:
+  the world's living realms become the factions (rewritten as they change), its provinces and
+  places the locations, its map the region map. Premise, goal, tone, notes and seeds are yours.
 - The campaign opens on the world the summary described: Day 1 is the first day of the summary's
   month, and the world's next month runs when the clock crosses that month's end. `here` gives the
   world's `date` (`Y200 M12 D1`). At commit the engine's calendar is set so that Day 1 falls on
@@ -61,27 +64,38 @@ the clock passes. You do not decide what happens in it; you tell what the party 
   12): lairs, troubles (bandits, beasts, feuds), escorts, the town watch, realms hiring, sieges,
   civil wars, unrest, uneasy courts, old sites to delve and the deep wild next door. Paid work
   says `who` pays, `pay` in coin and the `terms` (`bounty`, `wage per day`); a site to delve says
-  its `worth`. A lead is an offer, not a quest the party must take. When the party takes one up,
-  write it as a quest in the engine with the real names and pay.
-- Work is paid through deeds. `settle {province, trouble, how?}` ends a trouble (`how` names the
-  side taken in a feud); `wage {realm, coin, for?}` pays the party from a realm's treasury, at
-  most 60 coin a month. `clear_lair` pays its bounty when the lair is gone. The result's
-  `pay: {coin, from}` is what the payer hands over: grant that coin in the engine. Merchants and
-  towns pay from no treasury: grant their coin without a deed.
-- `world:ACT {deed, ...}` records what the party did to the world: `clear_lair {province}`,
-  `slay {person}` (name or person:N), `pay {realm, coin}`, `rob {realm, coin}`,
-  `stir {province, amount}`, `siege {province, months}`, `empty_site {place}`,
-  `standing {realm, delta, reason}`, `settle` and `wage` as above. Record a deed only after the engine has resolved what the
-  party did (the fight won, the gate opened), once, with the smallest deed that fits. A deed out
-  of bounds is refused with the bound.
-- Standing with a realm is the sum of its deeds; clearing a lair on its land and paying it add
-  to it. It shows in `realm` and in that realm's leads.
+  its `worth`; each has an `id`. A lead is an offer, not a quest the party must take.
+- Work is taken, done and reported; doing it and being paid are two facts:
+  - `take {lead}` (a lair, trouble, site to delve, escort or the watch) makes the engine quest and
+    binds it; its notes say where to report.
+  - `resolve {quest, how}` once the engine has resolved the work (`how`: fought, driven off,
+    bought off, ...): the lair is beaten back, the trouble ends, the site is emptied; no coin
+    moves. Work done untaken: `resolve {lead, how}`.
+  - `claim {quest}` (or `{lead}`) where the payer is: a realm's bounty at the province's town or
+    the realm's capital, a town's pay at that town, an escort at the town it went to, the watch
+    at its town (the days since it was taken). The coin enters the party's purse; a payer short
+    of coin pays what it has; a fallen realm pays nothing. The quest is then completed.
+  - A bound quest cannot be set COMPLETED by hand. Work ended by others first is overtaken; a
+    bounty taken and dropped lowers the payer's opinion when the party next comes there.
+- `meet {person}` (name or person:N) makes the engine character of a ruler, general, captain or
+  kin of the world, once; if that character dies in the engine, the person dies in the world, and
+  the reverse at the month's turn. Do not make such a character by hand.
+- `world:ACT {deed, ...}` records the party's other acts: `slay {person}`, `pay {realm, coin}`,
+  `rob {realm, coin}`, `stir {province, amount}`, `siege {province, months}`,
+  `standing {realm, delta, reason}`. Record a deed only after the engine has resolved what the
+  party did, once, with the smallest deed that fits. A deed out of bounds is refused with the bound.
+- Standing with a realm is the sum of its deeds; a claimed bounty or wage adds to it. It shows in
+  `realm` and in that realm's leads.
 - Every deed but `standing` is written into the world's chronicle ("A band led by {name} ..."): it
   is in the local events at once and travels as news like any event.
-- Nothing the party does reaches the world except through a deed.
+- Nothing the party does reaches the world except through a deed, a claim or a bound character.
+- A time advance's `consequences` carry what the party learns at once: local events of the months
+  run, news that arrived, quests overtaken. `world:VIEW {of: audit}` lists engine facts the world
+  does not know.
 
 ## Rules
 
+- Factions, world events, regions and towns are the world's: writing them is refused.
 - Never invent a realm, ruler, war, army or town that the view does not show. Never change who
   holds a province, who rules or who is at war: the world decides that.
 - Fill in a place only in agreement with the view: a wasted province looks wasted, a besieged town

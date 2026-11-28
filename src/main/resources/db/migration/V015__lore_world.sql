@@ -35,3 +35,17 @@ CREATE TABLE lore_deed
     kind         TEXT    NOT NULL,
     payload_json TEXT    NOT NULL
 );
+
+-- A thing of the world bound to its engine counterpart (code design stage 5a): WORK a lead (world_ref, its id) to its
+-- quest (engine_ref, null for work done unasked), PERSON a person to a character, REALM a realm to a faction.
+-- state: a work's TAKEN, RESOLVED, OVERTAKEN, DROPPED or DONE; a person's office line; a realm's faction line.
+CREATE TABLE lore_bind
+(
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign_id INTEGER NOT NULL REFERENCES campaign (id),
+    revision    INTEGER NOT NULL DEFAULT 0,
+    kind        TEXT    NOT NULL,
+    engine_ref  TEXT,
+    world_ref   TEXT    NOT NULL,
+    state       TEXT    NOT NULL
+);

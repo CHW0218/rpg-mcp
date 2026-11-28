@@ -142,6 +142,7 @@ public final class NarrativeService {
 						"Narrative state may not encode a required player choice or a predetermined relationship outcome (I-37).")));
 			}
 		}
+		lore.bridge.Bridge.refuse(tx, campaignId, k, null, null);
 		return switch (k) {
 		case "QUEST" -> quest(tx, campaignId, ref, changes, provenance);
 		case "STORY_BEAT" -> beat(tx, campaignId, ref, changes, provenance);
@@ -252,6 +253,7 @@ public final class NarrativeService {
 		Row q = tx.get("quest", id);
 		String previous = existing == null ? null : existing.str("status");
 		if (!status.equals(previous)) {
+			lore.bridge.Bridge.onQuest(tx, campaignId, id, status);
 			String type = existing == null && status.equals("OFFERED") ? "QUEST_OFFERED" : "QUEST_" + status;
 			LedgerService.append(tx, campaignId,
 					new LedgerService.EventSpec(type, "Quest \"" + q.str("title") + "\": " + status.toLowerCase() + ".",
@@ -733,6 +735,7 @@ public final class NarrativeService {
 		ctx.put("world_events",
 				tx.query("SELECT * FROM world_event WHERE campaign_id = ? ORDER BY id DESC LIMIT 10", campaignId)
 						.stream().map(NarrativeService::worldEventView).toList());
+		lore.bridge.Bridge.director(tx, campaignId).ifPresent(world -> ctx.put("world", world));
 		Optional<Row> pc = tx.queryOne(
 				"SELECT c.* FROM player_control_assignment p JOIN character c ON c.id = p.character_id WHERE p.campaign_id = ? AND p.active = 1",
 				campaignId);

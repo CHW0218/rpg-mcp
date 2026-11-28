@@ -103,7 +103,7 @@ public final class DyingProgression {
 			columns.put("death_saves_json", null);
 			columns.put("revision", tx.get("character", c.id()).lng("revision") + 1);
 			tx.update("character", c.id(), columns);
-			RuntimeService.endMemberships(tx, cid, c.id(), "DEAD");
+			RuntimeService.endMemberships(tx, cid, c.id(), "DEAD", null, "died of wounds");
 			RuntimeService.markDefeatedInRunningEncounter(tx, c.id());
 			var details = new LinkedHashMap<String, Object>(context);
 			details.put("cause", "FAILED_DEATH_SAVES");

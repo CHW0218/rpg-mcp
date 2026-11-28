@@ -25,6 +25,7 @@ import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
+import se.hirt.mcp.rpg.protocol.RpgException;
 import se.hirt.mcp.rpg.session.GameTime;
 import se.hirt.mcp.rpg.world.WorldService;
 
@@ -111,6 +112,18 @@ final class WorldSync {
 			m.put("atlas", Map.of("origin_latitude", latitude));
 		}
 		return m;
+	}
+
+	/**
+	 * Publishing put the deep-wild regions under the map's region; every province region goes there
+	 * (code design stage 4b, section 6).
+	 */
+	static void underMap(Tx tx, long cid, String mapRef) {
+		long region = tx.get("map_scene", Ref.id(mapRef, "map")).lng("location_id");
+		for (Row r : tx.query("SELECT l.* FROM location l JOIN lore_place p ON p.location_id = l.id "
+				+ "WHERE p.campaign_id = ? AND l.kind = 'REGION' AND l.parent_id IS NULL", cid)) {
+			tx.update("location", r.id(), Map.of("parent_id", region, "revision", r.lng("revision") + 1));
+		}
 	}
 
 	/** A grid position in atlas feet; {@code at} 0.5 is the middle of the cell. */
@@ -245,5 +258,35 @@ final class WorldSync {
 		cols.put("channels_json", Json.write(List.of("RUMOR")));
 		cols.put("affected_refs_json", Json.write(regions));
 		tx.insert("world_event", cols);
+	}
+
+	/** The party's province, or World.NONE. */
+	static int here(Tx tx, long cid) {
+		Row campaign = tx.get("campaign", cid);
+		return campaign.isNull("current_location_id") ? World.NONE
+				: province(tx, cid, campaign.lng("current_location_id"));
+	}
+
+	/** The place of the world a location ref names. */
+	static Place place(Tx tx, long cid, World w, String ref) {
+		Long location = Ref.id(ref, Ref.LOCATION);
+		Map<String, Long> bound = WorldSync.bound(tx, cid);
+		return Ground.places(w, province(tx, cid, w, ref)).stream().filter(p -> location.equals(bound.get(p.key())))
+				.findFirst().orElseThrow(() -> RpgException.notFound("A place of the world at " + ref));
+	}
+
+	/** By name or by the ref of a location in it. */
+	static int province(Tx tx, long cid, World w, String ref) {
+		if (ref != null && ref.startsWith(Ref.LOCATION + ":")) {
+			return require(province(tx, cid, Ref.id(ref, Ref.LOCATION)), "The province of " + ref);
+		}
+		return require(provinceNamed(w, ref), "Province " + ref);
+	}
+
+	static int require(int province, String what) {
+		if (province == World.NONE) {
+			throw RpgException.notFound(what);
+		}
+		return province;
 	}
 }

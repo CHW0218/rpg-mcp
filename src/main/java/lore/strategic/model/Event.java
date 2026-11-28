@@ -347,8 +347,8 @@ public sealed interface Event {
 
 	/**
 	 * What the party did, as the bridge words it; {@code day} is its day of the month and
-	 * {@code site} the event that made the site it emptied, or NONE.
+	 * {@code site} the event that made the site it emptied, or NONE; a claim is minor.
 	 */
-	record Deed(int month, int day, int province, int realm, int site, String text) implements Event {
+	record Deed(int month, int day, int province, int realm, int site, String text, boolean minor) implements Event {
 	}
 }

@@ -317,7 +317,7 @@ public final class AccountService {
 	 * Writes the {@code MONEY_FLOW} ledger event for a movement of coin; characters involved become
 	 * actors.
 	 */
-	static long moneyFlowEvent(
+	public static long moneyFlowEvent(
 		Tx tx, long campaignId, MoneyRef from, MoneyRef to, long cp, String summary, String importance,
 		Long fictionalSeq, Long locationId, Map<String, Object> extraPayload) {
 		var payload = new LinkedHashMap<String, Object>();

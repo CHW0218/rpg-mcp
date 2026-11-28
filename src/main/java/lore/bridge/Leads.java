@@ -30,6 +30,7 @@ import lore.strategic.report.ChronicleText;
 import lore.strategic.war.WarEffort;
 import lore.strategic.war.WarTuning;
 import se.hirt.mcp.rpg.protocol.Ref;
+import se.hirt.mcp.rpg.protocol.RpgException;
 
 /**
  * Work the world offers near the party, computed from the state (code design stage 3, section 2).
@@ -51,6 +52,35 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 	}
 
 	private record Lead(int days, Kind kind, Map<String, Object> view) {
+	}
+
+	/**
+	 * A lead's id: its kind, its province and what it is about, e.g. {@code trouble:p12:BANDITS}
+	 * (code design stage 5a, section 2).
+	 */
+	record Id(Kind kind, int province, String about) {
+		static Id parse(String id) {
+			String[] parts = id == null ? new String[0] : id.split(":");
+			try {
+				return new Id(Kind.valueOf(parts[0].toUpperCase()), Integer.parseInt(parts[1].substring(1)),
+						parts.length > 2 ? parts[2] : null);
+			} catch (RuntimeException e) {
+				throw RpgException
+						.invalidArgument("lead must be an id from world:VIEW leads, e.g. trouble:p12:BANDITS.");
+			}
+		}
+
+		@Override
+		public String toString() {
+			return kind.name().toLowerCase() + ":p" + province + (about == null ? "" : ":" + about);
+		}
+	}
+
+	/** The lead the party can see with that id, at any distance. */
+	static Map<String, Object> find(
+		World w, Map<String, Long> bound, int[][] days, int here, List<Deeds.Deed> deeds, String id) {
+		return of(w, bound, days, here, Integer.MAX_VALUE, deeds).stream().filter(l -> l.get("id").equals(id))
+				.findFirst().orElseThrow(() -> RpgException.notFound("Lead " + id + " (see world:VIEW leads)"));
 	}
 
 	/** The leads within {@code range} road days of the party, nearest first, at most 20. */
@@ -112,6 +142,7 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 					payer == null ? World.NONE : payer.id, t.kind() == TroubleKind.FEUD
 							? began.substring(0, began.length() - 1) + ": to settle it, either way." : began);
 			m.putIfAbsent("who", "the town of " + p.name);
+			m.put("id", m.get("id") + ":" + t.kind().name());
 			pay(m, payer == null ? bounty(t) / TOWN_SHARE : bounty(t), BOUNTY);
 		}
 		if (p.siege != null) {
@@ -130,6 +161,7 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 						place.name() + ": " + made.substring(0, made.length() - 1) + " in the year "
 								+ (place.since() / WorldTuning.MONTHS_PER_YEAR + 1) + ".")
 						.put("worth", Places.worth(w, place, false));
+				out.getLast().view().put("id", "delve:p" + p.id + ":e" + place.cause());
 			}
 		}
 		if (p.wild() && Arrays.stream(w.provinces[here].neighbors).anyMatch(n -> n == p.id)) {
@@ -180,6 +212,7 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 				pay(add(Kind.ESCORT, n, WorldSync.end(bound, n), World.NONE,
 						"Merchants of " + t.name + " seek guards for the road to " + to.name + "."), ESCORT_WAGE, WAGE)
 						.put("who", "merchants of " + t.name);
+				out.getLast().view().put("id", "escort:p" + n + ":p" + here);
 			}
 		}
 		Realm owner = w.realm(t.owner);
@@ -198,6 +231,7 @@ record Leads(World w, Map<String, Long> bound, int[][] days, int here, Map<Integ
 	/** {@code who} offers the work, or is NONE; its standing is shown unless it is besieged. */
 	private Map<String, Object> add(Kind kind, int province, Long place, int who, String what) {
 		var m = new LinkedHashMap<String, Object>();
+		m.put("id", new Id(kind, province, null).toString());
 		m.put("kind", kind.name().toLowerCase());
 		m.put("where", w.provinces[province].name);
 		m.put("place", Ref.ofNullable(Ref.LOCATION, place));

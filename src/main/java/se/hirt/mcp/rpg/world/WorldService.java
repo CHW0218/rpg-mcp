@@ -103,6 +103,7 @@ public final class WorldService {
 				if (s.get("parent") != null) {
 					parentId = location(tx, campaignId, String.valueOf(s.get("parent"))).id();
 				}
+				lore.bridge.Bridge.refuse(tx, campaignId, null, kind(s.get("kind"), "SITE"), null);
 				long id = insertLocation(tx, campaignId, String.valueOf(s.get("name")), kind(s.get("kind"), "SITE"),
 						s.get("description") == null ? null : s.get("description").toString(), parentId, "SEMANTIC",
 						s.get("tags"));
@@ -199,6 +200,7 @@ public final class WorldService {
 			result.put("new_features", newFeatures);
 			result.put("new_children", children);
 			result.put("new_connections", connections);
+			lore.bridge.Bridge.placeFacts(tx, campaignId, after.id()).ifPresent(world -> result.put("world", world));
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
@@ -246,6 +248,7 @@ public final class WorldService {
 			existing = matches.isEmpty() ? null : matches.getFirst();
 		}
 		if (existing == null) {
+			lore.bridge.Bridge.refuse(tx, campaignId, null, kind(spec.get("kind"), defaultKind), null);
 			long id = insertLocation(tx, campaignId, name, kind(spec.get("kind"), defaultKind),
 					spec.get("description") == null ? null : spec.get("description").toString(), parentId, "SEMANTIC",
 					spec.get("tags"));

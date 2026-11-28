@@ -2,10 +2,11 @@ package lore.bridge;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
@@ -21,12 +22,16 @@ import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 import lore.strategic.report.Chronicle;
 import lore.strategic.shared.Names;
+import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Ref;
 
 /** The maps returned to the model (code design stage 2, section 6). */
 final class WorldView {
+	/** The first lines of the `here` view, which the context packet carries. */
+	private static final Set<String> BRIEF = Set.of("province", "owner", "ruler", "step", "war", "held_by",
+			"besieged_by", "deep_wild", "prosperity", "devastation", "unrest", "bands", "events");
+	private static final int BRIEF_EVENTS = 3;
 	static final int RECENT_MONTHS = 24, REALM_EVENTS = 20, HISTORY_LINES = 60, STARTING_TOWNS = 6;
-	static final int NEWS_MONTHS = 12, NEWS_ITEMS = 8, SMALL_NEWS_DAYS = 8;
 
 	/** Numbers in words by fixed bands: a value at or above the n-th threshold takes word n + 1. */
 	enum Scale {
@@ -62,6 +67,35 @@ final class WorldView {
 	}
 
 	private WorldView() {
+	}
+
+	/** The context packet's `world`: the first lines of HERE; empty outside the world. */
+	static Optional<Map<String, Object>> brief(Tx tx, long cid) {
+		World w = WorldStore.world(tx, cid);
+		int province = w == null ? World.NONE : WorldSync.here(tx, cid);
+		if (province == World.NONE) {
+			return Optional.empty();
+		}
+		Map<String, Object> view = province(w, WorldSync.bound(tx, cid), province);
+		view.keySet().retainAll(BRIEF);
+		List<?> events = (List<?>) view.get("events");
+		view.put("events", events.subList(Math.max(0, events.size() - BRIEF_EVENTS), events.size()));
+		return Optional.of(view);
+	}
+
+	/**
+	 * The director's `world`: the party's province and the leads (code design stage 5a, section 6).
+	 */
+	static Optional<Map<String, Object>> director(Tx tx, long cid) {
+		World w = WorldStore.world(tx, cid);
+		int here = w == null ? World.NONE : WorldSync.here(tx, cid);
+		if (here == World.NONE) {
+			return Optional.empty();
+		}
+		Map<String, Object> view = province(w, WorldSync.bound(tx, cid), here);
+		view.put("leads", Leads.of(w, WorldSync.bound(tx, cid), WorldStore.days(tx, cid), here, Leads.DEFAULT_DAYS,
+				Deeds.rows(tx, cid)));
+		return Optional.of(view);
 	}
 
 	/** GENERATE: the peoples, the living realms, the deep wild and six starting towns. */
@@ -119,45 +153,6 @@ final class WorldView {
 
 	static List<String> bands(World w, int province) {
 		return Ground.bands(w, province).stream().map(b -> Places.band(w, b)).toList();
-	}
-
-	/**
-	 * HERE's news: the events of the last 12 months not naming the province or its owner that have
-	 * reached it by road, newest arrival first (code design stage 3, section 1).
-	 */
-	static List<Map<String, Object>> news(World w, int[][] days, int id, long clock) {
-		record Heard(long arrival, String text) {
-		}
-		int owner = w.provinces[id].owner;
-		List<Heard> heard = new ArrayList<>();
-		List<Event> events = w.log.events();
-		for (int e = events.size() - 1; e >= 0 && events.get(e).month() > w.month - NEWS_MONTHS; e--) {
-			Event event = events.get(e);
-			int from = source(w, days, event, id);
-			if (from == World.NONE || !shown(event) || event.namedProvinces().contains(id)
-					|| event.namedRealms().contains(owner) || (event.minor() && days[from][id] > SMALL_NEWS_DAYS)) {
-				continue;
-			}
-			long arrival = WorldStore.eventMinute(event, e) + days[from][id] * (long) WorldStore.MINUTES_PER_DAY;
-			if (arrival <= clock) {
-				heard.add(new Heard(arrival, Chronicle.line(w, event)));
-			}
-		}
-		return heard.stream().sorted(Comparator.comparingLong(Heard::arrival).reversed()).limit(NEWS_ITEMS).map(h -> {
-			var m = new LinkedHashMap<String, Object>();
-			m.put("text", h.text);
-			m.put("days_ago", (clock - h.arrival) / WorldStore.MINUTES_PER_DAY);
-			return (Map<String, Object>) m;
-		}).toList();
-	}
-
-	/** The named province nearest to {@code to}, else the first named realm's capital, or NONE. */
-	private static int source(World w, int[][] days, Event e, int to) {
-		if (e.namedProvinces().isEmpty()) {
-			Realm r = e.namedRealms().isEmpty() ? null : w.realm(e.namedRealms().getFirst());
-			return r == null ? World.NONE : r.capital;
-		}
-		return e.namedProvinces().stream().min(Comparator.comparingInt(p -> days[p][to])).orElseThrow();
 	}
 
 	/** MAP: every province and every living realm in one line. */
@@ -258,7 +253,7 @@ final class WorldView {
 				.toList();
 	}
 
-	private static String realmLine(World w, Realm r) {
+	static String realmLine(World w, Realm r) {
 		int n = provinceNames(w, p -> p.owner == r.id).size();
 		return realmName(r) + ", " + ruler(w, r) + ", " + n + (n == 1 ? " province, " : " provinces, ")
 				+ Scale.STEP.word(r.step) + ", " + wars(w, r);

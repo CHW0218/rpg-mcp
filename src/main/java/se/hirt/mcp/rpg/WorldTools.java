@@ -48,8 +48,8 @@ public class WorldTools {
 
 	@Tool(name = "world", description = "The world that moves without the party (see get_instructions topic WORLD). Actions: "
 			+ "GENERATE (mut, setup only) {seed?}; "
-			+ "VIEW (read) {of?: here|leads|map|realm|province|history|place|road, ref?: name, realm:N or location:N, days?}; "
-			+ "ACT (mut, play) {deed: clear_lair|slay|pay|rob|stir|siege|empty_site|standing|settle|wage, province?, person?, realm?, place?, coin?, amount?, months?, delta?, reason?, trouble?, how?, for?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
+			+ "VIEW (read) {of?: here|leads|map|realm|province|history|place|road|audit, ref?: name, realm:N or location:N, days?}; "
+			+ "ACT (mut, play) {deed: take|resolve|claim|meet|slay|pay|rob|stir|siege|standing, lead?, quest?, how?, province?, person?, realm?, coin?, amount?, months?, delta?, reason?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
 	ToolResponse world(@ToolArg(description = "GENERATE | VIEW | ACT")
 	String action, @ToolArg(description = "campaign:N")
 	String campaign, @ToolArg(description = "Idempotency key (required for mutating actions)", required = false)
@@ -71,12 +71,11 @@ public class WorldTools {
 			case "ACT" -> {
 				String op = ToolArgs.reqOp("world", act, operation_id);
 				ToolArgs a = ToolArgs.of("world", act, "WORLD", params, "deed, ...", "deed", "province", "person",
-						"realm", "place", "coin", "amount", "months", "delta", "reason", "trouble", "how", "for");
-				yield Bridge.act(engine.db(), op, c,
+						"realm", "coin", "amount", "months", "delta", "reason", "how", "lead", "quest");
+				yield Bridge.act(engine.db(), engine.rules(), op, c,
 						new Bridge.Act(a.reqStr("deed"), a.optStr("province"), a.optStr("person"), a.optStr("realm"),
-								a.optStr("place"), a.optInt("coin"), a.optInt("amount"), a.optInt("months"),
-								a.optInt("delta"), a.optStr("reason"), a.optStr("trouble"), a.optStr("how"),
-								a.optStr("for")));
+								a.optInt("coin"), a.optInt("amount"), a.optInt("months"), a.optInt("delta"),
+								a.optStr("reason"), a.optStr("how"), a.optStr("lead"), a.optStr("quest")));
 			}
 			default -> throw new IllegalStateException(act);
 			};

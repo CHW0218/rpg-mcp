@@ -168,7 +168,7 @@ public final class WorldTimeline {
 			expired += Effects.expireByTime(tx, cid, to / 60);
 			if (to / 60 > beforeMinutes) {
 				consequences.addAll(Scheduler.onClockAdvance(tx, cid, beforeMinutes, to / 60));
-				lore.bridge.Bridge.onClockAdvance(tx, cid, beforeMinutes, to / 60);
+				consequences.addAll(lore.bridge.Bridge.onClockAdvance(tx, cid, beforeMinutes, to / 60));
 			}
 			now = to;
 			consequences.addAll(se.hirt.mcp.rpg.rules.StableRecovery.recoverDue(tx, cid, now));

@@ -100,7 +100,6 @@ public final class RuntimeService {
 			}
 			RulesData.Definition def = rules.resolve("CREATURE", source).orElseThrow(() -> RpgException
 					.invalidArgument("Unknown creature '" + source + "'; see rules:DEFINITIONS with kind CREATURE."));
-			Map<String, Object> p = def.payload();
 			Long locationId = campaign.lng("current_location_id");
 			if (locationRef != null && !locationRef.isBlank()) {
 				Row loc = tx.get("location", Ref.id(locationRef, Ref.LOCATION));
@@ -113,48 +112,11 @@ public final class RuntimeService {
 				locationId = se.hirt.mcp.rpg.world.TravelJourneyService.controlledEffectiveLocation(tx, campaignId,
 						locationId);
 			@SuppressWarnings("unchecked")
-			Map<String, Object> hp = (Map<String, Object>) p.get("hp");
-			int maxHp;
-			Roll hpRoll = null;
-			if (rollHp && hp.get("dice") != null) {
-				hpRoll = roller.roll(String.valueOf(hp.get("dice")));
-				maxHp = Math.max(1, hpRoll.total());
-			} else {
-				maxHp = ((Number) hp.get("average")).intValue();
-			}
-			@SuppressWarnings("unchecked")
-			Map<String, Object> abilities = (Map<String, Object>) p.get("abilities");
-			var cols = new LinkedHashMap<String, Object>();
-			cols.put("campaign_id", campaignId);
-			cols.put("lifecycle", "ACTIVE");
-			cols.put("life_state", "ALIVE");
-			cols.put("name", name == null || name.isBlank() ? def.name() : name.trim());
-			cols.put("description", description);
-			cols.put("personality", personality);
-			// A companion authored with a moral centre should carry it from the moment they exist, not acquire one
-			// later by hand; the stat block's own alignment line is flavour for a monster, not a character.
-			if (alignment != null && !alignment.isBlank()) {
-				String a = alignment.trim().toUpperCase().replace(' ', '_');
-				if (!CharacterService.ALIGNMENTS.contains(a)) {
-					throw RpgException.invalidArgument("alignment must be one of " + CharacterService.ALIGNMENTS + ".");
-				}
-				cols.put("alignment", a);
-			}
-			for (Ability a : Ability.values()) {
-				cols.put(a.column(), ((Number) abilities.getOrDefault(a.name(), 10)).intValue());
-			}
-			cols.put("max_hp", maxHp);
-			cols.put("current_hp", maxHp);
-			@SuppressWarnings("unchecked")
-			Map<String, Object> speed = (Map<String, Object>) p.getOrDefault("speed", Map.of("walk", 30));
-			cols.put("speed", ((Number) speed.getOrDefault("walk", 30)).intValue());
-			cols.put("senses_json", p.get("senses") == null ? null : Json.write(p.get("senses")));
-			cols.put("origin_content_ref", def.id());
-			cols.put("creation_json", "{}");
-			cols.put("location_id", locationId);
-			cols.put("revision", 0);
-			cols.put("created_at", Instant.now().toString());
-			long id = tx.insert("character", cols);
+			Map<String, Object> hp = (Map<String, Object>) def.payload().get("hp");
+			Roll hpRoll = rollHp && hp.get("dice") != null ? roller.roll(String.valueOf(hp.get("dice"))) : null;
+			lore.bridge.Bridge.refuse(tx, campaignId, null, null, name);
+			long id = insertCreature(tx, campaignId, def, name, description, personality, alignment, locationId,
+					hpRoll);
 			if (hpRoll != null) {
 				CharacterService.recordRoll(tx, campaignId, "hit points " + Ref.of(Ref.CHARACTER, id), hpRoll);
 			}
@@ -168,6 +130,49 @@ public final class RuntimeService {
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
+	}
+
+	/** A character row from a creature's stat block, its hit points rolled or the average. */
+	public static long insertCreature(
+		Tx tx, long campaignId, RulesData.Definition def, String name, String description, String personality,
+		String alignment, Long locationId, Roll hpRoll) {
+		Map<String, Object> p = def.payload();
+		@SuppressWarnings("unchecked")
+		int maxHp = hpRoll != null ? Math.max(1, hpRoll.total())
+				: ((Number) ((Map<String, Object>) p.get("hp")).get("average")).intValue();
+		@SuppressWarnings("unchecked")
+		Map<String, Object> abilities = (Map<String, Object>) p.get("abilities");
+		var cols = new LinkedHashMap<String, Object>();
+		cols.put("campaign_id", campaignId);
+		cols.put("lifecycle", "ACTIVE");
+		cols.put("life_state", "ALIVE");
+		cols.put("name", name == null || name.isBlank() ? def.name() : name.trim());
+		cols.put("description", description);
+		cols.put("personality", personality);
+		// A companion authored with a moral centre should carry it from the moment they exist, not acquire one
+		// later by hand; the stat block's own alignment line is flavour for a monster, not a character.
+		if (alignment != null && !alignment.isBlank()) {
+			String a = alignment.trim().toUpperCase().replace(' ', '_');
+			if (!CharacterService.ALIGNMENTS.contains(a)) {
+				throw RpgException.invalidArgument("alignment must be one of " + CharacterService.ALIGNMENTS + ".");
+			}
+			cols.put("alignment", a);
+		}
+		for (Ability a : Ability.values()) {
+			cols.put(a.column(), ((Number) abilities.getOrDefault(a.name(), 10)).intValue());
+		}
+		cols.put("max_hp", maxHp);
+		cols.put("current_hp", maxHp);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> speed = (Map<String, Object>) p.getOrDefault("speed", Map.of("walk", 30));
+		cols.put("speed", ((Number) speed.getOrDefault("walk", 30)).intValue());
+		cols.put("senses_json", p.get("senses") == null ? null : Json.write(p.get("senses")));
+		cols.put("origin_content_ref", def.id());
+		cols.put("creation_json", "{}");
+		cols.put("location_id", locationId);
+		cols.put("revision", 0);
+		cols.put("created_at", Instant.now().toString());
+		return tx.insert("character", cols);
 	}
 
 	// ── apply_runtime_change ───────────────────────────────────────────
@@ -917,7 +922,7 @@ public final class RuntimeService {
 			se.hirt.mcp.rpg.rules.Effects.breakConcentration(tx, c.id());
 			se.hirt.mcp.rpg.rules.Effects.removeAll(tx, c.id());
 			cols.put("death_saves_json", null);
-			endMemberships(tx, campaignId, c.id(), "DEAD");
+			endMemberships(tx, campaignId, c.id(), "DEAD", sourceId, "was slain");
 			LedgerService.append(tx, campaignId,
 					new LedgerService.EventSpec("CHARACTER_DIED",
 							c.str("name") + " died" + (reason == null ? "" : " (" + reason + ")") + ".",
@@ -1009,6 +1014,16 @@ public final class RuntimeService {
 	}
 
 	public static void endMemberships(Tx tx, long campaignId, long characterId, String state) {
+		endMemberships(tx, campaignId, characterId, state, null, "died");
+	}
+
+	/**
+	 * Every path by which a character dies passes here with DEAD, with who did it if anyone and the
+	 * cause in a few words.
+	 */
+	public static void endMemberships(Tx tx, long campaignId, long characterId, String state, Long by, String cause) {
+		if ("DEAD".equals(state))
+			lore.bridge.Bridge.onDeath(tx, campaignId, characterId, by, cause);
 		long seq = GameTime.currentSeq(tx, campaignId);
 		List<Row> memberships = tx.query(
 				"SELECT * FROM party_membership WHERE campaign_id = ? AND character_id = ? AND state IN ('ACTIVE','SEPARATED','GUEST')",

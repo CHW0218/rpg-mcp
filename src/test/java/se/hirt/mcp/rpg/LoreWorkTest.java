@@ -48,7 +48,7 @@ class LoreWorkTest {
 	}
 
 	@Test
-	void aTroubleIsPaidWorkAndSettlingItPaysEndsItAndIsHeardLater() throws Exception {
+	void aTroubleIsPaidWorkAndResolvingItEndsItWithoutPayAndIsHeardLater() throws Exception {
 		try (Engine engine = engine(tempDb("lore-settle"))) {
 			Work k = Found.IT.it();
 			World w = k.w();
@@ -57,25 +57,24 @@ class LoreWorkTest {
 			Trouble paid = Troubles.of(k.paid()).getFirst(), poor = Troubles.of(k.poor()).getFirst();
 			Realm owner = w.realm(k.paid().owner);
 			List<Map<String, Object>> leads = leads(engine, campaign, RANGE);
-			assertTrue(leads.contains(Map.of("kind", "trouble", "where", k.paid().name, "place",
+			String id = "trouble:p" + k.paid().id + ":" + paid.kind().name();
+			assertTrue(leads.contains(Map.of("id", id, "kind", "trouble", "where", k.paid().name, "place",
 					ref(engine, campaign, "p" + k.paid().id + "/town"), "days", k.days()[k.paid().id], "who",
 					owner.name, "what", what(w, k.paid(), paid), "standing", 0, "pay", bounty(paid), "terms",
 					"bounty")), "paid");
-			assertTrue(leads.contains(Map.of("kind", "trouble", "where", k.poor().name, "place",
-					ref(engine, campaign, "p" + k.poor().id + "/town"), "days", k.days()[k.poor().id], "who",
-					"the town of " + k.poor().name, "what", what(w, k.poor(), poor), "pay", bounty(poor) / 3, "terms",
-					"bounty")), "poor");
+			assertTrue(leads.contains(Map.of("id", "trouble:p" + k.poor().id + ":" + poor.kind().name(), "kind",
+					"trouble", "where", k.poor().name, "place", ref(engine, campaign, "p" + k.poor().id + "/town"),
+					"days", k.days()[k.poor().id], "who", "the town of " + k.poor().name, "what",
+					what(w, k.poor(), poor), "pay", bounty(poor) / 3, "terms", "bounty")), "poor");
 
 			int treasury = treasury(engine, campaign, owner.name);
-			Map<String, Object> settled = act(engine, campaign,
-					Map.of("deed", "settle", "province", k.paid().name, "trouble", paid.kind().name()));
-			assertEquals(Map.of("coin", bounty(paid), "from", owner.name), settled.get("pay"));
-			assertEquals(owner.name + ": " + 5 * paid.severity(), settled.get("standing"));
-			assertEquals(treasury - bounty(paid), treasury(engine, campaign, owner.name));
+			Map<String, Object> settled = act(engine, campaign, Map.of("deed", "resolve", "lead", id, "how", "fought"));
+			assertEquals(owner.name + ": 0", settled.get("standing"));
+			assertEquals(treasury, treasury(engine, campaign, owner.name));
 			List<String> events = lines(settled.get("events"));
 			String trace = events.getFirst();
 			assertEquals(1, events.size(), events.toString());
-			assertTrue(trace.contains(": A band led by Solo "), trace);
+			assertTrue(trace.contains(": A band led by Solo ") && trace.endsWith(" (fought)."), trace);
 			assertTrue(lines(view(engine, campaign, Map.of("of", "province", "ref", k.paid().name)).get("events"))
 					.containsAll(events));
 			assertFalse(leads(engine, campaign, RANGE).stream()
@@ -93,29 +92,24 @@ class LoreWorkTest {
 	}
 
 	@Test
-	void wagesAreBoundedAPlaceHoldsWhatTheTableSaysAndTheRoadItsLegs() throws Exception {
+	void aPlaceHoldsWhatTheTableSaysAndTheRoadItsLegs() throws Exception {
 		try (Engine engine = engine(tempDb("lore-place"))) {
 			Work k = Found.IT.it();
 			World w = k.w();
 			String campaign = campaign(engine, Found.IT.seed(), k.town().name);
 			advanceMonths(engine, campaign, Found.IT.months());
-			String realm = w.realm(k.town().owner).name;
-			int treasury = treasury(engine, campaign, realm);
-			assertEquals("treasury " + (treasury - 40),
-					act(engine, campaign, Map.of("deed", "wage", "realm", realm, "coin", 40, "for", "a week"))
-							.get("now"));
-			assertEquals("coin must be 1 to 20.",
-					refused(engine, campaign, Map.of("deed", "wage", "realm", realm, "coin", 21)));
-
 			String ruin = ref(engine, campaign, k.ruin().key());
 			Map<String, Object> place = view(engine, campaign, Map.of("of", "place", "ref", ruin));
 			assertEquals(List.of("vermin and the desperate", strength(k.ruin().tier()), worth(w, k.ruin(), false)),
 					List.of(place.get("dwellers"), place.get("strength"), place.get("worth")));
-			act(engine, campaign, Map.of("deed", "empty_site", "place", ruin));
+			act(engine, campaign, Map.of("deed", "resolve", "lead",
+					"delve:p" + k.ruin().province() + ":e" + k.ruin().cause(), "how", "searched"));
 			place = view(engine, campaign, Map.of("of", "place", "ref", ruin));
 			assertEquals("nothing, 0 coin", place.get("worth"));
-			assertTrue(lines(place.get("lines")).getLast().endsWith(
-					"A band led by Solo emptied the " + k.ruin().name() + "."), place.get("lines").toString());
+			assertTrue(
+					lines(place.get("lines")).getLast()
+							.endsWith("A band led by Solo emptied the " + k.ruin().name() + " (searched)."),
+					place.get("lines").toString());
 
 			Map<String, Object> road = view(engine, campaign, Map.of("of", "road", "ref", k.far().name));
 			List<?> legs = (List<?>) road.get("legs");

@@ -1622,7 +1622,7 @@ public final class SpellService {
 					cols.put("life_state", "DEAD");
 					cols.put("revision", target.lng("revision") + 1);
 					tx.update("character", target.id(), cols);
-					RuntimeService.endMemberships(tx, campaignId, target.id(), "DEAD");
+					RuntimeService.endMemberships(tx, campaignId, target.id(), "DEAD", caster.id(), "was slain");
 					markDefeated(tx, encounterId, target.id());
 					t.put("life_state", "DEAD");
 					t.put("died", true);

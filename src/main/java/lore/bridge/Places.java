@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lore.ground.Band;
 import lore.ground.Ground;
 import lore.ground.Place;
@@ -19,6 +20,8 @@ import lore.strategic.model.WorldTuning;
 import lore.strategic.report.Chronicle;
 import lore.strategic.report.ChronicleText;
 import lore.strategic.troubles.Troubles;
+import se.hirt.mcp.rpg.persistence.Tx;
+import se.hirt.mcp.rpg.protocol.Ref;
 
 /** What a place holds and what the road holds (code design stage 4, section 4). */
 final class Places {
@@ -70,6 +73,18 @@ final class Places {
 		return m;
 	}
 
+	/** A location the world made, as PLACE shows it; empty for any other. */
+	static Optional<Map<String, Object>> facts(Tx tx, long cid, long locationId) {
+		World w = WorldStore.world(tx, cid);
+		// A region is bound as p{n}, a place as p{n}/{place}.
+		if (w == null || WorldSync.bound(tx, cid).entrySet().stream()
+				.noneMatch(e -> e.getValue() == locationId && e.getKey().contains("/"))) {
+			return Optional.empty();
+		}
+		Place place = WorldSync.place(tx, cid, w, Ref.of(Ref.LOCATION, locationId));
+		return Optional.of(place(w, place, Deeds.emptied(tx, cid, place)));
+	}
+
 	/** ROAD: each province after the party's on the shortest road, with its leg's days. */
 	static Map<String, Object> road(World w, int[][] days, int from, int to) {
 		var m = new LinkedHashMap<String, Object>();
@@ -117,8 +132,9 @@ final class Places {
 			out.add("The land is " + WorldView.Scale.DEVASTATION.word(p.devastation) + "; the people "
 					+ WorldView.Scale.UNREST.word(p.unrest) + ".");
 		}
-		out.addAll(WorldView.lines(w, e -> e.namedProvinces().contains(province), w.month - HOOK_MONTHS + 1,
-				HOOK_EVENTS, true));
+		// A trouble's beginning is already its line above.
+		out.addAll(WorldView.lines(w, e -> e.namedProvinces().contains(province) && !(e instanceof Event.TroubleBegan),
+				w.month - HOOK_MONTHS + 1, HOOK_EVENTS, true));
 		return out.subList(0, Math.min(HOOK_LINES, out.size()));
 	}
 

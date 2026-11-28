@@ -33,7 +33,7 @@ import se.hirt.mcp.rpg.session.GameTime;
 /** Code design stage 3, section 5: news, leads and deeds, through the engine. */
 class LoreDeedTest {
 	private static final int MINUTES_PER_DAY = 1440, RANGE = 12, MAX_STIR = 20, MAX_ROB = 500;
-	private static final int LAIR_PAYER_TREASURY = 90, LAIR_COIN_PER_TIER = 30, LAIR_STANDING = 5;
+	private static final int LAIR_PAYER_TREASURY = 90, LAIR_COIN_PER_TIER = 30;
 	private static final List<PlaceKind> DELVE = List.of(PlaceKind.RUIN, PlaceKind.VAULT, PlaceKind.FALLEN_COURT,
 			PlaceKind.BATTLEFIELD);
 
@@ -81,25 +81,26 @@ class LoreDeedTest {
 			Place delve = p.delve();
 			String made = ChronicleText.of(w, w.log.events().get(delve.cause()));
 			List<Map<String, Object>> expected = List.of(
-					Map.of("kind", "lair", "where", lair.name, "place",
+					Map.of("id", "lair:p" + lair.id, "kind", "lair", "where", lair.name, "place",
 							ref(engine, campaign, "p" + lair.id + "/site" + lair.lair().causeEvent()), "days",
 							days[lair.id], "who", w.realm(lair.owner).name, "what",
 							"A lair troubles " + lair.name + ": " + LoreWorkTest.strength(lair.lair().tier())
 									+ " of beasts.",
 							"pay", LAIR_COIN_PER_TIER * lair.lair().tier(), "terms",
 							"bounty, 30 for each time it is beaten back", "standing", 0),
-					Map.of("kind", "hire", "where", w.provinces[hire.capital].name, "place",
-							ref(engine, campaign, "p" + hire.capital + "/town"), "days", days[hire.capital], "who",
-							hire.name, "what",
+					Map.of("id", "hire:p" + hire.capital, "kind", "hire", "where", w.provinces[hire.capital].name,
+							"place", ref(engine, campaign, "p" + hire.capital + "/town"), "days", days[hire.capital],
+							"who", hire.name, "what",
 							hire.name + " is hiring against " + w.realm(WarEffort.outmatchedBy(w, hire)).name + ".",
 							"pay", WarTuning.HIRE_COST, "terms", "bounty", "standing", 0),
-					Map.of("kind", "siege", "where", siege.name, "place",
+					Map.of("id", "siege:p" + siege.id, "kind", "siege", "where", siege.name, "place",
 							ref(engine, campaign, "p" + siege.id + "/town"), "days", days[siege.id], "who",
 							w.realm(siege.owner).name, "what",
 							siege.name + " is under siege by " + w.realm(siege.siege.besieger).name + ", month "
 									+ siege.siege.months + "."),
-					Map.of("kind", "delve", "where", w.provinces[delve.province()].name, "place",
-							ref(engine, campaign, delve.key()), "days", days[delve.province()], "what",
+					Map.of("id", "delve:p" + delve.province() + ":e" + delve.cause(), "kind", "delve", "where",
+							w.provinces[delve.province()].name, "place", ref(engine, campaign, delve.key()), "days",
+							days[delve.province()], "what",
 							delve.name() + ": " + made.substring(0, made.length() - 1) + " in the year "
 									+ (delve.since() / WorldTuning.MONTHS_PER_YEAR + 1) + ".",
 							"worth", LoreWorkTest.worth(w, delve, false)));
@@ -122,15 +123,15 @@ class LoreDeedTest {
 			World w = p.w();
 			Province town = p.town(), lair = p.lair(), siege = p.siege();
 			String rich = p.rich().name;
-			Map<String, Object> cleared = act(engine, campaign, Map.of("deed", "clear_lair", "province", lair.name));
-			assertEquals(
-					List.of("a lair: " + LoreWorkTest.strength(lair.lair().tier() - 1) + " of beasts, devastation "
+			Map<String, Object> cleared = act(engine, campaign,
+					Map.of("deed", "resolve", "lead", "lair:p" + lair.id, "how", "fought"));
+			assertEquals(List.of(
+					"a lair: " + LoreWorkTest.strength(lair.lair().tier() - 1) + " of beasts, devastation "
 							+ shown(engine, campaign, lair, "devastation",
 									lair.devastation - CompaniesTuning.LAIR_CLEAR_DEVASTATION),
-							w.realm(lair.owner).name + ": " + LAIR_STANDING),
-					List.of(cleared.get("now"), cleared.get("standing")));
-			assertEquals("A lair can be cleared once per province per month.",
-					refused(engine, campaign, Map.of("deed", "clear_lair", "province", lair.name)));
+					w.realm(lair.owner).name + ": 0"), List.of(cleared.get("now"), cleared.get("standing")));
+			assertEquals("That work is resolved: lair:p" + lair.id,
+					refused(engine, campaign, Map.of("deed", "resolve", "lead", "lair:p" + lair.id, "how", "again")));
 
 			int treasury = treasury(engine, campaign, rich);
 			assertEquals("treasury " + (treasury + 500),
@@ -161,7 +162,8 @@ class LoreDeedTest {
 					refused(engine, campaign, Map.of("deed", "siege", "province", siege.name, "months", 4)));
 
 			String ruins = ref(engine, campaign, p.delve().key());
-			act(engine, campaign, Map.of("deed", "empty_site", "place", ruins));
+			act(engine, campaign, Map.of("deed", "resolve", "lead",
+					"delve:p" + p.delve().province() + ":e" + p.delve().cause(), "how", "searched"));
 			assertFalse(leads(engine, campaign, p.days()[p.delve().province()]).stream()
 					.anyMatch(l -> ruins.equals(l.get("place"))));
 
@@ -237,7 +239,7 @@ class LoreDeedTest {
 	}
 
 	@Test
-	void standingIsTheSumOfTheDeedsAndALairCountsOnce() throws Exception {
+	void standingIsTheSumOfTheDeedsAndUnclaimedWorkAddsNone() throws Exception {
 		try (Engine engine = engine(tempDb("lore-standing"))) {
 			String campaign = party(engine);
 			Work p = Party.FOUND.it();
@@ -245,12 +247,11 @@ class LoreDeedTest {
 			String rich = p.rich().name;
 			act(engine, campaign, Map.of("deed", "standing", "realm", rich, "delta", 10, "reason", "a rescue"));
 			act(engine, campaign, Map.of("deed", "standing", "realm", rich, "delta", -3, "reason", "a slight"));
-			act(engine, campaign, Map.of("deed", "clear_lair", "province", lair.name));
+			String owner = p.w().realm(lair.owner).name;
+			int before = (int) view(engine, campaign, Map.of("of", "realm", "ref", owner)).get("standing");
+			act(engine, campaign, Map.of("deed", "resolve", "lead", "lair:p" + lair.id, "how", "fought"));
 			assertEquals(7, view(engine, campaign, Map.of("of", "realm", "ref", rich)).get("standing"));
-			assertEquals(LAIR_STANDING,
-					view(engine, campaign, Map.of("of", "realm", "ref", p.w().realm(lair.owner).name)).get("standing"));
-			assertTrue(leads(engine, campaign, p.days()[lair.id]).stream()
-					.anyMatch(l -> l.get("kind").equals("lair") && l.get("standing").equals(LAIR_STANDING)));
+			assertEquals(before, view(engine, campaign, Map.of("of", "realm", "ref", owner)).get("standing"));
 		}
 	}
 
