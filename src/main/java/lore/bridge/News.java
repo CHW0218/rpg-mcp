@@ -60,10 +60,10 @@ final class News {
 		List<String> lines = new ArrayList<>();
 		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
 			Leads.Id lid = Leads.Id.parse(b.worldRef());
-			Province p = w.provinces[lid.province()];
-			boolean gone = lid.kind() == Leads.Kind.TROUBLE
-					? Troubles.of(p).stream().noneMatch(t -> t.kind().name().equals(lid.about()))
-					: lid.kind() == Leads.Kind.LAIR && p.lair() == null;
+			Province p = w.provinces[lid.place()];
+			boolean gone = lid.end() == Wants.End.SETTLE
+					? Troubles.of(p).stream().noneMatch(t -> t.kind().name().equalsIgnoreCase(lid.tag()))
+					: lid.end() == Wants.End.CLEAR && p.lair() == null;
 			if (b.state().equals(Work.State.TAKEN.name()) && gone) {
 				String line = overtaking(w, p.id, firstEvent).orElse("Overtaken: " + p.name + ".");
 				Binds.state(tx, b, Work.State.OVERTAKEN.name());

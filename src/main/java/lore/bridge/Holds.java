@@ -27,9 +27,14 @@ import lore.strategic.troubles.Troubles;
  * is the cause's figure times a third to twice by the site's seed; each thing says where it came
  * from and who buys such things. {@code people} is whose the site is.
  */
-record Holds(int coin, List<String> things, String inIt, int people, List<String> rules) {
+record Holds(int coin, List<Thing> things, String inIt, int people, List<String> rules) {
 	static final int FALLEN_PER_PIECE = 200, FALLEN_PER_GP = 100, GP_PER_PROSPERITY = 20, SACKED_SHARE = 10,
 			GP_PER_TIER = 20, DWELLER_UNREST = 40, FACTOR_DIE = 6, FACTOR_DIVISOR = 3;
+	/**
+	 * What a find is worth (code design wants, section 7): a piece of arms; court plate's share of
+	 * the treasury; a vault's goods by its seed.
+	 */
+	static final int ARMS_GP = 5, PLATE_SHARE = 5, VAULT_GP = 40, VAULT_DIE = 4;
 	/**
 	 * What a vault's makers left, by a value they honour, and the office that buys it; {P} is the
 	 * people.
@@ -58,10 +63,21 @@ record Holds(int coin, List<String> things, String inIt, int people, List<String
 	private record Good(String what, String buyer) {
 	}
 
+	/**
+	 * A thing in the site: what it is and whence, the office that buys it, its worth, and whose it
+	 * was (NONE).
+	 */
+	record Thing(String what, String buyer, int worth, int claimant) {
+		@Override
+		public String toString() {
+			return what + "; the " + buyer + " buys such things";
+		}
+	}
+
 	Map<String, Object> view() {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("coin", coin == 0 ? "none" : coin + " gp");
-		m.put("things", things);
+		m.put("things", things.stream().map(Thing::toString).toList());
 		return m;
 	}
 
@@ -73,7 +89,7 @@ record Holds(int coin, List<String> things, String inIt, int people, List<String
 		Dice dice = new SeededDice(Objects.hash(w.seed, site.cause()));
 		int factor = dice.d(FACTOR_DIE);
 		String year = " in year " + Nature.year(made.month());
-		List<String> things = new ArrayList<>();
+		List<Thing> things = new ArrayList<>();
 		List<String> rules = new ArrayList<>();
 		int figure = 0, people = p.majority();
 		String in;
@@ -94,8 +110,10 @@ record Holds(int coin, List<String> things, String inIt, int people, List<String
 			String taker = w.realm(x.realm()).name;
 			figure = s.wealth() * GP_PER_PROSPERITY / (x.sacked() ? SACKED_SHARE : 1);
 			things.add(x.sacked()
-					? thing("what the looters of " + taker + " missed" + year + ": cracked plate, a few tools", "smith")
-					: thing("household goods of " + p.name + ", left when it fell to " + taker + year, "elder"));
+					? new Thing("what the looters of " + taker + " missed" + year + ": cracked plate, a few tools",
+							"smith", figure, World.NONE)
+					: new Thing("household goods of " + p.name + ", left when it fell to " + taker + year, "elder",
+							figure, World.NONE));
 			boolean outlaws = p.unrest >= DWELLER_UNREST
 					|| Troubles.of(p).stream().anyMatch(t -> t.kind() == TroubleKind.BANDITS);
 			in = outlaws ? "squatters and outlaws" : beasts(w, p, dice, "no one");
@@ -104,16 +122,19 @@ record Holds(int coin, List<String> things, String inIt, int people, List<String
 			Realm r = w.realm(x.realm());
 			people = r.people;
 			figure = Math.max(0, s.wealth());
-			things.add(thing("the court plate of " + r.name + ", left when it fell" + year, "elder"));
-			boolean kin = r.house != World.NONE && w.persons.stream().anyMatch(q -> q.alive && q.house == r.house);
-			in = kin ? "servants still loyal to " + w.houses.get(r.house).name() : "squatters";
-			if (kin) {
+			int kin = r.house == World.NONE ? World.NONE : w.persons.stream().filter(q -> q.alive && q.house == r.house)
+					.mapToInt(q -> q.id).findFirst().orElse(World.NONE);
+			things.add(new Thing("the court plate of " + r.name + ", left when it fell" + year, "elder",
+					figure / PLATE_SHARE, kin));
+			in = kin != World.NONE ? "servants still loyal to " + w.houses.get(r.house).name() : "squatters";
+			if (kin != World.NONE) {
 				rules.add("Those who serve the old house guard it and do not let strangers take its plate.");
 			}
 		}
 		case Event.Plague _ -> {
 			figure = s.tier() * GP_PER_TIER;
-			things.add(thing("the tools and stores of a village left as the plague found it" + year, "elder"));
+			things.add(new Thing("the tools and stores of a village left as the plague found it" + year, "elder",
+					figure, World.NONE));
 			in = "no one living";
 			rules.add("The sickness is the hazard: whoever goes in risks it.");
 		}
@@ -121,10 +142,12 @@ record Holds(int coin, List<String> things, String inIt, int people, List<String
 			people = dice.d(WorldTuning.PEOPLES) - 1;
 			figure = s.tier() * GP_PER_TIER;
 			Good good = GOODS.get(dice.pick(w.ways[people].honours()));
-			things.add(thing(good.what.replace("{P}", Names.people(people)) + ", of an older age, uncovered" + year,
-					good.buyer));
 			in = "no one: the seal is the obstacle";
 			rules.add("It is sealed by " + dice.pick(SEALS) + "; it must be opened before anything is taken.");
+			int folk = people;
+			Realm kept = w.landed().stream().filter(r -> r.people == folk).findFirst().orElse(null);
+			things.add(new Thing(good.what.replace("{P}", Names.people(people)) + ", of an older age, uncovered" + year,
+					good.buyer, VAULT_GP * dice.d(VAULT_DIE), kept == null ? World.NONE : kept.ruler));
 		}
 		default -> in = Places.strength(site.tier()) + " of beasts";
 		}
@@ -134,15 +157,13 @@ record Holds(int coin, List<String> things, String inIt, int people, List<String
 	}
 
 	/** "{n} pieces of arms and harness of {people} make{origin}", if any. */
-	private static void arms(World w, int realm, int pieces, String origin, List<String> out) {
+	private static void arms(World w, int realm, int pieces, String origin, List<Thing> out) {
 		if (pieces > 0) {
-			out.add(thing(pieces + (pieces == 1 ? " piece" : " pieces") + " of arms and harness of "
-					+ Names.people(w.realm(realm).people) + " make" + origin, "smith"));
+			out.add(new Thing(
+					pieces + (pieces == 1 ? " piece" : " pieces") + " of arms and harness of "
+							+ Names.people(w.realm(realm).people) + " make" + origin,
+					"smith", ARMS_GP * pieces, World.NONE));
 		}
-	}
-
-	private static String thing(String what, String buyer) {
-		return what + "; the " + buyer + " buys such things";
 	}
 
 	/** The trouble that dens in the site (code design stage 7, A3), if one does. */

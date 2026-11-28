@@ -17,7 +17,6 @@ import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
 import lore.strategic.people.Succession;
 import lore.strategic.shared.Changes;
-import lore.strategic.troubles.Trouble;
 import lore.strategic.troubles.Troubles;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Json;
@@ -39,12 +38,13 @@ final class Deeds {
 	static final int SLAY_STANDING = -10;
 
 	/**
-	 * CLEAR_LAIR, EMPTY_SITE and SETTLE are made by resolving a lead, CLAIM by claiming its pay
-	 * (code design stage 5a, section 2), STANDING by a bounty dropped; the others are the game
-	 * master's judgments.
+	 * CLEAR_LAIR, EMPTY_SITE and SETTLE are made by resolving a lead, CLAIM by claiming its pay or
+	 * an advance (code design stage 5a, section 2), STANDING by a bounty dropped, ASKED and AGREED
+	 * by a proposal refused or agreed, SOLD by a find sold (code design wants); the others are the
+	 * game master's judgments.
 	 */
 	enum Kind {
-		CLEAR_LAIR, SLAY, PAY, ROB, STIR, SIEGE, EMPTY_SITE, STANDING, SETTLE, CLAIM, TELL
+		CLEAR_LAIR, SLAY, PAY, ROB, STIR, SIEGE, EMPTY_SITE, STANDING, SETTLE, CLAIM, TELL, ASKED, AGREED, SOLD
 	}
 
 	/** Whether anyone who lived saw it done, and how the party was known (stage 8, section 5). */
@@ -52,7 +52,8 @@ final class Deeds {
 		NAMED, STRANGERS, UNSEEN
 	}
 
-	private static final Set<Kind> DIRECT = EnumSet.of(Kind.SLAY, Kind.PAY, Kind.ROB, Kind.STIR, Kind.SIEGE, Kind.TELL);
+	private static final Set<Kind> DIRECT = EnumSet.of(Kind.SLAY, Kind.PAY, Kind.ROB, Kind.STIR, Kind.SIEGE, Kind.TELL),
+			UNLOGGED = EnumSet.of(Kind.STANDING, Kind.TELL, Kind.ASKED, Kind.AGREED, Kind.SOLD);
 	/** The deeds whose witnesses the game master judges; the others are done openly. */
 	private static final Set<Kind> JUDGED = EnumSet.of(Kind.SLAY, Kind.ROB, Kind.STIR, Kind.SIEGE);
 
@@ -64,12 +65,18 @@ final class Deeds {
 	 * leaves {@code realm}'s treasury; its {@code reason} names the payer; a SLAY's, if set, is how
 	 * the person died without the party ("was slain", "died"). {@code who} is the player
 	 * character's name when the deed was made, {@code day} its day of the month. A TELL's target is
-	 * the event told, its amount the province told and its reason the person told, or null.
+	 * the event told, its amount the province told and its reason the person told, or null. An
+	 * ASKED or AGREED deed's amount is the term's figure, its reason the term; a SOLD deed's amount
+	 * is a CLAIM's; {@code want} is the want or find a deed was done on.
 	 */
 	record Deed(Kind kind, int month, int day, int target, int amount, int realm, int standing, String reason,
-			TroubleKind trouble, String who, Seen seen) {
+			TroubleKind trouble, String who, Seen seen, String want) {
 		Deed seen(Seen s) {
-			return new Deed(kind, month, day, target, amount, realm, standing, reason, trouble, who, s);
+			return new Deed(kind, month, day, target, amount, realm, standing, reason, trouble, who, s, want);
+		}
+
+		Deed on(String id) {
+			return new Deed(kind, month, day, target, amount, realm, standing, reason, trouble, who, seen, id);
 		}
 	}
 
@@ -126,42 +133,34 @@ final class Deeds {
 	}
 
 	/**
-	 * The deed that resolves a lair, trouble or delve lead, with what each owes (code design stage
-	 * 5a, section 2); refused with the bound it breaks.
+	 * The deed that resolves a trouble, a lair or a delve, owing what the want gives or the sum
+	 * agreed (code design wants, section 3); refused with the bound it breaks.
 	 */
 	static Deed work(Tx tx, long cid, World w, Leads.Id id, String how) {
 		check(how != null && !how.isBlank(), "how", "Say how it was done: fought, driven off, bought off, ...");
-		Province p = w.provinces[id.province()];
-		return switch (id.kind()) {
-		case LAIR -> {
-			check(p.lair() != null, "lead", "There is no lair in " + p.name + ".");
-			check(rows(tx, cid).stream()
-					.noneMatch(d -> d.kind == Kind.CLEAR_LAIR && d.month == w.month && d.target == p.id), "lead",
-					"A lair can be cleared once per province per month.");
-			boolean paid = Leads.payer(w, p, Leads.LAIR_PAYER_TREASURY) != null;
-			yield made(tx, cid, w, Kind.CLEAR_LAIR, p.id, paid ? -Leads.LAIR_COIN_PER_TIER : 0, p.owner,
-					p.owner == World.NONE ? 0 : LAIR_STANDING, how, null);
-		}
-		case TROUBLE -> {
-			Trouble t = Troubles.of(p).stream().filter(x -> x.kind().name().equals(id.about())).findFirst()
-					.orElse(null);
-			check(t != null, "lead", "The troubles of " + p.name + " are: "
-					+ Troubles.of(p).stream().map(x -> x.kind().name().toLowerCase()).toList() + ".");
-			int bounty = Leads.bounty(t);
-			boolean paid = Leads.payer(w, p, Leads.PAYER_TREASURY_PER_BOUNTY * bounty) != null;
-			yield made(tx, cid, w, Kind.SETTLE, p.id, paid ? -bounty : bounty / Leads.TOWN_SHARE, p.owner,
-					SETTLE_STANDING_PER_SEVERITY * t.severity(), how, t.kind());
-		}
-		case DELVE -> {
+		Province p = w.provinces[id.place()];
+		if (id.end() == Wants.End.DELVE) {
 			int cause = Integer.parseInt(id.about().substring(1));
 			check(Ground.places(w, p.id).stream().anyMatch(s -> s.cause() == cause)
 					&& rows(tx, cid).stream().noneMatch(d -> d.kind == Kind.EMPTY_SITE && d.target == cause), "lead",
 					"That site is not there to empty.");
-			yield made(tx, cid, w, Kind.EMPTY_SITE, cause, 0, World.NONE, 0, how, null);
+			return made(tx, cid, w, Kind.EMPTY_SITE, cause, 0, World.NONE, 0, how, null).on(id.toString());
 		}
-		default -> throw RpgException.validation(List.of(new Violation("params.lead", "WORLD_BOUND",
-				"Only a lair, a trouble or a site to delve is resolved; wages are claimed.")));
-		};
+		check(id.end() == Wants.End.SETTLE || id.end() == Wants.End.CLEAR, "lead",
+				"Only a trouble, a lair or a site to delve is resolved; wages and word are claimed.");
+		Wants.Want want = Wants.find(Knowledge.party(tx, cid), id.toString());
+		boolean lair = id.end() == Wants.End.CLEAR;
+		check(want != null, "lead", lair ? "There is no lair in " + p.name + "." : "The troubles of " + p.name
+				+ " are: " + Troubles.of(p).stream().map(x -> x.kind().name().toLowerCase()).toList() + ".");
+		check(!lair || rows(tx, cid).stream()
+				.noneMatch(d -> d.kind == Kind.CLEAR_LAIR && d.month == w.month && d.target == p.id), "lead",
+				"A lair can be cleared once per province per month.");
+		int gp = Bargain.agreed(rows(tx, cid), want.id(), Bargain.Term.RATE, want.gp()),
+				owner = w.provinces[id.province()].owner;
+		// A trouble's want weighs its severity and one.
+		return made(tx, cid, w, lair ? Kind.CLEAR_LAIR : Kind.SETTLE, p.id, want.payer() != null ? -gp : gp, owner,
+				owner == World.NONE ? 0 : lair ? LAIR_STANDING : SETTLE_STANDING_PER_SEVERITY * (want.weight() - 1),
+				how, lair ? null : TroubleKind.valueOf(id.tag().toUpperCase())).on(want.id());
 	}
 
 	/** A deed of the party in the world's current month, on today's day. */
@@ -174,7 +173,7 @@ final class Deeds {
 				"SELECT c.name FROM character c JOIN player_control_assignment a "
 						+ "ON a.character_id = c.id WHERE a.campaign_id = ? AND a.active = 1 ORDER BY a.id LIMIT 1",
 				cid).map(r -> r.str("name")).orElseThrow(() -> RpgException.notFound("The player character"));
-		return new Deed(kind, w.month, day, target, amount, realm, standing, reason, trouble, who, Seen.NAMED);
+		return new Deed(kind, w.month, day, target, amount, realm, standing, reason, trouble, who, Seen.NAMED, null);
 	}
 
 	/** A deed of the kind being resolved, in its month, day and player character. */
@@ -183,12 +182,12 @@ final class Deeds {
 	}
 
 	/**
-	 * The one place a deed changes the world, in play and in a rebuild alike; every deed but
-	 * STANDING and TELL is logged as a Deed event (code design stage 4, section 5). Returns the
-	 * event's id, or NONE.
+	 * The one place a deed changes the world, in play and in a rebuild alike; every deed but those
+	 * UNLOGGED is logged as a Deed event (code design stage 4, section 5). Returns the event's id,
+	 * or NONE.
 	 */
 	static int apply(World w, Deed d) {
-		int event = d.kind == Kind.STANDING || d.kind == Kind.TELL ? World.NONE : w.log(Traces.of(w, d));
+		int event = UNLOGGED.contains(d.kind) ? World.NONE : w.log(Traces.of(w, d));
 		switch (d.kind) {
 		case CLEAR_LAIR -> {
 			Province p = w.provinces[d.target];
@@ -200,13 +199,13 @@ final class Deeds {
 		case STIR -> Changes.unrest(w, w.provinces[d.target], d.amount);
 		case SIEGE -> w.provinces[d.target].siege.months = Math.max(0, w.provinces[d.target].siege.months + d.amount);
 		case SETTLE -> Troubles.end(w, w.provinces[d.target], d.trouble, Event.Ending.PARTY);
-		case CLAIM -> {
-			if (d.realm != World.NONE) {
+		case CLAIM, SOLD -> {
+			if (d.realm != World.NONE && d.amount < 0) {
 				w.realm(d.realm).treasury += d.amount;
 			}
 		}
-		case EMPTY_SITE, STANDING, TELL -> {
-			// Nothing in the world: an emptied site, standing and what was told are read from the rows.
+		case EMPTY_SITE, STANDING, TELL, ASKED, AGREED -> {
+			// Nothing in the world: these are read from the rows.
 		}
 		}
 		return event;
@@ -221,7 +220,7 @@ final class Deeds {
 					p.get("trouble") == null ? null : TroubleKind.valueOf((String) p.get("trouble")),
 					(String) p.get("who"),
 					// A row from before stage 8 was seen and named.
-					p.get("seen") == null ? Seen.NAMED : Seen.valueOf((String) p.get("seen")));
+					p.get("seen") == null ? Seen.NAMED : Seen.valueOf((String) p.get("seen")), (String) p.get("want"));
 		}).toList();
 	}
 
@@ -236,6 +235,7 @@ final class Deeds {
 		payload.put("reason", d.reason);
 		payload.put("trouble", d.trouble == null ? null : d.trouble.name());
 		payload.put("seen", d.seen.name());
+		payload.put("want", d.want);
 		tx.insert("lore_deed", Map.of("campaign_id", cid, "month", d.month, "seq", seq, "kind", d.kind.name(),
 				"payload_json", Json.write(payload)));
 	}
@@ -269,8 +269,10 @@ final class Deeds {
 						+ "claim the pay where the payer is (world:ACT take, resolve, claim).");
 		check(!"standing".equalsIgnoreCase(deed), "deed",
 				"Regard is not set by hand: it changes through deeds and work reported (stage 7, A1.9).");
-		return DIRECT.stream().filter(k -> k.name().equalsIgnoreCase(deed)).findFirst().orElseThrow(() -> RpgException
-				.invalidArgument("deed must be take, resolve, claim, meet, slay, pay, rob, stir, siege or tell."));
+		return DIRECT.stream().filter(k -> k.name().equalsIgnoreCase(deed)).findFirst()
+				.orElseThrow(() -> RpgException.invalidArgument(
+						"deed must be take, resolve, claim, propose, sell, meet, describe, slay, pay, rob, stir, "
+								+ "siege or tell."));
 	}
 
 	/** By name, a part of it only one realm has, or `realm:{id}`; else refused with the nearest. */

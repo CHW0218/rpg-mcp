@@ -23,7 +23,7 @@ import se.hirt.mcp.rpg.session.GameTime;
  * nothing and never touches the world's dice: it runs after every tool, reads included.
  */
 final class Now {
-	static final int HERE_PEOPLE = 4, HERE_BANDS = 2, OPEN = 5, CHANGED = 3, MEET = 2, MAX_CHARS = 900;
+	static final int HERE_PEOPLE = 4, HERE_BANDS = 2, ASKS = 2, OPEN = 5, CHANGED = 3, MEET = 2, MAX_CHARS = 900;
 	static final long SECONDS_PER_DAY = 86_400;
 
 	/**
@@ -75,6 +75,7 @@ final class Now {
 		List<String> present = new ArrayList<>(
 				people.stream().limit(HERE_PEOPLE).map(p -> p.name + ", " + People.office(w, p)).toList());
 		present.addAll(met(tx, cid, here));
+		present.addAll(asks(tx, cid, w, here));
 		Places.bands(w, here).stream().limit(HERE_BANDS).forEach(present::add);
 		var m = new LinkedHashMap<String, Object>();
 		m.put("date", Calendar.forCampaign(tx, cid).dateOf(key.clock).get("display"));
@@ -116,7 +117,7 @@ final class Now {
 		}
 		List<String> lines = new ArrayList<>(News.heard(tx, cid, since, clock));
 		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
-			int province = Leads.Id.parse(b.worldRef()).province();
+			int province = Leads.Id.parse(b.worldRef()).place();
 			if (b.state().equals(Work.State.OVERTAKEN.name()) && province != here) {
 				News.overtaking(w, province, first).ifPresent(lines::add);
 			}
@@ -194,11 +195,39 @@ final class Now {
 		return out;
 	}
 
-	/** Work taken and not resolved, then work resolved and not reported, with where. */
+	/**
+	 * Where the band is known by name, the holders here whose want weighs 3 or more ask for it
+	 * (code design wants, section 1).
+	 */
+	private static List<String> asks(Tx tx, long cid, World w, int here) {
+		Knowledge k = Knowledge.of(tx, cid, here, World.NONE, null, false);
+		if (k.ledger().done.stream()
+				.noneMatch(d -> d.event() != World.NONE && d.deed().seen() == Deeds.Seen.NAMED && k.has(d.event()))) {
+			return List.of();
+		}
+		return Wants.of(k, here).stream().filter(x -> x.weight() >= Wants.ASKS && x.end().lead()
+				&& (x.holder().person() == World.NONE || People.where(w, w.person(x.holder().person())) == here))
+				.limit(ASKS)
+				.map(x -> x.holder().words(w) + " asks for the band: " + sentence(x.cause()) + " (" + x.id() + ")")
+				.toList();
+	}
+
+	/**
+	 * Work taken and not resolved, with any advance; then work resolved and not reported, or what
+	 * its payer still owes; then the finds the band carries.
+	 */
 	private static List<String> open(Tx tx, long cid, World w) {
 		List<String> out = new ArrayList<>();
+		List<Deeds.Deed> deeds = Deeds.rows(tx, cid);
+		List<Wants.Want> debts = Owing.debts(tx, cid, w);
 		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
 			boolean taken = b.state().equals(Work.State.TAKEN.name());
+			Wants.Want debt = debts.stream().filter(d -> d.id().equals(b.worldRef())).findFirst().orElse(null);
+			if (b.state().equals(Work.State.OWED.name())) {
+				out.add("the band owes " + debt.from() + " " + debt.gp()
+						+ " gp advanced for work it dropped: pay it back at "
+						+ w.provinces[debt.holder().province()].name + " (world:ACT claim " + b.engineRef() + ")");
+			}
 			if (!taken && !b.state().equals(Work.State.RESOLVED.name())) {
 				continue;
 			}
@@ -211,11 +240,16 @@ final class Now {
 			Row q = tx.get("quest", Ref.id(b.engineRef(), "quest"));
 			Map<String, Object> quest = q.map("payload_json");
 			Object notes = quest.get("notes");
-			out.add(sentence(q.str("title")) + ": "
-					+ (taken ? "to be dealt with" + (notes == null ? "" : ", then " + notes) : quest.get("objective")
+			int paid = Bargain.paid(deeds, b.worldRef());
+			out.add(sentence(q.str("title")) + ": " + (debt != null
+					? debt.from() + " still owes the band " + debt.gp() + " gp"
+					: (taken ? "to be dealt with" + (notes == null ? "" : ", then " + notes) : quest.get("objective")
 							+ (quest.get("rewards") instanceof Map<?, ?> r ? ", pay " + r.get("gp") + " gp" : ""))
+							+ (paid > 0 ? "; " + paid + " gp of it paid in advance" : ""))
 					+ " (" + b.engineRef() + ")");
 		}
+		out.addAll(Owing.held(tx, cid, w));
+		Finds.held(w, WorldStore.ledger(tx, cid)).forEach(f -> out.add("carries " + Finds.said(f)));
 		return out.subList(0, Math.min(OPEN, out.size()));
 	}
 
@@ -226,11 +260,10 @@ final class Now {
 	private static List<String> can(Tx tx, long cid, World w, int[][] days, int here, List<Person> people) {
 		Map<String, Long> bound = WorldSync.bound(tx, cid);
 		List<String> out = new ArrayList<>(), kinds = new ArrayList<>();
-		for (Map<String, Object> l : Leads.of(Knowledge.party(tx, cid), bound, Leads.DEFAULT_DAYS,
-				Deeds.rows(tx, cid))) {
-			if (Work.takeable(tx, cid, (String) l.get("id")) && !kinds.contains((String) l.get("kind"))) {
-				kinds.add((String) l.get("kind"));
-				out.add("take: " + sentence((String) l.get("what")) + " (" + l.get("id") + ")");
+		for (Map<String, Object> l : Leads.of(Knowledge.party(tx, cid), bound, Leads.DEFAULT_DAYS, 1)) {
+			if (Work.takeable(tx, cid, (String) l.get("id")) && !kinds.contains((String) l.get("ends_by"))) {
+				kinds.add((String) l.get("ends_by"));
+				out.add("take: " + sentence((String) l.get("cause")) + " (" + l.get("id") + ")");
 			}
 		}
 		people.stream().limit(MEET).forEach(p -> out.add("meet: " + p.name));

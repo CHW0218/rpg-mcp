@@ -1,6 +1,7 @@
 package lore.bridge;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 import lore.ground.Ground;
 import lore.strategic.model.Person;
 import lore.strategic.model.Province;
@@ -15,10 +17,6 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.SeededDice;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
-import lore.strategic.shared.Names;
-import lore.strategic.shared.Realms;
-import lore.strategic.shared.Relations;
-import lore.strategic.troubles.Troubles;
 import se.hirt.mcp.rpg.persistence.Tx;
 
 /**
@@ -26,8 +24,7 @@ import se.hirt.mcp.rpg.persistence.Tx;
  * what they could offer (code design stage 6, section 3).
  */
 final class Panel {
-	static final int WANTS = 3, TALK = 8, ABOUT_EVENTS = 20, REGARD_DEEDS = 3, TREASURY_MONTHS = 3, OFFICER_UNREST = 30,
-			OFFICER_DEVASTATION = 30;
+	static final int TALK = 8, ABOUT_EVENTS = 20, REGARD_DEEDS = 3;
 
 	private Panel() {
 	}
@@ -52,15 +49,13 @@ final class Panel {
 		var who = who(p.name, p.age(w.month), People.office(w, p),
 				p.house == World.NONE ? null : w.houses.get(p.house).name(), r);
 		who.put("pronoun", new SeededDice(Objects.hash(w.seed, p.id)).d(2) == 1 ? "she" : "he");
-		boolean leads = r != null && (r.generals.contains(p.id) || r.ruler == p.id && !r.kind.landed());
-		List<String> wants = r == null ? List.of() : leads ? leader(w, p, r) : ruler(w, r);
 		List<String> closed = r == null ? List.of() : court(w, r);
 		if (r != null && r.ruler == p.id) {
 			closed.add("the treasury of " + r.name + " holds " + r.treasury + " gp");
 		}
-		return panel(tx, cid, w, who, Nature.of(w, p).view(), wants,
-				new Mind(People.where(w, p), r == null ? World.NONE : r.id, "person:" + p.id, p.people, closed), r,
-				about, since);
+		int at = People.where(w, p);
+		return panel(tx, cid, w, who, Nature.of(w, p).view(), new Mind(at, r == null ? World.NONE : r.id,
+				"person:" + p.id, p.people, closed, new Wants.Holder(null, p.id, at)), r, about, since);
 	}
 
 	/**
@@ -74,35 +69,22 @@ final class Panel {
 		var who = Locals.who(w, l, nature);
 		who.remove("nature");
 		who.put("realm", owner == null ? "no realm" : WorldView.realmName(owner));
-		List<String> wants = new ArrayList<>(Troubles.of(p).stream().map(t -> switch (t.kind()) {
-		case BANDITS -> "the bandits gone";
-		case BEASTS -> "the beasts hunted out";
-		case FEUD -> "the feud settled";
-		}).toList());
-		if (p.unrest >= OFFICER_UNREST) {
-			wants.add("quiet in the streets");
-		}
-		if (p.devastation >= OFFICER_DEVASTATION) {
-			wants.add("hands and seed");
-		}
-		if (wants.isEmpty()) {
-			wants.add(l.role().calm);
-		}
 		boolean officer = owner != null && (l.role() == Locals.Role.REEVE || l.role() == Locals.Role.CAPTAIN);
 		List<String> closed = officer ? court(w, owner) : new ArrayList<>();
 		if (officer) {
 			closed.addAll(Places.troubles(w, WorldSync.bound(tx, cid), p));
 		}
-		return panel(tx, cid, w, who, nature.view(), wants,
-				new Mind(l.province(), officer ? owner.id : World.NONE, l.worldRef(), l.people(), closed), owner, about,
+		return panel(tx, cid, w, who, nature.view(), new Mind(l.province(), officer ? owner.id : World.NONE,
+				l.worldRef(), l.people(), closed, new Wants.Holder(l.role(), World.NONE, l.province())), owner, about,
 				since);
 	}
 
 	/**
 	 * Where a person is, the court they are of or NONE, their key for what was told them and was
-	 * written of them, their people, and what is closed to all but them and their court.
+	 * written of them, their people, what is closed to all but them and their court, and the holder
+	 * of wants they are.
 	 */
-	private record Mind(int place, int court, String key, int people, List<String> closed) {
+	private record Mind(int place, int court, String key, int people, List<String> closed, Wants.Holder holder) {
 	}
 
 	/** What is closed to a realm's court: the number of its men. */
@@ -116,13 +98,14 @@ final class Panel {
 	}
 
 	/**
-	 * Who, nature and what was written of them, wants; then what is available where they are (code
-	 * design stage 8, section 6): `common`, `talk` and `private`, or only what touches
-	 * {@code about}; {@code realm}'s regard and the leads it or the town pays for near the party.
+	 * Who, nature and what was written of them, the wants they hold and what they owe the band,
+	 * heaviest first (code design wants, section 1); then what is available where they are (stage
+	 * 8, section 6): `common`, `talk` and `private`, or only what touches {@code about};
+	 * {@code realm}'s regard.
 	 */
 	private static Map<String, Object> panel(
-		Tx tx, long cid, World w, Map<String, Object> who, Map<String, Object> nature, List<String> wants, Mind mind,
-		Realm realm, String about, Integer since) {
+		Tx tx, long cid, World w, Map<String, Object> who, Map<String, Object> nature, Mind mind, Realm realm,
+		String about, Integer since) {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("who", who);
 		Knowledge k = mind.place == World.NONE ? null : Knowledge.of(tx, cid, mind.place, mind.court, mind.key, false);
@@ -132,7 +115,12 @@ final class Panel {
 		}
 		m.put("nature", nature);
 		m.put("written", Flesh.written(tx, cid, mind.key, mind.people));
-		m.put("wants", wants.subList(0, Math.min(WANTS, wants.size())));
+		m.put("wants",
+				k == null ? List.of()
+						: Stream.concat(Wants.of(k, mind.place).stream(), Owing.debts(tx, cid, w).stream())
+								.filter(x -> x.holder().equals(mind.holder))
+								.sorted(Comparator.comparingInt(Wants.Want::weight).reversed())
+								.map(x -> x.view(w, Work.swords(tx, cid))).toList());
 		if (k != null) {
 			m.put("common", common(w, k));
 			m.put("talk", k.talk(TALK));
@@ -143,12 +131,6 @@ final class Panel {
 		if (realm != null) {
 			m.put("regard", regard(tx, cid, w, realm));
 			int here = WorldSync.here(tx, cid);
-			String town = mind.place == World.NONE ? "" : w.provinces[mind.place].name;
-			List<String> payers = List.of(realm.name, "the town of " + town, "merchants of " + town);
-			m.put("can_offer", here == World.NONE ? List.of() : Leads
-					.of(Knowledge.party(tx, cid), WorldSync.bound(tx, cid), Leads.DEFAULT_DAYS, Deeds.rows(tx, cid))
-					.stream().filter(l -> payers.contains(String.valueOf(l.get("who")))).map(l -> l.get("id"))
-					.toList());
 			m.put("reported_here",
 					mind.place == here && (realm.capital == here || w.provinces[here].owner == realm.id));
 		}
@@ -238,50 +220,5 @@ final class Panel {
 		m.put("standing", WorldView.Scale.REGARD.of(Knowledge.regard(deeds).getOrDefault(r.id, 0)));
 		m.put("because", moved.subList(Math.max(0, moved.size() - REGARD_DEEDS), moved.size()));
 		return m;
-	}
-
-	/** A ruler or kin: a pretender's crown, the war, the throne, coin; else the ambition. */
-	private static List<String> ruler(World w, Realm r) {
-		List<String> out = new ArrayList<>();
-		if (r.pretenderOf != World.NONE) {
-			out.add("the crown of " + w.realm(r.pretenderOf).name);
-		}
-		TreeSet<Integer> enemies = WorldView.enemies(w, r);
-		if (!enemies.isEmpty()) {
-			out.add("to win the war against " + w.realm(enemies.first()).name);
-		}
-		if (Realms.wasUneasy(r) || r.regency) {
-			out.add("to keep the throne");
-		}
-		if (r.treasury < TREASURY_MONTHS * r.income) {
-			out.add("coin");
-		}
-		if (out.isEmpty()) {
-			out.add(switch (r.ambition) {
-			case UNITE -> "to bring " + Names.people(r.people) + " under one crown";
-			case RECLAIM -> r.claims.isEmpty() ? "to grow" : "to take back " + w.provinces[r.claims.firstKey()].name;
-			case EXPAND, PROSPER -> "to grow";
-			});
-		}
-		return out;
-	}
-
-	/** A general or a company's captain: the siege, a hostile band, else to hold their ground. */
-	private static List<String> leader(World w, Person p, Realm r) {
-		int at = People.where(w, p);
-		if (at == World.NONE) {
-			return List.of();
-		}
-		Province here = w.provinces[at];
-		List<String> out = new ArrayList<>();
-		if (here.siege != null && here.siege.besieger == r.id) {
-			out.add("the fall of " + here.name);
-		}
-		Ground.bands(w, at).stream().filter(b -> Relations.hostile(w, b.realm(), r.id)).findFirst()
-				.ifPresent(b -> out.add("to drive off " + WorldView.realmName(w.realm(b.realm()))));
-		if (out.isEmpty()) {
-			out.add("to hold " + here.name);
-		}
-		return out;
 	}
 }

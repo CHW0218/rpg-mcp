@@ -13,7 +13,7 @@ import se.hirt.mcp.rpg.rules.Money;
 /** What things cost and what labour is paid in a province (code design stage 6, section 2). */
 final class Market {
 	static final double SIEGE = 1.5, WAR_ARMS = 1.25, OWN_GOOD = 0.8, POOR_GOODS = 0.2, LOWEST = 0.5, HIGHEST = 3;
-	static final int POOR_PROSPERITY = 4, PERCENT = 100;
+	static final int POOR_PROSPERITY = 4, PERCENT = 100, GUARD_GP = 1;
 	/** A third off wages where the province is poor. */
 	static final double POOR_WAGES = 2.0 / 3;
 	/**
@@ -62,8 +62,8 @@ final class Market {
 		}
 		var paid = new LinkedHashMap<String, Object>();
 		paid.put("labourer", wageCp(p, LABOURER_CP));
-		paid.put("guard", wage(p, Leads.WATCH_WAGE));
-		paid.put("sellsword", wage(p, Leads.ESCORT_WAGE));
+		paid.put("guard", wage(p, GUARD_GP));
+		paid.put("sellsword", wage(p, Wants.SWORD_GP));
 		var m = new LinkedHashMap<String, Object>();
 		m.put("place", p.name);
 		m.put("prices", prices);

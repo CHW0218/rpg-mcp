@@ -84,9 +84,9 @@ final class Binds {
 			}
 		}
 		List<Map<String, Object>> leads = here == World.NONE ? List.of()
-				: Leads.of(Knowledge.party(tx, cid), WorldSync.bound(tx, cid), Integer.MAX_VALUE, Deeds.rows(tx, cid));
+				: Leads.of(Knowledge.party(tx, cid), WorldSync.bound(tx, cid), Integer.MAX_VALUE, 1);
 		for (Row q : tx.query("SELECT id, title FROM quest WHERE campaign_id = ? ORDER BY id", cid)) {
-			leads.stream().filter(l -> q.str("title").equalsIgnoreCase((String) l.get("what")))
+			leads.stream().filter(l -> q.str("title").equalsIgnoreCase((String) l.get("cause")))
 					.filter(l -> !bound.contains(Ref.of("quest", q.id()))).forEach(l -> out.add(
 							Ref.of("quest", q.id()) + " is titled as lead " + l.get("id") + " but not bound to it."));
 		}

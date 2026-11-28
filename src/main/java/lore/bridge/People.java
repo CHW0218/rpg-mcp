@@ -36,6 +36,13 @@ final class People {
 	private People() {
 	}
 
+	/** meet: the person or office named, made a character once and bound, with their panel. */
+	static Map<String, Object> meet(Tx tx, long cid, World w, RulesData rules, Bridge.Act act) {
+		Who who = who(tx, cid, w, "person", act.person(), act.role(), act.place());
+		return who.local() == null ? meet(tx, cid, w, rules, who.person())
+				: Locals.meet(tx, cid, w, rules, who.local());
+	}
+
 	/** meet: the person's engine character, made once and bound, and the person's panel. */
 	static Map<String, Object> meet(Tx tx, long cid, World w, RulesData rules, Person p) {
 		Binds.Bind b = bound(tx, cid, Binds.Kind.PERSON, "person:" + p.id);

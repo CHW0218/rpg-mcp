@@ -28,21 +28,20 @@ A fact you need and were not given: ask the world (below). If it has no answer, 
 ## The state on every result
 
 Every result carries `meta.now`: `date`; `at` (the place and its realm, or the road); `here` (people of note,
-people met here, armies; on a journey, what is on the road); `open` (work taken, or done and still to be
-reported, with where); `changed` (what the party learned since the last call that changed anything: tell it
-at the next frame); `can` (accepted as written: `take: ... (id)` is `world:ACT {deed: take, lead: id}`,
-`meet: Name` is `{deed: meet, person: Name}`, `go: Town (location:N)` is `world_travel:MOVE_PARTY {to}`).
+met, who asks for the band, armies; on a journey, the road); `open` (work taken, done and to be reported or
+still owed, with where; finds carried); `changed` (what the party learned since the last call: tell it at the
+next frame); `can` (accepted as written: `take: ... (id)` is `world:ACT {deed: take, lead: id}`, `meet: Name`
+is `{deed: meet, person: Name}`, `go: Town (location:N)` is `world_travel:MOVE_PARTY {to}`).
 
 ## Ask the world
 
 - `world:VIEW {of: who, role, place?}`: an office's holder: reeve (steward in a capital), innkeeper, captain (with
   a fort or garrison), smith, priest, elder, healer; `sellsword`: hands for hire. Hire these, never make one up.
 - `market {place?}`: prices, wages, a day's keep. `place {ref: location:N}`: its `nature`, `in_it`, `holds`.
-- `leads {days?}`: work whose news has come: who pays, how much, whom to speak to, its id; a trouble's `den`.
+- `leads {days?}`: what people want that a band can do: `holder`, `cause`, `pay`, `from`, `if_unmet`, `den`.
 - `here` and `road` are the truth. `province`, `realm {ref}`, `map`, `history` of elsewhere are what is known
   where the party stands, each line with the age of its news. All money is gp.
-- Out of the story, answer with a table from the views, not prose: where we are and news from `here`, the map
-  from `map`, our work from `now.open` and `leads`, a realm's regard from `realm`, prices from `market`.
+- Out of the story, answer with a table from the views (`here`, `map`, `now.open`, `leads`, `realm`, `market`).
 
 Anyone who carries a fact or is spoken to twice: `world:ACT {deed: meet, person: Name}` or `{deed: meet,
 role}` makes them a character and returns their panel (`VIEW person {who}` shows it; with `about`: a realm,
@@ -59,12 +58,13 @@ Before a person of the world first speaks, describe them once from their nature,
 
 ## Work and deeds
 
-- `take {lead}` makes the quest and says where to report; `resolve {quest, how}` once done (fought, driven off,
-  ...); `claim {quest}` where the payer is pays; untaken, use `{lead}`. A delve resolved gives what it `holds`.
-- `slay`, `pay {realm, coin}`, `rob {realm, coin}`, `stir {province, amount}`, `siege`: what the party did,
-  once, the smallest deed that fits; slay, rob, stir and siege also take `seen` (did anyone who lived see it)
-  and `known_as` (`company` or `strangers`). `tell {to, about}`: tell a person here, or this town, an event
-  the party knows (its line or a part). A realm's regard moves when the named deed reaches its court.
+- What people want is the work. `take {lead}` makes the quest and says where to report; `resolve {quest, how}`
+  once done; word is carried by `tell` at the court; `claim {quest}` where the payer is pays, and what it cannot
+  pay stays owed; untaken, use `{lead}`. A delve gives what it `holds`; `sell {find, to}` to the office buying it.
+- Ask before promising terms: `propose {to, lead?, terms, share|coin|weeks, check?}`; tell its `reasons`, a `turn`.
+- `slay`, `pay {realm, coin}`, `rob {realm, coin}`, `stir {province, amount}`, `siege`: what the party did, once,
+  the smallest deed that fits; slay, rob, stir and siege take `seen` and `known_as` (`company` or `strangers`).
+  `tell {to, about}`: tell a person or the town here an event the party knows; regard moves when it reaches court.
 
 ## Never
 

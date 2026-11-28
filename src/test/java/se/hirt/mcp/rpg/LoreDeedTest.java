@@ -33,7 +33,7 @@ import se.hirt.mcp.rpg.session.GameTime;
 /** Code design stage 3, section 5: news, leads and deeds, through the engine. */
 class LoreDeedTest {
 	private static final int MINUTES_PER_DAY = 1440, RANGE = 12, MAX_STIR = 20, MAX_ROB = 500;
-	private static final int LAIR_PAYER_TREASURY = 90, LAIR_COIN_PER_TIER = 60;
+	private static final int LAIR_PAYER_TREASURY = 90;
 	private static final List<PlaceKind> DELVE = List.of(PlaceKind.RUIN, PlaceKind.VAULT, PlaceKind.FALLEN_COURT,
 			PlaceKind.BATTLEFIELD);
 
@@ -80,42 +80,46 @@ class LoreDeedTest {
 			Realm hire = p.hire();
 			Place delve = p.delve();
 			String made = ChronicleText.of(w, w.log.events().get(delve.cause()));
+			int enemy = WarEffort.outmatchedBy(w, hire);
 			List<Map<String, Object>> expected = List.of(
-					Map.of("id", "lair:p" + lair.id, "kind", "lair", "where", lair.name, "place",
-							ref(engine, campaign, "p" + lair.id + "/site" + lair.lair().causeEvent()), "days",
-							days[lair.id], "who", w.realm(lair.owner).name, "what",
-							"A lair troubles " + lair.name + ": " + LoreWorkTest.strength(lair.lair().tier())
-									+ " of beasts.",
-							"pay", LAIR_COIN_PER_TIER * lair.lair().tier(), "terms",
-							"bounty in gp, 60 for each time it is beaten back", "standing", 0),
-					Map.of("id", "hire:p" + hire.capital, "kind", "hire", "where", w.provinces[hire.capital].name,
-							"place", ref(engine, campaign, "p" + hire.capital + "/town"), "days", days[hire.capital],
-							"who", hire.name, "what",
-							hire.name + " is hiring against " + w.realm(WarEffort.outmatchedBy(w, hire)).name + ".",
-							"pay", WarTuning.HIRE_COST, "terms", "bounty in gp", "standing", 0),
-					Map.of("id", "siege:p" + siege.id, "kind", "siege", "where", siege.name, "place",
-							ref(engine, campaign, "p" + siege.id + "/town"), "days", days[siege.id], "who",
-							w.realm(siege.owner).name, "what",
-							siege.name + " is under siege by " + w.realm(siege.siege.besieger).name + ", month "
-									+ siege.siege.months + "."),
-					Map.of("id", "delve:p" + delve.province() + ":e" + delve.cause(), "kind", "delve", "where",
-							w.provinces[delve.province()].name, "place", ref(engine, campaign, delve.key()), "days",
-							days[delve.province()], "what",
+					Map.of("id", "arms:p" + hire.capital + ":service-r" + enemy, "kind", "arms", "ends_by", "service",
+							"where", w.provinces[hire.capital].name, "place",
+							ref(engine, campaign, "p" + hire.capital + "/town"), "days", days[hire.capital], "cause",
+							hire.name + " is outmatched in its war with " + w.realm(enemy).name + ".", "standing", 0),
+					Map.of("id", "delve:p" + delve.province() + ":e" + delve.cause(), "kind", "delve", "ends_by",
+							"delve", "where", w.provinces[delve.province()].name, "place",
+							ref(engine, campaign, delve.key()), "days", days[delve.province()], "cause",
 							delve.name() + ": " + made.substring(0, made.length() - 1) + " in the year "
 									+ (delve.since() / WorldTuning.MONTHS_PER_YEAR + 1) + ".",
 							"holds",
 							view(engine, campaign, Map.of("of", "place", "ref", ref(engine, campaign, delve.key())))
 									.get("holds")));
+			// The lair's own reeve wants it beaten back; it is farther than the twenty leads nearest.
+			Map<?, ?> beat = ((List<?>) view(engine, campaign,
+					Map.of("of", "person", "role", "reeve", "place", lair.name)).get("wants")).stream()
+					.map(x -> (Map<?, ?>) x).filter(x -> lair(lair).equals(x.get("id"))).findFirst().orElseThrow();
+			assertEquals(
+					List.of("safety", "clear", Math.min(5, lair.lair().tier()),
+							"A lair troubles " + lair.name + ": " + LoreWorkTest.strength(lair.lair().tier())
+									+ " of beasts."),
+					List.of(beat.get("kind"), beat.get("ends_by"), beat.get("weight"), beat.get("cause")));
+			Map<?, ?> held = ((List<?>) view(engine, campaign,
+					Map.of("of", "person", "role", "captain", "place", siege.name)).get("wants")).stream()
+					.map(x -> (Map<?, ?>) x).filter(x -> "siege".equals(x.get("ends_by"))).findFirst().orElseThrow();
+			assertEquals(
+					List.of("safety:p" + siege.id + ":siege", 4,
+							siege.name + " is under siege by " + w.realm(siege.siege.besieger).name + ", month "
+									+ siege.siege.months + "."),
+					List.of(held.get("id"), held.get("weight"), held.get("cause")));
 			for (Map<String, Object> lead : expected) {
-				// Whom to speak to is LoreSecondTest's.
-				assertTrue(leads(engine, campaign, (int) lead.get("days")).stream().peek(l -> l.remove("speak_to"))
-						.toList().contains(lead), lead::toString);
+				assertTrue(leads(engine, campaign, RANGE).stream()
+						.anyMatch(l -> l.entrySet().containsAll(lead.entrySet())), lead::toString);
 			}
 			List<Integer> nearestFirst = leads(engine, campaign, RANGE).stream().map(l -> (Integer) l.get("days"))
 					.toList();
 			assertEquals(nearestFirst.stream().sorted().toList(), nearestFirst);
-			assertFalse(
-					leads(engine, campaign, days[siege.id] - 1).stream().anyMatch(l -> l.get("kind").equals("siege")));
+			assertFalse(leads(engine, campaign, days[siege.id] - 1).stream()
+					.anyMatch(l -> l.get("id").equals("safety:p" + siege.id + ":siege")));
 		}
 	}
 
@@ -128,7 +132,7 @@ class LoreDeedTest {
 			Province town = p.town(), lair = p.lair(), siege = p.siege();
 			String rich = p.rich().name;
 			Map<String, Object> cleared = act(engine, campaign,
-					Map.of("deed", "resolve", "lead", "lair:p" + lair.id, "how", "fought"));
+					Map.of("deed", "resolve", "lead", lair(lair), "how", "fought"));
 			// The lair is far: its state is the deed's own result, not a view's.
 			String now = (String) cleared.get("now");
 			assertTrue(now
@@ -136,8 +140,8 @@ class LoreDeedTest {
 					&& now.endsWith(" (" + Math.round(lair.devastation - CompaniesTuning.LAIR_CLEAR_DEVASTATION) + ")"),
 					now);
 			assertEquals(w.realm(lair.owner).name + ": 0", cleared.get("standing"));
-			assertEquals("That work is resolved: lair:p" + lair.id,
-					refused(engine, campaign, Map.of("deed", "resolve", "lead", "lair:p" + lair.id, "how", "again")));
+			assertEquals("That work is resolved: " + lair(lair),
+					refused(engine, campaign, Map.of("deed", "resolve", "lead", lair(lair), "how", "again")));
 
 			int treasury = treasury(engine, campaign, rich);
 			// The treasury's number is closed to the party: what moved, and the treasury in words.
@@ -269,7 +273,7 @@ class LoreDeedTest {
 			act(engine, campaign, Map.of("deed", "pay", "realm", rich, "coin", 399));
 			String owner = p.w().realm(lair.owner).name;
 			int before = (int) view(engine, campaign, Map.of("of", "realm", "ref", owner)).get("standing");
-			act(engine, campaign, Map.of("deed", "resolve", "lead", "lair:p" + lair.id, "how", "fought"));
+			act(engine, campaign, Map.of("deed", "resolve", "lead", lair(lair), "how", "fought"));
 			assertEquals(13, view(engine, campaign, Map.of("of", "realm", "ref", rich)).get("standing"));
 			assertEquals(before, view(engine, campaign, Map.of("of", "realm", "ref", owner)).get("standing"));
 		}
@@ -293,8 +297,8 @@ class LoreDeedTest {
 	/**
 	 * A landed town, not besieged and with room to stir, and within 12 road days of it: a lair of
 	 * tier 2 or more beyond its neighbours whose owner pays and that clearing leaves devastated or
-	 * at 0, the nearest siege at an owned town, a realm hiring, a delve, and a realm other than the
-	 * lair's owner with coin to rob after a payment.
+	 * at 0, the nearest siege at an owned town with a fort, a realm hiring, a delve, and a realm
+	 * other than the lair's owner with coin to rob after a payment.
 	 */
 	private static Work party(World w) {
 		int[][] roads = Ground.days(w);
@@ -306,7 +310,7 @@ class LoreDeedTest {
 					&& w.realm(p.owner) != null && w.realm(p.owner).treasury >= LAIR_PAYER_TREASURY
 					&& p.devastation >= CompaniesTuning.LAIR_CLEAR_DEVASTATION);
 			// A siege of three months is old enough to have reached a town 12 road days off.
-			Province siege = nearest(w, days, p -> p.siege != null && p.siege.months >= 3);
+			Province siege = nearest(w, days, p -> p.siege != null && p.siege.months >= 3 && p.fort > 0);
 			Realm hire = w.living().stream()
 					.filter(r -> r.kind.landed() && r.capital != World.NONE && days[r.capital] <= RANGE
 							&& r.treasury >= WarTuning.HIRE_COST && WarEffort.outmatchedBy(w, r) != World.NONE)
@@ -324,6 +328,11 @@ class LoreDeedTest {
 			}
 		}
 		return null;
+	}
+
+	/** The want of the lair's own town that it be beaten back. */
+	private static String lair(Province lair) {
+		return "safety:p" + lair.id + ":clear-p" + lair.id;
 	}
 
 	/** The province nearest by {@code days} within 12 that fits, the first on a tie, or null. */

@@ -51,4 +51,25 @@ public final class Worlds {
 	public static String ledger(Database db, long cid) {
 		return db.read(tx -> WorldStore.ledger(tx, cid).entries + " " + WorldStore.ledger(tx, cid).done);
 	}
+
+	/** The rules in dealings of the holder of the office in the province. */
+	public static List<String> rules(World w, int province, String role) {
+		return Nature.rules(Locals.of(w, province, role).temper());
+	}
+
+	/** A thing in a site: the office that buys it, its worth and whose it was (NONE). */
+	public record Thing(String buyer, int worth, int claimant) {
+	}
+
+	/** The site's things. */
+	public static List<Thing> things(World w, lore.ground.Place site) {
+		return Holds.of(w, site, false).things().stream().map(t -> new Thing(t.buyer(), t.worth(), t.claimant()))
+				.toList();
+	}
+
+	/** The leads of the campaign's world as known at a town, within the road days. */
+	public static List<Map<String, Object>> leads(Database db, long cid, int town, int days) {
+		return db.read(tx -> Leads.of(Knowledge.of(tx, cid, town, World.NONE, null, true), WorldSync.bound(tx, cid),
+				days, Work.swords(tx, cid)));
+	}
 }

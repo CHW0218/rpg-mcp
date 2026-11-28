@@ -96,7 +96,7 @@ final class WorldView {
 		}
 		Map<String, Object> view = province(w, WorldSync.bound(tx, cid), here);
 		view.put("leads",
-				Leads.of(Knowledge.party(tx, cid), WorldSync.bound(tx, cid), Leads.DEFAULT_DAYS, Deeds.rows(tx, cid)));
+				Leads.of(Knowledge.party(tx, cid), WorldSync.bound(tx, cid), Leads.DEFAULT_DAYS, Work.swords(tx, cid)));
 		return Optional.of(view);
 	}
 

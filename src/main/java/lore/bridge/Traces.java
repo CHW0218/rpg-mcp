@@ -23,7 +23,7 @@ final class Traces {
 		case SLAY -> People.where(w, w.person(d.target())) == World.NONE ? null
 				: w.provinces[People.where(w, w.person(d.target()))];
 		case EMPTY_SITE -> w.provinces[site(w, d.target()).province()];
-		case PAY, ROB, STANDING, TELL -> null;
+		case PAY, ROB, STANDING, TELL, ASKED, AGREED, SOLD -> null;
 		};
 		Realm r = d.kind() == Deeds.Kind.CLAIM && d.realm() != World.NONE ? w.realm(d.realm())
 				: p != null ? w.realm(p.owner)
@@ -43,7 +43,7 @@ final class Traces {
 		case BEASTS -> " hunted out the beasts of " + p.name;
 		case FEUD -> " settled the feud in " + p.name;
 		} + how(d);
-		case STANDING, TELL -> throw new IllegalArgumentException("A standing or tell deed leaves no trace.");
+		case STANDING, TELL, ASKED, AGREED, SOLD -> throw new IllegalArgumentException(d.kind() + " leaves no trace.");
 		};
 		return new Event.Deed(w.month, d.day(), p == null ? World.NONE : p.id, r == null ? World.NONE : r.id,
 				d.kind() == Deeds.Kind.EMPTY_SITE ? d.target() : World.NONE, text, d.kind() == Deeds.Kind.CLAIM);
@@ -107,7 +107,7 @@ final class Traces {
 		case CLAIM -> d.realm() == World.NONE ? null
 				: "was paid " + -d.amount() + " gp; " + Far.words(w.realm(d.realm())).getFirst();
 		case TELL -> "told: " + Dates.line(w, w.log.events().get(d.target()));
-		case SLAY, EMPTY_SITE, STANDING, SETTLE -> null;
+		case SLAY, EMPTY_SITE, STANDING, SETTLE, ASKED, AGREED, SOLD -> null;
 		});
 		m.put("events", w.log.events().subList(firstEvent, w.log.size()).stream().filter(WorldView::shown)
 				.map(e -> Dates.line(w, e)).toList());

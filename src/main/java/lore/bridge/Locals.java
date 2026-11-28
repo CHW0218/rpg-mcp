@@ -39,26 +39,25 @@ final class Locals {
 
 	/**
 	 * An office, or a hand for hire: the stat block of the engine character made for its holder,
-	 * the age at taking it and its spread, and what its holder wants when nothing presses.
+	 * the age at taking it and its spread.
 	 */
 	enum Role {
-		REEVE("noble", 35, 20, "trade and no surprises"),
-		INNKEEPER("commoner", 25, 30, "full beds and no broken furniture"),
-		CAPTAIN("guard-captain", 28, 15, "men enough for the wall"),
-		SMITH("commoner", 20, 25, "iron and a buyer for it"),
-		PRIEST("priest-acolyte", 25, 35, "the dead buried and remembered"),
-		ELDER("commoner", 45, 20, "the toll kept and the guild quiet"),
-		HEALER("priest-acolyte", 22, 30, "fewer wounded and someone to pay for them"),
-		SELLSWORD("guard", 18, 15, "trade and no surprises");
+		REEVE("noble", 35, 20),
+		INNKEEPER("commoner", 25, 30),
+		CAPTAIN("guard-captain", 28, 15),
+		SMITH("commoner", 20, 25),
+		PRIEST("priest-acolyte", 25, 35),
+		ELDER("commoner", 45, 20),
+		HEALER("priest-acolyte", 22, 30),
+		SELLSWORD("guard", 18, 15);
 
-		final String block, calm;
+		final String block;
 		final int firstAge, ageSpread;
 
-		Role(String block, int firstAge, int ageSpread, String calm) {
+		Role(String block, int firstAge, int ageSpread) {
 			this.block = BLOCKS + block;
 			this.firstAge = firstAge;
 			this.ageSpread = ageSpread;
-			this.calm = calm;
 		}
 	}
 
@@ -175,7 +174,7 @@ final class Locals {
 		m.put("office", l.office(w));
 		if (l.past() != null) {
 			m.put("is", l.block().substring(BLOCKS.length()));
-			m.put("asks", Market.wage(w.provinces[l.province()], Leads.ESCORT_WAGE) + " a day");
+			m.put("asks", Market.wage(w.provinces[l.province()], Wants.SWORD_GP) + " a day");
 		} else {
 			m.put("answers_to", answersTo(w, l));
 		}

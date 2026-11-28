@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import lore.ground.Band;
 import lore.ground.Ground;
 import lore.ground.Place;
@@ -13,9 +14,11 @@ import lore.strategic.model.Event;
 import lore.strategic.model.Person;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
+import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 import lore.strategic.report.ChronicleText;
+import lore.strategic.troubles.Trouble;
 import lore.strategic.troubles.Troubles;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Ref;
@@ -191,5 +194,21 @@ final class Places {
 					+ WorldView.Scale.SEVERITY.word(t.severity()) + "): " + den.foes() + ", at " + den.where(w, bound)
 					+ (den.holds() == 0 ? "." : ", holding " + den.holds() + " gp.");
 		}).toList();
+	}
+
+	/** The chronicle's line for a trouble's beginning, or a feud's with what is asked. */
+	static String began(World w, Province p, Trouble t) {
+		String began = ChronicleText.of(w, new Event.TroubleBegan(t.since(), p.id, t.kind(), t.severity()));
+		return t.kind() == TroubleKind.FEUD ? began.substring(0, began.length() - 1) + ": to settle it, either way."
+				: began;
+	}
+
+	/** The logged beginning of a trouble, or NONE. */
+	static int event(World w, Province p, Trouble t) {
+		List<Event> log = w.log.events();
+		return IntStream
+				.iterate(log.size() - 1, i -> i >= 0, i -> i - 1).filter(i -> log.get(i) instanceof Event.TroubleBegan b
+						&& b.province() == p.id && b.kind() == t.kind() && b.month() == t.since())
+				.findFirst().orElse(World.NONE);
 	}
 }

@@ -1,11 +1,9 @@
 package lore.bridge;
 
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import lore.ground.Place;
-import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import se.hirt.mcp.rpg.economy.AccountService;
@@ -18,18 +16,20 @@ import se.hirt.mcp.rpg.protocol.RpgException;
 import se.hirt.mcp.rpg.rules.Money;
 import se.hirt.mcp.rpg.session.GameTime;
 
-/** Work taken, done and reported (code design stage 5a, section 2). */
+/** Work taken, done and reported (code design stage 5a, section 2; wants, sections 3 and 4). */
 final class Work {
 	static final int DROPPED_STANDING = -5;
 	/** A delve's take, and a claim on one (code design stage 7, A2). */
 	static final String FOUND = "Nothing to report: what it holds is the party's.";
-	private static final Set<Leads.Kind> TAKEN = EnumSet.of(Leads.Kind.LAIR, Leads.Kind.TROUBLE, Leads.Kind.DELVE,
-			Leads.Kind.ESCORT, Leads.Kind.WATCH);
-	private static final Set<Leads.Kind> WAGES = EnumSet.of(Leads.Kind.ESCORT, Leads.Kind.WATCH);
+	static final String ON_REPORT = "on report";
 	private static final String BY_RULE = "MECHANICAL_CONSEQUENCE";
 
 	enum State {
-		TAKEN, RESOLVED, OVERTAKEN, DROPPED, DONE
+		TAKEN, RESOLVED, OVERTAKEN, DROPPED, OWED, DONE
+	}
+
+	/** Who pays the work, in what words, how much in all, and the standing it adds. */
+	record Owed(Realm payer, String words, int coin, int standing) {
 	}
 
 	private Work() {
@@ -37,20 +37,20 @@ final class Work {
 
 	/** take: the engine quest for a lead, bound to it, with where to report. */
 	static Map<String, Object> take(Tx tx, long cid, World w, String id) {
-		Map<String, Object> lead = Leads.find(Knowledge.party(tx, cid), WorldSync.bound(tx, cid), Deeds.rows(tx, cid),
-				id);
+		Map<String, Object> lead = Leads.find(Knowledge.party(tx, cid), WorldSync.bound(tx, cid), id, 1);
 		Leads.Id lid = Leads.Id.parse(id);
-		check(TAKEN.contains(lid.kind()), "Only a lair, a trouble, a site to delve, an escort or the watch is taken.");
+		check(lid.end().taken(), "Only a trouble, a lair, a site to delve, an escort, a watch, a wall or word to carry "
+				+ "is taken; the rest is asked for with world:ACT propose.");
 		check(open(tx, cid, id) == null, "Lead " + id + " is already taken.");
-		String who = (String) lead.get("who");
-		String report = lid.kind() == Leads.Kind.DELVE ? FOUND
-				: who == null ? null : report(w, lid, People.realm(w, who).orElse(null), who);
+		String from = (String) lead.get("from");
+		String report = lid.end() == Wants.End.DELVE ? FOUND
+				: report(w, lid, from == null ? null : People.realm(w, from).orElse(null));
 		var changes = new LinkedHashMap<String, Object>(
-				Map.of("title", lead.get("what"), "objective", lead.get("what"), "status", "ACCEPTED"));
+				Map.of("title", lead.get("cause"), "objective", lead.get("cause"), "status", "ACCEPTED"));
 		changes.put("notes", report);
 		changes.put("location", lead.get("place"));
 		if (lead.get("pay") != null) {
-			changes.put("rewards", Map.of("gp", lead.get("pay"), "terms", lead.get("terms"), "from", who));
+			changes.put("rewards", Map.of("gp", lead.get("pay"), "terms", lead.get("paid"), "from", from));
 		}
 		changes.values().removeIf(v -> v == null);
 		String quest = (String) NarrativeService.applyOne(tx, cid, "QUEST", null, changes, BY_RULE).get("ref");
@@ -72,16 +72,14 @@ final class Work {
 		WorldStore.act(tx, cid, d);
 		WorldSync.months(tx, cid, w, first);
 		State state = d.amount() == 0 ? State.DONE : State.RESOLVED;
-		Place site = lid.kind() == Leads.Kind.DELVE ? Traces.site(w, d.target()) : null;
+		Place site = lid.end() == Wants.End.DELVE ? Traces.site(w, d.target()) : null;
 		if (b == null) {
 			Binds.insert(tx, cid, Binds.Kind.WORK, null, id, state.name());
 		} else {
 			Binds.state(tx, b, state.name());
 		}
 		Map<String, Object> m = Traces.changed(w, d, first, Knowledge.regard(Knowledge.learned(tx, cid)));
-		Realm payer = payer(w, d);
-		String report = state == State.DONE ? null
-				: report(w, lid, payer, payer != null ? payer.name : "the town of " + w.provinces[lid.province()].name);
+		String report = state == State.DONE ? null : report(w, lid, payer(w, d));
 		if (b != null && b.engineRef() != null) {
 			quest(tx, cid, b.engineRef(), state == State.DONE ? "status" : "objective",
 					state == State.DONE ? "COMPLETED" : report);
@@ -96,58 +94,81 @@ final class Work {
 		return m;
 	}
 
-	/** claim: the pay, where the payer can be found, for work the world has from the party. */
+	/**
+	 * claim: what is still owed, where the payer can be found; a payer short of coin pays what it
+	 * holds and owes the rest, claimed later.
+	 */
 	static Map<String, Object> claim(Tx tx, long cid, World w, int here, String quest, String lead) {
 		Binds.Bind b = bind(tx, cid, quest, lead);
-		check(Leads.Id.parse(b != null ? b.worldRef() : lead).kind() != Leads.Kind.DELVE, FOUND);
+		check(Leads.Id.parse(b != null ? b.worldRef() : lead).end() != Wants.End.DELVE, FOUND);
 		check(b != null, "Nothing is owed for " + lead + ": resolve it first.");
+		if (b.state().equals(State.OWED.name())) {
+			return Owing.repay(tx, cid, w, here, b);
+		}
 		check(b.state().equals(State.TAKEN.name()) || b.state().equals(State.RESOLVED.name()),
 				"Nothing is owed: that work is " + b.state().toLowerCase() + ". " + summary(tx, b));
 		Leads.Id lid = Leads.Id.parse(b.worldRef());
-		Province p = w.provinces[lid.province()];
-		boolean wage = WAGES.contains(lid.kind());
-		Realm payer;
-		int coin, standing;
-		String words;
-		if (wage) {
-			long since = tx.get("quest", Ref.id(b.engineRef(), "quest")).lng("game_seq");
-			int days = (int) ((GameTime.currentSeq(tx, cid) - since) / WorldStore.MINUTES_PER_DAY);
-			boolean watch = lid.kind() == Leads.Kind.WATCH;
-			payer = watch ? w.realm(p.owner) : null;
-			coin = days * (watch ? Leads.WATCH_WAGE : Leads.ESCORT_WAGE);
-			standing = Deeds.WAGE_STANDING;
-			words = payer != null ? payer.name
-					: "merchants of " + w.provinces[Integer.parseInt(lid.about().substring(1))].name;
-		} else {
-			check(b.state().equals(State.RESOLVED.name()), "Resolve it first: world:ACT resolve.");
-			Deeds.Deed done = Deeds.rows(tx, cid).reversed().stream().filter(d -> fits(d, lid)).findFirst()
-					.orElse(null);
-			check(done != null, "The world has no deed of the party for " + b.worldRef() + ".");
-			payer = payer(w, done);
-			coin = Math.abs(done.amount());
-			standing = done.standing();
-			words = payer != null ? payer.name : "the town of " + p.name;
-		}
-		check(here == p.id || payer != null && !wage && here == payer.capital,
-				"Report " + report(w, lid, payer, words).substring("report ".length()) + ".");
-		check(payer == null || payer.alive, "The crown that posted it is no more.");
-		int paid = payer == null ? coin : Math.clamp(payer.treasury, 0, coin);
-		Deeds.Deed claim = Deeds.made(tx, cid, w, Deeds.Kind.CLAIM, p.id, payer == null ? paid : -paid,
-				payer == null ? World.NONE : payer.id, payer == null ? 0 : standing,
-				words + (paid < coin ? ", short of " + (coin - paid) : ""), null);
+		List<Deeds.Deed> deeds = Deeds.rows(tx, cid);
+		Owed o = owed(tx, cid, w, b, lid, deeds);
+		check(where(w, lid, o.payer).contains(here), "R" + report(w, lid, o.payer).substring(1) + ".");
+		check(o.payer == null || o.payer.alive, "The crown that posted it is no more.");
+		int due = o.coin - Bargain.paid(deeds, b.worldRef());
+		int paid = o.payer == null ? due : Math.clamp(o.payer.treasury, 0, due);
+		Deeds.Deed claim = Deeds.made(tx, cid, w, Deeds.Kind.CLAIM, lid.province(), o.payer == null ? paid : -paid,
+				o.payer == null ? World.NONE : o.payer.id, o.payer == null || paid < due ? 0 : o.standing,
+				o.words + (paid < due ? ", short of " + (due - paid) : ""), null).on(b.worldRef());
 		int first = w.log.size();
 		WorldStore.act(tx, cid, claim);
 		WorldSync.months(tx, cid, w, first);
-		credit(tx, cid, paid, words);
-		Binds.state(tx, b, State.DONE.name());
-		if (b.engineRef() != null) {
+		credit(tx, cid, paid, o.words);
+		Binds.state(tx, b, (paid < due ? State.RESOLVED : State.DONE).name());
+		if (b.engineRef() != null && paid == due) {
 			quest(tx, cid, b.engineRef(), "status", "COMPLETED");
 		}
 		Map<String, Object> m = Traces.changed(w, claim, first, Knowledge.regard(Knowledge.learned(tx, cid)));
-		m.put("pay", Map.of("gp", paid, "owed", coin, "from", words));
+		m.put("pay", Map.of("gp", paid, "owed", due, "from", o.words));
 		m.put("quest", b.engineRef());
 		m.values().removeIf(v -> v == null);
 		return m;
+	}
+
+	/**
+	 * What the work comes to: a wage's days at its rate and word carried at its sum, from the
+	 * quest; a trouble or lair at what its deed owes. A rate agreed stands in for what was offered.
+	 */
+	static Owed owed(Tx tx, long cid, World w, Binds.Bind b, Leads.Id lid, List<Deeds.Deed> deeds) {
+		if (lid.end().daily() || lid.end() == Wants.End.TELL) {
+			Map<?, ?> rewards = (Map<?, ?>) tx.get("quest", Ref.id(b.engineRef(), "quest")).map("payload_json")
+					.get("rewards");
+			String from = (String) rewards.get("from");
+			Realm payer = People.realm(w, from).orElse(null);
+			int gp = Bargain.agreed(deeds, b.worldRef(), Bargain.Term.RATE, ((Number) rewards.get("gp")).intValue());
+			if (lid.end() == Wants.End.TELL) {
+				int event = Integer.parseInt(lid.tag().substring(1));
+				check(deeds.stream()
+						.anyMatch(d -> d.kind() == Deeds.Kind.TELL && d.target() == event
+								&& where(w, lid, payer).contains(d.amount())),
+						"Tell it at the court first: world:ACT tell.");
+				return new Owed(payer, from, gp, Deeds.WAGE_STANDING);
+			}
+			long since = tx.get("quest", Ref.id(b.engineRef(), "quest")).lng("game_seq");
+			long until = deeds.stream().filter(d -> d.kind() == Deeds.Kind.CLAIM && b.worldRef().equals(d.want()))
+					.mapToLong(d -> WorldStore.minute(d.month(), d.day())).findFirst()
+					.orElse(GameTime.currentSeq(tx, cid));
+			// A retainer is paid for its weeks, needed or not; a wage for each sword of the band.
+			int days = Math.max((int) ((until - since) / WorldStore.MINUTES_PER_DAY),
+					Bargain.DAYS_A_WEEK * Bargain.agreed(deeds, b.worldRef(), Bargain.Term.RETAINER, 0));
+			return new Owed(payer, from, days * gp * swords(tx, cid), Deeds.WAGE_STANDING);
+		}
+		check(b.state().equals(State.RESOLVED.name()), "Resolve it first: world:ACT resolve.");
+		Deeds.Deed done = deeds.reversed().stream()
+				.filter(d -> b.worldRef().equals(d.want())
+						&& (d.kind() == Deeds.Kind.SETTLE || d.kind() == Deeds.Kind.CLEAR_LAIR))
+				.findFirst().orElse(null);
+		check(done != null, "The world has no deed of the party for " + b.worldRef() + ".");
+		Realm payer = payer(w, done);
+		return new Owed(payer, payer != null ? payer.name : "the town of " + w.provinces[lid.province()].name,
+				Math.abs(done.amount()), done.standing());
 	}
 
 	/**
@@ -169,15 +190,20 @@ final class Work {
 		if (status.equals("FAILED") || status.equals("ABANDONED")) {
 			Object rewards = tx.get("quest", questId).map("payload_json").get("rewards");
 			boolean bounty = b.state().equals(State.TAKEN.name()) && rewards instanceof Map<?, ?> r
-					&& String.valueOf(r.get("terms")).startsWith(Leads.BOUNTY)
+					&& ON_REPORT.equals(r.get("terms"))
 					&& People.realm(WorldStore.world(tx, cid), String.valueOf(r.get("from"))).isPresent();
-			Binds.state(tx, b, (bounty ? State.DROPPED : State.DONE).name());
+			boolean advanced = b.state().equals(State.TAKEN.name())
+					&& Bargain.paid(Deeds.rows(tx, cid), b.worldRef()) > 0;
+			if (advanced) {
+				Owing.broken(tx, cid, WorldStore.world(tx, cid), b);
+			}
+			Binds.state(tx, b, (advanced ? State.OWED : bounty ? State.DROPPED : State.DONE).name());
 		}
 	}
 
 	/** A lead of a kind that is taken, and not taken already. */
 	static boolean takeable(Tx tx, long cid, String lead) {
-		return TAKEN.contains(Leads.Id.parse(lead).kind()) && open(tx, cid, lead) == null;
+		return Leads.Id.parse(lead).end().taken() && open(tx, cid, lead) == null;
 	}
 
 	/** The open work on a lead, or null. */
@@ -189,7 +215,7 @@ final class Work {
 	}
 
 	/** By its quest, or the open work on a lead; null for a lead nobody took or resolved. */
-	private static Binds.Bind bind(Tx tx, long cid, String quest, String lead) {
+	static Binds.Bind bind(Tx tx, long cid, String quest, String lead) {
 		if (quest == null) {
 			check(lead != null, "Name the quest or the lead.");
 			return open(tx, cid, Leads.Id.parse(lead).toString());
@@ -201,26 +227,29 @@ final class Work {
 		return b;
 	}
 
-	/** "report to {who} at {town}", or at the payer's capital too for a realm's bounty. */
-	private static String report(World w, Leads.Id lid, Realm payer, String who) {
-		Province p = w.provinces[lid.province()];
-		boolean capital = payer != null && !WAGES.contains(lid.kind()) && payer.capital != World.NONE
-				&& payer.capital != p.id;
-		return "report to " + who + " at " + p.name + (capital ? " or " + w.provinces[payer.capital].name : "");
+	/**
+	 * Where it is reported: an escort where the goods went, word at the court, a wage in its town,
+	 * other work in its town or at the paying realm's capital.
+	 */
+	private static List<Integer> where(World w, Leads.Id lid, Realm payer) {
+		Realm owner = w.realm(w.provinces[lid.province()].owner);
+		return switch (lid.end()) {
+		case ESCORT -> List.of(lid.place());
+		case TELL -> owner == null ? List.of() : List.of(owner.capital);
+		case WATCH, WALL -> List.of(lid.province());
+		default -> payer == null ? List.of(lid.province()) : List.of(lid.province(), payer.capital);
+		};
+	}
+
+	/** "report to {who} at {town}", or at the payer's capital too. */
+	private static String report(World w, Leads.Id lid, Realm payer) {
+		String who = lid.end() == Wants.End.TELL ? "the court" : lid.holder().words(w);
+		return "report to " + who + " at "
+				+ String.join(" or ", where(w, lid, payer).stream().distinct().map(p -> w.provinces[p].name).toList());
 	}
 
 	private static Realm payer(World w, Deeds.Deed d) {
 		return d.amount() < 0 ? w.realm(d.realm()) : null;
-	}
-
-	/** The deed that resolved a lead of this kind and target. */
-	private static boolean fits(Deeds.Deed d, Leads.Id lid) {
-		return switch (lid.kind()) {
-		case TROUBLE ->
-			d.kind() == Deeds.Kind.SETTLE && d.target() == lid.province() && d.trouble().name().equals(lid.about());
-		case LAIR -> d.kind() == Deeds.Kind.CLEAR_LAIR && d.target() == lid.province();
-		default -> d.kind() == Deeds.Kind.EMPTY_SITE && d.target() == Integer.parseInt(lid.about().substring(1));
-		};
 	}
 
 	/** The quest's report line or overtaking, as the bridge wrote it. */
@@ -236,16 +265,24 @@ final class Work {
 		NarrativeService.applyOne(tx, cid, "QUEST", ref, Map.of(key, value), BY_RULE);
 	}
 
-	/** Into the player character's purse by the engine's own money function. */
-	private static void credit(Tx tx, long cid, int coin, String from) {
+	/** The band's swords: the engine party's active members, at least one. */
+	static int swords(Tx tx, long cid) {
+		return (int) Math.max(1,
+				tx.count("SELECT COUNT(*) FROM party_membership WHERE campaign_id = ? AND state = 'ACTIVE'", cid));
+	}
+
+	/** Into the player character's purse, or out of it, by the engine's own money function. */
+	static void credit(Tx tx, long cid, int coin, String from) {
 		Row pc = tx.queryOne("SELECT c.* FROM character c JOIN player_control_assignment a ON a.character_id = c.id "
 				+ "WHERE a.campaign_id = ? AND a.active = 1 ORDER BY a.id LIMIT 1", cid).orElseThrow();
 		MoneyRef purse = new MoneyRef(MoneyRef.Kind.CHARACTER, pc.id());
 		long cp = (long) coin * Money.GP;
-		if (cp > 0) {
+		if (cp != 0) {
 			purse.adjust(tx, cid, cp);
-			AccountService.moneyFlowEvent(tx, cid, MoneyRef.WORLD, purse, cp,
-					Money.format(cp) + " to " + pc.str("name") + " from " + from + ".", "NOTABLE", null, null, null);
+			AccountService.moneyFlowEvent(tx, cid, cp > 0 ? MoneyRef.WORLD : purse, cp > 0 ? purse : MoneyRef.WORLD,
+					Math.abs(cp), Money.format(Math.abs(cp)) + (cp > 0 ? " to " : " from ") + pc.str("name")
+							+ (cp > 0 ? " from " : " to ") + from + ".",
+					"NOTABLE", null, null, null);
 		}
 	}
 

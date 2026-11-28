@@ -29,11 +29,12 @@ public final class Bridge {
 
 	/**
 	 * The params of world:ACT; the deed says which are read (code design stage 3, section 3; stage
-	 * 5a, sections 2 and 3; stage 6, section 2).
+	 * 5a, sections 2 and 3; stage 6, section 2; wants, sections 4 and 7).
 	 */
 	public record Act(String deed, String province, String person, String realm, Integer coin, Integer amount,
 			Integer months, String how, String lead, String quest, String role, String place, Boolean seen,
-			String knownAs, String to, String about, String of, Written written) {
+			String knownAs, String to, String about, String of, Written written, String terms, Integer share,
+			Integer weeks, String check, String find) {
 	}
 
 	private Bridge() {
@@ -59,9 +60,7 @@ public final class Bridge {
 		advance(tx, cid, GameTime.currentSeq(tx, cid));
 	}
 
-	/**
-	 * Drops the campaign's world held in memory: nothing a rolled-back preview did to it survives.
-	 */
+	/** Drops the world held in memory: nothing a rolled-back preview did to it survives. */
 	public static void forget(Database db, long cid) {
 		db.read(tx -> {
 			WorldStore.forget(cid);
@@ -69,9 +68,7 @@ public final class Bridge {
 		});
 	}
 
-	/**
-	 * Setup draws the region map from a world generated before commit, unless a map was authored.
-	 */
+	/** Setup draws the region map from a world generated before commit, unless one was authored. */
 	public static boolean drawsMap(Tx tx, long cid, Map<String, Object> adventure) {
 		return WorldStore.world(tx, cid) != null && !adventure.containsKey("world_map");
 	}
@@ -138,9 +135,7 @@ public final class Bridge {
 		return Places.facts(tx, cid, locationId);
 	}
 
-	/**
-	 * The director's `world`: the party's province and the leads (code design stage 5a, section 6).
-	 */
+	/** The director's `world`: the party's province and the leads (stage 5a, section 6). */
 	public static Optional<Map<String, Object>> director(Tx tx, long cid) {
 		return WorldView.director(tx, cid);
 	}
@@ -212,11 +207,9 @@ public final class Bridge {
 			case "resolve" -> Work.resolve(tx, cid, w, act.quest(), act.lead(), act.how());
 			case "claim" -> Work.claim(tx, cid, w, WorldSync.here(tx, cid), act.quest(), act.lead());
 			case "describe" -> Flesh.describe(tx, cid, w, act);
-			case "meet" -> {
-				People.Who who = People.who(tx, cid, w, "person", act.person(), act.role(), act.place());
-				yield who.local() == null ? People.meet(tx, cid, w, rules, who.person())
-						: Locals.meet(tx, cid, w, rules, who.local());
-			}
+			case "propose" -> Bargain.propose(tx, cid, w, WorldSync.here(tx, cid), act);
+			case "sell" -> Finds.sell(tx, cid, w, WorldSync.here(tx, cid), act);
+			case "meet" -> People.meet(tx, cid, w, rules, act);
 			default -> {
 				Deeds.Deed deed = Deeds.resolve(tx, cid, w, WorldSync.here(tx, cid), act);
 				int first = w.log.size();
@@ -262,7 +255,7 @@ public final class Bridge {
 			case "ROAD" -> Places.road(w, bound, WorldStore.days(tx, cid),
 					WorldSync.require(here, "The party's province"), WorldSync.province(tx, cid, w, ref));
 			case "LEADS" -> new LinkedHashMap<>(Map.of("leads", Leads.of(Knowledge.party(tx, cid), bound,
-					days == null ? Leads.DEFAULT_DAYS : days, Deeds.rows(tx, cid))));
+					days == null ? Leads.DEFAULT_DAYS : days, Work.swords(tx, cid))));
 			case "MAP" -> Far.map(Knowledge.party(tx, cid));
 			case "REALM" -> {
 				Realm r = Deeds.realm(w, ref);

@@ -102,8 +102,7 @@ class LoreSecondTest {
 					List.of(den.get("what"), den.get("how_many"), den.get("stat_block"), den.get("holds")));
 			assertTrue(((String) den.get("led_by")).endsWith(" (srd5e:creature/bandit-captain)"), den.toString());
 			Map<String, Object> reeve = view(engine, campaign, Map.of("of", "who", "role", "reeve"));
-			assertEquals(List.of(50 * s, reeve.get("known_as") + ", " + reeve.get("office")),
-					List.of(lead.get("pay"), lead.get("speak_to")));
+			assertEquals(reeve.get("known_as") + ", " + reeve.get("office"), lead.get("holder"));
 
 			Place site = sites(k.w(), k.town(), k.bandits()).stream()
 					.filter(p -> ((String) den.get("where")).startsWith(p.name() + " (location:")).findFirst()
@@ -157,8 +156,10 @@ class LoreSecondTest {
 				calm = distinct(panels, "who.name", "who.age", "who.in_office") ? p : null;
 			}
 			assertNotNull(calm, panels::toString);
-			// What they know is the town's (code design stage 8, section 0): no list by office.
-			assertTrue(distinct(panels, "wants"), panels::toString);
+			// What they know is the town's (code design stage 8, section 0); an office that holds no want
+			// wants nothing of the band (code design wants, section 1).
+			assertEquals(List.of(List.of(), List.of()),
+					List.of(panels.get(1).get("wants"), panels.get(2).get("wants")));
 			List<String> sites = Ground.places(k.w(), calm.id).stream().filter(p -> p.cause() != World.NONE)
 					.map(Place::name).toList();
 			for (Map<String, Object> panel : panels) {
@@ -218,8 +219,8 @@ class LoreSecondTest {
 	}
 
 	private static Map<?, ?> trouble(Engine engine, String campaign, Province p) {
-		return leads(engine, campaign, 0).stream().filter(l -> l.get("id").equals("trouble:p" + p.id + ":BANDITS"))
-				.findFirst().orElseThrow();
+		return leads(engine, campaign, 0).stream()
+				.filter(l -> l.get("id").equals("safety:p" + p.id + ":settle-bandits")).findFirst().orElseThrow();
 	}
 
 	/** Whether the three panels differ in each key ("who.age" is age inside who). */

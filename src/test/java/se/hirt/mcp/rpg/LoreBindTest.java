@@ -46,9 +46,12 @@ class LoreBindTest {
 			String campaign = at(engine);
 			Trouble t = paid(k.w(), k.town());
 			String id = lead(k.town(), t), owner = k.owner().name;
+			Map<String, Object> lead = leads(engine, campaign, 0).stream().filter(l -> id.equals(l.get("id")))
+					.findFirst().orElseThrow();
+			int bounty = (int) lead.get("pay");
 			Map<String, Object> took = act(engine, campaign, Map.of("deed", "take", "lead", id));
 			String quest = (String) took.get("quest");
-			assertEquals("report to " + owner + " at " + k.town().name, took.get("report"));
+			assertEquals("report to " + lead.get("holder") + " at " + k.town().name, took.get("report"));
 			assertEquals(List.of(what(k.w(), k.town(), t), "ACCEPTED"),
 					List.of(quest(engine, quest).get("title"), quest(engine, quest).get("status")));
 			assertEquals("Lead " + id + " is already taken.",
@@ -64,17 +67,18 @@ class LoreBindTest {
 			assertFalse(leads(engine, campaign, RANGE).stream().anyMatch(l -> id.equals(l.get("id"))));
 			RpgException completed = assertThrows(RpgException.class, () -> engine.narrative().upsert(op(), campaign,
 					"QUEST", quest, Map.of("status", "COMPLETED"), null));
-			assertTrue(completed.getMessage().contains("report to " + owner), completed.getMessage());
+			assertTrue(completed.getMessage().contains("report to " + lead.get("holder")), completed.getMessage());
 
 			Trouble far = paid(k.w(), k.away());
 			Realm payer = k.w().realm(k.away().owner);
 			act(engine, campaign, Map.of("deed", "resolve", "lead", lead(k.away(), far), "how", "driven off"));
+			Map<String, Object> reeve = view(engine, campaign,
+					Map.of("of", "who", "role", "reeve", "place", k.away().name));
 			assertEquals(
-					"Report to " + payer.name + " at " + k.away().name
+					"Report to " + reeve.get("known_as") + ", " + reeve.get("office") + " at " + k.away().name
 							+ (payer.capital == k.away().id ? "" : " or " + k.w().provinces[payer.capital].name) + ".",
 					refused(engine, campaign, Map.of("deed", "claim", "lead", lead(k.away(), far))));
 
-			int bounty = LoreWorkTest.bounty(t);
 			Map<String, Object> claimed = act(engine, campaign, Map.of("deed", "claim", "quest", quest));
 			assertEquals(Map.of("gp", bounty, "owed", bounty, "from", owner), claimed.get("pay"));
 			assertEquals(List.of(treasury - bounty, purse + bounty * GP, 5 * t.severity(), "COMPLETED"),
@@ -98,17 +102,19 @@ class LoreBindTest {
 					"Work is no longer recorded directly: take the lead, resolve it where it is done and claim the "
 							+ "pay where the payer is (world:ACT take, resolve, claim).",
 					refused(engine, campaign, Map.of("deed", "settle", "province", k.town().name)));
+			int bounty = (int) leads(engine, campaign, 0).stream().filter(l -> lead(k.town(), t).equals(l.get("id")))
+					.findFirst().orElseThrow().get("pay");
 			act(engine, campaign, Map.of("deed", "resolve", "lead", lead(k.town(), t), "how", "bought off"));
-			for (int left = treasury(engine, campaign, owner); left >= LoreWorkTest.bounty(t); left = treasury(engine,
-					campaign, owner)) {
+			for (int left = treasury(engine, campaign, owner); left >= bounty; left = treasury(engine, campaign,
+					owner)) {
 				act(engine, campaign, Map.of("seen", true, "known_as", "company", "deed", "rob", "realm", owner, "coin",
-						Math.min(500, left - LoreWorkTest.bounty(t) / 2)));
+						Math.min(500, left - bounty / 2)));
 			}
 			int held = treasury(engine, campaign, owner);
 			Map<String, Object> claimed = act(engine, campaign, Map.of("deed", "claim", "lead", lead(k.town(), t)));
-			assertEquals(Map.of("gp", held, "owed", LoreWorkTest.bounty(t), "from", owner), claimed.get("pay"));
-			assertTrue(lines(claimed.get("events")).getFirst().endsWith(
-					" was paid " + held + " gp by " + owner + ", short of " + (LoreWorkTest.bounty(t) - held) + "."));
+			assertEquals(Map.of("gp", held, "owed", bounty, "from", owner), claimed.get("pay"));
+			assertTrue(lines(claimed.get("events")).getFirst()
+					.endsWith(" was paid " + held + " gp by " + owner + ", short of " + (bounty - held) + "."));
 		}
 	}
 
@@ -235,7 +241,7 @@ class LoreBindTest {
 			Map<?, ?> facts = (Map<?, ?>) engine.world().materialize(op(), campaign, town, map(), null).get("world");
 			assertEquals(List.of(k.town().name, k.owner().name), List.of(facts.get("place"), facts.get("held_by")));
 
-			String what = (String) leads(engine, campaign, RANGE).getFirst().get("what");
+			String what = (String) leads(engine, campaign, RANGE).getFirst().get("cause");
 			engine.narrative().upsert(op(), campaign, "QUEST", null, Map.of("title", what), null);
 			assertEquals(1, audit(engine, campaign).size(), audit(engine, campaign).toString());
 		}
@@ -281,7 +287,8 @@ class LoreBindTest {
 	}
 
 	private static String lead(Province p, Trouble t) {
-		return "trouble:p" + p.id + ":" + t.kind().name();
+		return (t.kind() == TroubleKind.FEUD ? "order" : "safety") + ":p" + p.id + ":settle-"
+				+ t.kind().name().toLowerCase();
 	}
 
 	private static String what(World w, Province p, Trouble t) {
@@ -290,11 +297,14 @@ class LoreBindTest {
 				: began;
 	}
 
-	/** The province's first trouble whose owner pays the full bounty, or null. */
+	/**
+	 * The province's first trouble, where its owner's treasury is not thin and pays it whole, or
+	 * null.
+	 */
 	private static Trouble paid(World w, Province p) {
 		Realm r = w.realm(p.owner);
-		return r == null ? null : Troubles.of(p).stream().filter(x -> r.treasury >= 3 * LoreWorkTest.bounty(x))
-				.findFirst().orElse(null);
+		return r == null ? null : Troubles.of(p).stream()
+				.filter(x -> r.treasury >= 3 * Math.max(r.income, 40 * (x.severity() + 1))).findFirst().orElse(null);
 	}
 
 	private static Bind bind(World w) {

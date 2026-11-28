@@ -18,6 +18,7 @@ import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
 import lore.strategic.shared.Relations;
 import lore.strategic.troubles.Troubles;
+import lore.strategic.war.WarEffort;
 import org.junit.jupiter.api.Test;
 import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
@@ -132,10 +133,10 @@ class LoreAnswerTest {
 							p.name + " " + category);
 				}
 			}
-			List<Map<String, Object>> leads = leads(engine, campaign, 12);
+			// A sellsword asks the arms wage of the wants (code design wants, section 2).
 			Map<?, ?> wages = (Map<?, ?>) view(engine, campaign, Map.of("of", "market", "place", k.calm().name))
 					.get("wages_per_day");
-			assertEquals(List.of(pay(leads, "watch"), pay(leads, "escort")),
+			assertEquals(List.of(Money.format(GP), Money.format(2 * GP)),
 					List.of(wages.get("guard"), wages.get("sellsword")));
 		}
 	}
@@ -150,7 +151,12 @@ class LoreAnswerTest {
 			Realm r = w.realm(found.it()[0]);
 			// By person:N: a namesake at the party's place wins over a name (code design stage 8).
 			Map<String, Object> panel = view(engine, campaign, Map.of("of", "person", "who", "person:" + r.ruler));
-			assertTrue(lines(panel.get("wants")).getFirst().startsWith("to win the war against "), panel.toString());
+			Map<?, ?> war = (Map<?, ?>) ((List<?>) panel.get("wants")).getFirst();
+			assertEquals(
+					List.of("arms", "service",
+							r.name + " is outmatched in its war with " + w.realm(WarEffort.outmatchedBy(w, r)).name
+									+ "."),
+					List.of(war.get("kind"), war.get("ends_by"), war.get("cause")), panel.toString());
 			// What is closed to the court is the ruler's (code design stage 8, section 4).
 			assertTrue(
 					lines(panel.get("private")).contains("the treasury of " + r.name + " holds "
@@ -160,8 +166,8 @@ class LoreAnswerTest {
 		try (Engine engine = engine(tempDb("lore-answer-reeve"))) {
 			String campaign = at(engine);
 			Map<String, Object> reeve = view(engine, campaign, Map.of("of", "person", "who", "reeve"));
-			assertTrue(lines(reeve.get("wants")).contains("the bandits gone"), reeve.toString());
-			assertTrue(lines(reeve.get("can_offer")).contains(bandits(Found.IT.it().town())), reeve.toString());
+			assertTrue(((List<?>) reeve.get("wants")).stream()
+					.anyMatch(x -> ((Map<?, ?>) x).get("id").equals(bandits(Found.IT.it().town()))), reeve.toString());
 		}
 	}
 
@@ -216,13 +222,14 @@ class LoreAnswerTest {
 	}
 
 	/**
-	 * A landed realm at war whose ruler sits at its capital; the last event naming it this month,
-	 * named elsewhere; and an event of this month naming neither, still on the road (its day is
-	 * past Day 1). As {realm, event, event}.
+	 * A landed realm outmatched in a war whose ruler sits at its capital; the last event naming it
+	 * this month, named elsewhere; and an event of this month naming neither, still on the road
+	 * (its day is past Day 1). As {realm, event, event}.
 	 */
 	private static int[] war(World w) {
 		for (Realm r : w.living()) {
-			if (!r.kind.landed() || !Relations.inWar(w, r.id) || w.armies.stream().anyMatch(a -> a.leader == r.ruler)) {
+			if (!r.kind.landed() || WarEffort.outmatchedBy(w, r) == World.NONE
+					|| w.armies.stream().anyMatch(a -> a.leader == r.ruler)) {
 				continue;
 			}
 			int named = -1, far = -1;
@@ -261,14 +268,8 @@ class LoreAnswerTest {
 		return Math.clamp(Math.round(x * 100) / 100.0, 0.5, 3);
 	}
 
-	private static String pay(List<Map<String, Object>> leads, String kind) {
-		return Money.format(
-				(Integer) leads.stream().filter(l -> kind.equals(l.get("kind"))).findFirst().orElseThrow().get("pay")
-						* GP);
-	}
-
 	private static String bandits(Province p) {
-		return "trouble:p" + p.id + ":BANDITS";
+		return "safety:p" + p.id + ":settle-bandits";
 	}
 
 	private static RpgTools rpg(Engine engine) {

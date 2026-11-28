@@ -18,6 +18,9 @@ import se.hirt.mcp.rpg.protocol.Ref;
  * of it is not given at all.
  */
 final class Far {
+	/** A treasury under three months' income is thin. */
+	static final int TREASURY_MONTHS = 3;
+
 	private Far() {
 	}
 
@@ -79,10 +82,12 @@ final class Far {
 
 	/** What anyone in a realm's own towns can say of its wealth and its ruler's hold. */
 	static List<String> words(Realm r) {
-		return List.of(
-				"the treasury of " + r.name + " is "
-						+ (r.treasury < Panel.TREASURY_MONTHS * r.income ? "thin" : "sound"),
+		return List.of("the treasury of " + r.name + " is " + (thin(r) ? "thin" : "sound"),
 				"the throne of " + r.name + " is " + WorldView.Scale.LEGITIMACY.word(r.legitimacy));
+	}
+
+	static boolean thin(Realm r) {
+		return r.treasury < TREASURY_MONTHS * r.income;
 	}
 
 	/** The last {@code limit} lines known, oldest first. */

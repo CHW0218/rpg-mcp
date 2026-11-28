@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
+import lore.bridge.Worlds;
 import lore.ground.Ground;
 import lore.ground.Place;
 import lore.ground.PlaceKind;
@@ -56,19 +57,19 @@ class LoreWorkTest {
 			Trouble paid = Troubles.of(k.paid()).getFirst(), poor = Troubles.of(k.poor()).getFirst();
 			Realm owner = w.realm(k.paid().owner);
 			// The den and whom to speak to are LoreSecondTest's.
-			List<Map<String, Object>> leads = leads(engine, campaign, RANGE).stream().map(l -> {
-				l.keySet().removeAll(List.of("den", "speak_to"));
-				return l;
-			}).toList();
-			String id = "trouble:p" + k.paid().id + ":" + paid.kind().name();
-			assertTrue(leads.contains(Map.of("id", id, "kind", "trouble", "where", k.paid().name, "place",
-					ref(engine, campaign, "p" + k.paid().id + "/town"), "days", k.days()[k.paid().id], "who",
-					owner.name, "what", what(w, k.paid(), paid), "standing", 0, "pay", bounty(paid), "terms",
-					"bounty in gp")), "paid");
-			assertTrue(leads.contains(Map.of("id", "trouble:p" + k.poor().id + ":" + poor.kind().name(), "kind",
-					"trouble", "where", k.poor().name, "place", ref(engine, campaign, "p" + k.poor().id + "/town"),
-					"days", k.days()[k.poor().id], "who", "the town of " + k.poor().name, "what",
-					what(w, k.poor(), poor), "pay", bounty(poor) / 2, "terms", "bounty in gp")), "poor");
+			// What it gives is LoreWantsTest's: a sound treasury pays it, a thin one half from the town.
+			List<Map<String, Object>> leads = leads(engine, campaign, RANGE);
+			String id = id(k.paid(), paid);
+			for (Map<String, Object> lead : List.<Map<String, Object>> of(Map.of("id", id, "where", k.paid().name,
+					"place", ref(engine, campaign, "p" + k.paid().id + "/town"), "days", k.days()[k.paid().id], "from",
+					owner.name, "cause", what(w, k.paid(), paid), "standing", 0, "pay",
+					LoreWantsTest.gives(bounty(paid), Worlds.rules(w, k.paid().id, "reeve"), 0), "paid", "on report"),
+					Map.of("id", id(k.poor(), poor), "where", k.poor().name, "place",
+							ref(engine, campaign, "p" + k.poor().id + "/town"), "days", k.days()[k.poor().id], "from",
+							"the town of " + k.poor().name, "cause", what(w, k.poor(), poor), "pay",
+							LoreWantsTest.gives(bounty(poor) / 2, Worlds.rules(w, k.poor().id, "reeve"), 0)))) {
+				assertTrue(leads.stream().anyMatch(l -> l.entrySet().containsAll(lead.entrySet())), lead::toString);
+			}
 
 			int treasury = treasury(engine, campaign, owner.name);
 			Map<String, Object> settled = act(engine, campaign, Map.of("deed", "resolve", "lead", id, "how", "fought"));
@@ -79,7 +80,7 @@ class LoreWorkTest {
 			assertEquals(1, events.size(), events.toString());
 			assertTrue(trace.contains(": A band led by Solo ") && trace.endsWith(" (fought)."), trace);
 			assertFalse(leads(engine, campaign, RANGE).stream()
-					.anyMatch(l -> l.get("what").equals(what(w, k.paid(), paid))));
+					.anyMatch(l -> l.get("cause").equals(what(w, k.paid(), paid))));
 
 			long cid = Ref.id(campaign, Ref.CAMPAIGN);
 			long clock = engine.db().read(tx -> GameTime.currentSeq(tx, cid));
@@ -169,13 +170,14 @@ class LoreWorkTest {
 		return tier >= 4 ? "a host" : tier == 3 ? "a band" : "a handful";
 	}
 
-	/** Code design stage 7, A4: bandits 50, beasts 40, a feud 30, by severity. */
+	/** Code design wants, section 2: 40 gp a point of a trouble's weight, its severity and one. */
 	static int bounty(Trouble t) {
-		return switch (t.kind()) {
-		case BANDITS -> 50;
-		case BEASTS -> 40;
-		case FEUD -> 30;
-		} * t.severity();
+		return 40 * (t.severity() + 1);
+	}
+
+	private static String id(Province p, Trouble t) {
+		return (t.kind() == TroubleKind.FEUD ? "order" : "safety") + ":p" + p.id + ":settle-"
+				+ t.kind().name().toLowerCase();
 	}
 
 	private static String what(World w, Province p, Trouble t) {
@@ -189,9 +191,10 @@ class LoreWorkTest {
 		for (Province t : w.provinces) {
 			int[] days = roads[t.id];
 			Realm owner = w.realm(t.owner);
-			Predicate<Province> pays = p -> w.realm(p.owner).treasury >= 3 * bounty(Troubles.of(p).getFirst());
+			Predicate<Province> pays = p -> w.realm(p.owner).treasury >= 3
+					* Math.max(w.realm(p.owner).income, bounty(Troubles.of(p).getFirst()));
 			Province paid = troubled(w, days, p -> p.owner != t.owner && pays.test(p)),
-					poor = troubled(w, days, pays.negate());
+					poor = troubled(w, days, p -> w.realm(p.owner).treasury < 3 * w.realm(p.owner).income);
 			Place ruin = Arrays.stream(w.provinces).filter(p -> days[p.id] <= RANGE && quiet(w, p))
 					.flatMap(p -> Ground.places(w, p.id).stream()).filter(p -> p.kind() == PlaceKind.RUIN).findFirst()
 					.orElse(null);

@@ -239,9 +239,14 @@ record Nature(String madeBy, List<String> livedThrough, List<String> setting, St
 				.toList();
 	}
 
-	private static List<String> rules(Set<Trait> temper) {
+	static List<String> rules(Set<Trait> temper) {
 		return DEALINGS.stream().filter(d -> temper.contains(d.getKey())).limit(RULES).map(Map.Entry::getValue)
 				.toList();
+	}
+
+	/** The rule a trait gives in dealings. */
+	static String rule(Trait t) {
+		return DEALINGS.stream().filter(d -> d.getKey() == t).findFirst().orElseThrow().getValue();
 	}
 
 	static String word(Value v) {
