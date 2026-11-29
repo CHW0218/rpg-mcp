@@ -5,8 +5,10 @@ import static se.hirt.mcp.rpg.LoreBridgeTest.*;
 import static se.hirt.mcp.rpg.LoreDeedTest.*;
 import static se.hirt.mcp.rpg.TestCampaigns.*;
 
+import io.quarkiverse.mcp.server.TextContent;
 import io.quarkiverse.mcp.server.ToolResponse;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +17,7 @@ import lore.ground.Ground;
 import lore.ground.Place;
 import lore.ground.PlaceKind;
 import lore.strategic.model.Province;
+import lore.strategic.model.Realm;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.World;
 import lore.strategic.troubles.Trouble;
@@ -212,6 +215,59 @@ class LoreKernelTest {
 			}
 			assertEquals(hash, Worlds.world(engine.db(), cid).log.hash());
 		}
+	}
+
+	/**
+	 * The long-campaign fixes: a name is matched whole, then by the start of a word; never inside a
+	 * word, and a fallen realm only whole. A captain is named as his company begins.
+	 */
+	@Test
+	void aNameIsMatchedWholeThenByAWordsStartNeverInsideAWordNorAFallenRealmByAPart() throws Exception {
+		var found = find("a captain named as his company begins, a living realm and a fallen one", 1, w -> {
+			Realm company = w.living(RealmKind.COMPANY).stream().filter(c -> {
+				String captain = w.person(c.ruler).name;
+				return c.name.startsWith(captain) && Worlds.locals(w).values().stream().noneMatch(captain::equals)
+						&& w.persons.stream().filter(x -> x.alive && x.name.equals(captain)).count() == 1
+						&& Arrays.stream(w.provinces).noneMatch(p -> p.name.equals(captain));
+			}).findFirst().orElse(null);
+			Realm living = w.living().stream().filter(r -> word(w, r) != null).findFirst().orElse(null),
+					fallen = w.realms.stream().filter(r -> !r.alive && word(w, r) != null).findFirst().orElse(null);
+			return company == null || living == null || fallen == null ? null : new Realm[] {company, living, fallen};
+		});
+		Realm company = found.it()[0], living = found.it()[1], fallen = found.it()[2];
+		String captain = found.world().person(company.ruler).name, word = word(found.world(), living);
+		try (Engine engine = engine(tempDb("lore-kernel-names"))) {
+			String campaign = campaign(engine, found.seed(), null);
+			advanceMonths(engine, campaign, found.months());
+			String met = (String) act(engine, campaign, Map.of("deed", "meet", "to", captain)).get("character");
+			assertEquals(captain, engine.db().read(tx -> tx.get("character", Ref.id(met, Ref.CHARACTER))).str("name"));
+			assertEquals(living.name,
+					view(engine, campaign, Map.of("of", "realm", "ref", word.substring(0, 3))).get("realm"));
+			assertEquals(fallen.name, view(engine, campaign, Map.of("of", "realm", "ref", fallen.name)).get("realm"));
+			for (String part : List.of(word.substring(1, 4), word(found.world(), fallen).substring(0, 3))) {
+				ToolResponse r = tools(engine).world("VIEW", campaign, null, Map.of("of", "realm", "ref", part));
+				assertTrue(r.isError() && ((TextContent) r.firstContent()).text().contains("No match for realm"), part);
+			}
+		}
+	}
+
+	/**
+	 * A capitalised word of four letters or more of the realm's name whose first three letters, and
+	 * whose second to fourth, begin no word of another living realm's name.
+	 */
+	private static String word(World w, Realm r) {
+		return Arrays
+				.stream(r.name.split(" ")).filter(x -> x.length() >= 4 && Character.isUpperCase(x.charAt(0))
+						&& !begun(w, r, x.substring(0, 3)) && !begun(w, null, x.substring(1, 4)))
+				.findFirst().orElse(null);
+	}
+
+	/**
+	 * Whether a word of a living realm's name, other than {@code r}'s, begins with {@code start}.
+	 */
+	private static boolean begun(World w, Realm r, String start) {
+		return w.living().stream().filter(o -> o != r).flatMap(o -> Arrays.stream(o.name.toLowerCase().split(" ")))
+				.anyMatch(x -> x.startsWith(start.toLowerCase()));
 	}
 
 	/** A site of the town's province that holds something. */

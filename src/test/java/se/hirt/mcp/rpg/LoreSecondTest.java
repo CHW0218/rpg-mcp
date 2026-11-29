@@ -135,7 +135,8 @@ class LoreSecondTest {
 			Map<?, ?> wages = (Map<?, ?>) view(engine, campaign, Map.of("of", "market")).get("wages_per_day");
 			assertEquals(List.of(wages.get("sellsword") + " a day", true),
 					List.of(hand.get("asks"), ((String) hand.get("known_as")).contains((String) hand.get("name"))));
-			String character = (String) act(engine, campaign, Map.of("deed", "meet", "to", hand.get("name")))
+			// A name may be a place's too: a person is named as the views show them.
+			String character = (String) act(engine, campaign, Map.of("deed", "meet", "to", hand.get("known_as")))
 					.get("character");
 			assertEquals("srd5e:creature/" + hand.get("is"), engine.db()
 					.read(tx -> tx.get("character", Ref.id(character, Ref.CHARACTER))).str("origin_content_ref"));

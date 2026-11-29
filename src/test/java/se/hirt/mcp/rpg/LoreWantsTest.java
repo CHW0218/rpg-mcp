@@ -32,7 +32,8 @@ import se.hirt.mcp.rpg.protocol.Ref;
 class LoreWantsTest {
 	static final String SUSPICIOUS = "does not deal with strangers: the band must be known to their realm",
 			TRUSTING = "takes a stranger's word", PROUD = "does not raise an offer once made",
-			GRASPING = "offers less than the going rate", OPEN = "pays a little over";
+			GRASPING = "offers less than the going rate", OPEN = "pays a little over",
+			UNFORGIVING = "does not forgive a broken bargain", PATIENT = "lets a slight pass once";
 
 	/**
 	 * Towns of sound realms with a trouble of bandits or beasts: a light one under a suspicious
@@ -174,6 +175,14 @@ class LoreWantsTest {
 	}
 
 	/**
+	 * What one who learns they were wronged thinks the less of the band, by their rules (kernel
+	 * A3).
+	 */
+	static int wronged(List<String> rules) {
+		return rules.contains(UNFORGIVING) ? -15 : rules.contains(PATIENT) ? -5 : -10;
+	}
+
+	/**
 	 * The ids and weights section 2 gives a town's reeve, captain and, at its seat, its ruler; but
 	 * word.
 	 */
@@ -238,7 +247,8 @@ class LoreWantsTest {
 					&& !ts.isEmpty() && (twice != 1 || ts.stream().anyMatch(t -> t.severity() == 1))
 					&& (twice != 2 || ts.size() == 2 && ts.getFirst().severity() != ts.getLast().severity()
 							&& r.income < 40 * (heavy + 1) && r.income > 0)
-					&& rules.test(Worlds.rules(w, p.id, "reeve"));
+					&& rules.test(Worlds.rules(w, p.id, "reeve"))
+					&& Ground.places(w, p.id).stream().anyMatch(x -> x.kind() != lore.ground.PlaceKind.TOWN);
 		}).findFirst().orElse(null);
 	}
 

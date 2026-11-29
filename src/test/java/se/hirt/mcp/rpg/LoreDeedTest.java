@@ -255,13 +255,13 @@ class LoreDeedTest {
 	}
 
 	/**
-	 * A landed town, not besieged and with room to stir, and within 12 road days of it: a lair of
-	 * tier 2 or more beyond its neighbours whose owner pays and that clearing leaves devastated or
-	 * at 0, the nearest siege at an owned town with a fort, a realm hiring, a delve, and a realm
-	 * other than the lair's owner with coin to rob after a payment.
+	 * A landed town, not besieged and with room to stir, and within 12 road days of it this season:
+	 * a lair of tier 2 or more beyond its neighbours whose owner pays and that clearing leaves
+	 * devastated or at 0, the nearest siege at an owned town with a fort, a realm hiring, a delve,
+	 * and a realm other than the lair's owner with coin to rob after a payment.
 	 */
 	private static Work party(World w) {
-		int[][] roads = Ground.days(w);
+		int[][] roads = Worlds.roads(w);
 		for (Province t : w.provinces) {
 			int[] days = roads[t.id];
 			Realm owner = w.realm(t.owner);

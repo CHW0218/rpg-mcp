@@ -29,6 +29,8 @@ public final class World {
 	public final List<Army> armies = new ArrayList<>();
 	/** Wars in progress, ascending id. */
 	public final List<War> wars = new ArrayList<>();
+	/** The powers of the wild the world was made with, living or not; a power's id is its index. */
+	public final List<Power> powers = new ArrayList<>();
 	public final TreeSet<String> takenNames = new TreeSet<>();
 	/** Names given in place of drawn ones; apart from takenNames, which steers the world's dice. */
 	public final TreeSet<String> redrawnNames = new TreeSet<>();
@@ -98,7 +100,7 @@ public final class World {
 	}
 
 	public Person newPerson(int people, int ageYears) {
-		Person p = new Person(persons.size(), people, now() - ageYears * WorldTuning.MONTHS_PER_YEAR);
+		Person p = new Person(persons.size(), people, now() - ageYears * WorldTuning.MONTHS_PER_YEAR, now());
 		persons.add(p);
 		return p;
 	}

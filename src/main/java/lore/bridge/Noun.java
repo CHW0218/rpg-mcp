@@ -160,7 +160,7 @@ sealed interface Noun {
 			return new Town(town);
 		}
 		Optional<Realm> realm = ref.matches("person:\\d+") ? Optional.empty() : People.realm(w, ref);
-		if (realm.isPresent()) {
+		if (realm.isPresent() && (Refs.match(realm.get().name, ref) == 2 || People.named(w, ref, 2).isEmpty())) {
 			return new Group(realm.get());
 		}
 		// A phrase of five words or more is what is said, not a name: an event the band knows, or not.

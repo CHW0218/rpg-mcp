@@ -263,7 +263,7 @@ public final class Bridge {
 				int p = WorldSync.province(tx, cid, w, ref);
 				yield Far.history(Far.known(tx, cid, p), Answer.Of.province(w, p));
 			}
-			case "WHO" -> Locals.view(w, Locals.province(tx, cid, w, place), role, Hire.gone(tx, cid).keySet());
+			case "WHO" -> Panel.view(w, Locals.province(tx, cid, w, place), role, Hire.gone(tx, cid).keySet());
 			case "MARKET" -> Market.of(w, Locals.province(tx, cid, w, place));
 			case "PERSON" -> Panel.of(tx, cid, w, who, role, place, about, since);
 			default -> throw RpgException.invalidArgument(

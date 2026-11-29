@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -107,21 +106,19 @@ record Nature(String madeBy, List<String> livedThrough, List<String> setting, St
 	/**
 	 * A town's officers, hands and heads of houses, as one set: a hand's mark is the cause that put
 	 * them there and its past what made them (code design people, section 1); the others have as
-	 * mark the gravest thing their province did to them since twelve that no one before them in the
-	 * set has as theirs, failing that their years in office.
+	 * mark the one drawn with them (Locals), failing that their years in office.
 	 */
 	static List<Nature> of(World w, Province p, List<Locals.Local> set) {
-		List<Integer> events = lived(w, e -> e.namedProvinces().contains(p.id), Integer.MIN_VALUE);
+		List<Integer> events = lived(w, p);
 		List<String> setting = Mood.setting(w, p);
-		Set<Integer> taken = new TreeSet<>();
 		List<Nature> out = new ArrayList<>();
 		for (Locals.Local l : set) {
-			int birth = w.month - l.age() * WorldTuning.MONTHS_PER_YEAR;
+			int birth = l.since() - (l.age() - Locals.years(w, l)) * WorldTuning.MONTHS_PER_YEAR;
 			List<Integer> mine = events.stream()
 					.filter(i -> w.log.events().get(i).month() >= birth + CHILDHOOD_YEARS * WorldTuning.MONTHS_PER_YEAR)
 					.toList();
 			boolean hand = l.role() == Locals.Role.SELLSWORD;
-			int mark = hand ? World.NONE : mine.stream().filter(taken::add).findFirst().orElse(World.NONE);
+			int mark = hand ? World.NONE : l.mark();
 			out.add(new Nature(l.past() == null ? null : l.past().text(), lines(w, mine, birth), setting,
 					people(w, l.people()),
 					hand ? l.cause()
@@ -181,6 +178,11 @@ record Nature(String madeBy, List<String> livedThrough, List<String> setting, St
 
 	static int year(int month) {
 		return Math.floorDiv(month, WorldTuning.MONTHS_PER_YEAR) + 1;
+	}
+
+	/** The province's events that count, gravest then newest first. */
+	static List<Integer> lived(World w, Province p) {
+		return lived(w, e -> e.namedProvinces().contains(p.id), Integer.MIN_VALUE);
 	}
 
 	/**

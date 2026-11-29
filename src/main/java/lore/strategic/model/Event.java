@@ -383,6 +383,12 @@ public sealed interface Event {
 		}
 	}
 
+	/** The deeds of the powers of the wild, kept in their own file. */
+	sealed interface Legend extends Event permits PowerEvents.Raided, PowerEvents.ThingTaken, PowerEvents.Tribute,
+			PowerEvents.Hunted, PowerEvents.Slain, PowerEvents.AgeTurned {
+		int power();
+	}
+
 	/**
 	 * What the party did, as the bridge words it; {@code day} is its day of the month and
 	 * {@code site} the event that made the site it emptied, or NONE; a claim is minor.

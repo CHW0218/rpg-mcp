@@ -190,8 +190,9 @@ class LorePeopleTest {
 							&& w.living().stream().anyMatch(r -> r.kin.contains(x.id)));
 			return dead == null || unsung == null ? null : new Person[] {dead, unsung};
 		});
-		// A realm risen last month, whose news has not come this far, though it has reached a nearer town.
-		var risen = find("a realm risen far away last month", 24,
+		// A realm risen last month, whose news has not come this far, though it has reached a nearer town: rare
+		// (a new realm with a seat, a month old, and a town more than a month off), so five years are searched.
+		var risen = find("a realm risen far away last month", 60,
 				w -> w.living().stream().filter(r -> r.capital != World.NONE).flatMap(r -> {
 					List<Integer> named = IntStream.range(0, w.log.size())
 							.filter(i -> w.log.events().get(i).namedRealms().contains(r.id)).boxed().toList();

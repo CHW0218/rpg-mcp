@@ -3,6 +3,7 @@ package lore.strategic.gen;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import lore.strategic.legends.Deeds;
 import lore.strategic.model.Province;
 import lore.strategic.model.SeededDice;
 import lore.strategic.model.Value;
@@ -29,6 +30,7 @@ public final class WorldGen {
 		RealmSetup.found(w);
 		Ambitions.chooseAll(w);
 		name(w);
+		Deeds.make(w);
 		w.stats.recordOwners(0, w.provinces);
 		return w;
 	}

@@ -120,11 +120,12 @@ record Knowledge(World w, Ledger ledger, int[][] days, int place, long minute, i
 		return e instanceof Event.Contract c ? List.of(c.realm(), c.company()) : e.namedRealms();
 	}
 
-	/** The named province nearest here, else the first named realm's capital, or NONE. */
+	/** The named province nearest here, else a named realm's seat, else a power's lair, or NONE. */
 	private int source(Event e) {
 		if (e.namedProvinces().isEmpty()) {
 			Realm r = e.namedRealms().isEmpty() ? null : w.realm(e.namedRealms().getFirst());
-			return r == null ? World.NONE : r.capital;
+			return r != null && r.capital != World.NONE ? r.capital
+					: e instanceof Event.Legend l ? w.powers.get(l.power()).lair : World.NONE;
 		}
 		return e.namedProvinces().stream().min(Comparator.comparingInt(p -> days[p][place])).orElseThrow();
 	}

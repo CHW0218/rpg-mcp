@@ -58,7 +58,8 @@ public final class Sieges {
 		if (besieger.rebellion != null) {
 			return Siege.rebelMonthsRequired(p.fort);
 		}
-		return Siege.monthsRequired(p.fort, p.cores.contains(besieger.id));
+		// A town that is a core of both sides is no easier for either (diagnosis of towns retaken).
+		return Siege.monthsRequired(p.fort, p.cores.contains(besieger.id) && !p.cores.contains(p.controller));
 	}
 
 	/**

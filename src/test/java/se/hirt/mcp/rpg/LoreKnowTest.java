@@ -135,6 +135,7 @@ class LoreKnowTest {
 		World w = found.world();
 		Realm r = w.realm(found.it()[3]);
 		Map<String, Object> realm = Map.of("of", "realm", "ref", r.name);
+		int wronged = LoreWantsTest.wronged(Worlds.rules(w.person(r.ruler).temper)); // its ruler's, on the day
 		try (Engine engine = engine(tempDb("lore-know-named"))) {
 			String campaign = slain(engine, found, true);
 			long clock = clock(engine, campaign);
@@ -142,7 +143,7 @@ class LoreKnowTest {
 			advanceTo(engine, campaign, arrival - MINUTES_PER_DAY);
 			assertEquals(0, view(engine, campaign, realm).get("standing"));
 			advanceTo(engine, campaign, arrival + MINUTES_PER_DAY);
-			assertEquals(-10, view(engine, campaign, realm).get("standing"));
+			assertEquals(wronged, view(engine, campaign, realm).get("standing"));
 			assertARebuildMatches(engine, campaign);
 		}
 		try (Engine engine = engine(tempDb("lore-know-tell"))) {
@@ -155,7 +156,7 @@ class LoreKnowTest {
 			assertTrue(about(engine, campaign, Map.of("of", "person", "role", "reeve"), w.provinces[found.it()[1]].name)
 					// A deed told is dated by its own day.
 					.contains("told: " + deed));
-			assertEquals(-10, view(engine, campaign, realm).get("standing"));
+			assertEquals(wronged, view(engine, campaign, realm).get("standing"));
 			assertARebuildMatches(engine, campaign);
 		}
 	}

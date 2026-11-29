@@ -7,6 +7,7 @@ import static se.hirt.mcp.rpg.TestCampaigns.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -60,19 +61,33 @@ class LoreWorkTest {
 			// What it gives is LoreWantsTest's: a sound treasury pays it, a thin one half from the town.
 			List<Map<String, Object>> leads = leads(engine, campaign, RANGE);
 			String id = id(k.paid(), paid);
-			for (Map<String, Object> lead : List.<Map<String, Object>> of(Map.of("id", id, "where", k.paid().name,
-					"place", ref(engine, campaign, "p" + k.paid().id + "/town"), "days", k.days()[k.paid().id], "from",
-					owner.name, "cause", what(w, k.paid(), paid), "standing", 0, "pay",
-					LoreWantsTest.gives(bounty(paid), Worlds.rules(w, k.paid().id, "reeve"), 0), "paid", "on report"),
-					Map.of("id", id(k.poor(), poor), "where", k.poor().name, "place",
-							ref(engine, campaign, "p" + k.poor().id + "/town"), "days", k.days()[k.poor().id], "from",
-							"the town of " + k.poor().name, "cause", what(w, k.poor(), poor), "pay",
-							LoreWantsTest.gives(bounty(poor) / 2, Worlds.rules(w, k.poor().id, "reeve"), 0)))) {
-				assertTrue(leads.stream().anyMatch(l -> l.entrySet().containsAll(lead.entrySet())), lead::toString);
+			Map<String, Object> paidLead = Map.of("id", id, "where", k.paid().name, "place",
+					ref(engine, campaign, "p" + k.paid().id + "/town"), "from", owner.name, "cause",
+					what(w, k.paid(), paid), "standing", 0, "pay",
+					LoreWantsTest.gives(bounty(paid), Worlds.rules(w, k.paid().id, "reeve"), 0), "paid", "on report");
+			// The twenty nearest are offered: each is listed, or twenty as near or nearer are.
+			for (var lead : List.of(Map.entry(paidLead, k.days()[k.paid().id]),
+					Map.entry(
+							Map.<String, Object> of("id", id(k.poor(), poor), "where", k.poor().name, "place",
+									ref(engine, campaign, "p" + k.poor().id + "/town"), "from",
+									"the town of " + k.poor().name, "cause", what(w, k.poor(), poor), "pay",
+									LoreWantsTest.gives(bounty(poor) / 2, Worlds.rules(w, k.poor().id, "reeve"), 0)),
+							k.days()[k.poor().id]))) {
+				assertTrue(
+						leads.stream()
+								.anyMatch(l -> l.entrySet().containsAll(lead.getKey().entrySet())
+										&& lead.getValue().equals(l.get("days")))
+								|| leads.size() == 20 && (Integer) leads.getLast().get("days") <= lead.getValue(),
+						lead::toString);
 			}
 
 			// Ending it is done where it is: there, the trouble ends, its trace is the band's, and nothing is paid.
 			go(engine, campaign, ref(engine, campaign, "p" + k.paid().id + "/town"));
+			// There it is listed first, its cause told exactly (code design people, section 3).
+			assertTrue(leads(engine, campaign, RANGE).stream()
+					.anyMatch(l -> paidLead.entrySet().stream()
+							.allMatch(e -> e.getKey().equals("cause") || e.getValue().equals(l.get(e.getKey())))
+							&& Integer.valueOf(0).equals(l.get("days"))));
 			int treasury = treasury(engine, campaign, owner.name);
 			go(engine, campaign, LoreBindTest.outside(engine, campaign, w, k.paid()));
 			Map<String, Object> settled = act(engine, campaign, Map.of("deed", "harm", "to", id, "how", "fought"));
@@ -214,14 +229,14 @@ class LoreWorkTest {
 	}
 
 	/**
-	 * The first province within 8 road days, as far as a trouble's news goes, whose first trouble
+	 * The nearest province within 8 road days, as far as a trouble's news goes, whose first trouble
 	 * began two months ago or more, so its news has arrived, and fits; or null.
 	 */
 	private static Province troubled(World w, int[] days, Predicate<Province> fits) {
 		return Arrays.stream(w.provinces)
 				.filter(p -> days[p.id] <= TROUBLE_DAYS && !Troubles.of(p).isEmpty()
 						&& Troubles.of(p).getFirst().since() < w.month - 1 && w.realm(p.owner) != null && fits.test(p))
-				.findFirst().orElse(null);
+				.min(Comparator.comparingInt(p -> days[p.id])).orElse(null);
 	}
 
 	/**

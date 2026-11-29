@@ -8,6 +8,8 @@ public final class Person {
 	public final Components components = new Components();
 	public final int people;
 	public final int birthMonth;
+	/** The month the world made them; a ruler or captain may be made grown (the bridge's names). */
+	public final int madeMonth;
 	public String name = "";
 	public int mil;
 	public int dip;
@@ -22,10 +24,11 @@ public final class Person {
 	/** Three traits, never both of a pair, drawn when the person is made (design stage 9, 5.1). */
 	public final EnumSet<Trait> temper = EnumSet.noneOf(Trait.class);
 
-	public Person(int id, int people, int birthMonth) {
+	public Person(int id, int people, int birthMonth, int madeMonth) {
 		this.id = id;
 		this.people = people;
 		this.birthMonth = birthMonth;
+		this.madeMonth = madeMonth;
 	}
 
 	/** Age in whole years at the given month. */

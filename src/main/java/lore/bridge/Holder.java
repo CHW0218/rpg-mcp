@@ -33,7 +33,7 @@ record Holder(Locals.Role role, int person, int province) {
 	}
 
 	private Locals.Local local(World w) {
-		return role == Locals.Role.SELLSWORD ? Locals.hands(w, w.provinces[province]).get(person - 1)
-				: Locals.of(w, province, role.name());
+		return role == Locals.Role.SELLSWORD ? Locals.hands(w, w.provinces[province]).stream()
+				.filter(h -> h.index() == person).findFirst().orElseThrow() : Locals.of(w, province, role.name());
 	}
 }

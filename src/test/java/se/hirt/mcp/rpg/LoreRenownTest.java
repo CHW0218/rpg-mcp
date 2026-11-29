@@ -83,7 +83,8 @@ class LoreRenownTest {
 			String captain = w.person(c.ruler).name;
 			Map<?, ?> now = LoreAnswerTest.now(tools(engine).world("VIEW", campaign, null, Map.of()));
 			assertTrue(lines(now.get("here")).contains(captain + ", captain of " + c.name), now.toString());
-			Map<String, Object> who = Map.of("of", "person", "who", captain);
+			// A hand there may bear his name, made before him: he is named by his id.
+			Map<String, Object> who = Map.of("of", "person", "who", "person:" + c.ruler);
 			assertEquals(List.of(), view(engine, campaign, who).get("between_us"));
 			act(engine, campaign, Map.of("deed", "harm", "to", "safety:p" + t.id + ":clear-p" + t.id, "how", "fought"));
 			List<String> between = lines(view(engine, campaign, who).get("between_us"));

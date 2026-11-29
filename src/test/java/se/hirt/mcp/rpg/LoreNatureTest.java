@@ -26,6 +26,7 @@ import lore.strategic.report.ChronicleText;
 import lore.strategic.shared.Names;
 import org.junit.jupiter.api.Test;
 import se.hirt.mcp.rpg.protocol.Json;
+import se.hirt.mcp.rpg.protocol.Ref;
 
 /** Code design nature, section 6: what the world shows comes from its causes. */
 class LoreNatureTest {
@@ -88,7 +89,7 @@ class LoreNatureTest {
 				advanceMonths(engine, campaign, found.months());
 				Map<?, ?> nature = (Map<?, ?>) view(engine, campaign, Map.of("of", "who", "role", "reeve"))
 						.get("nature");
-				int birth = w.month - Worlds.age(w, p.id, "reeve") * YEAR;
+				int birth = birth(w, p);
 				String line = line(engine, campaign, w, e) + " (aged " + Math.floorDiv(e.month() - birth, YEAR) + ")";
 				if (found == taken) {
 					assertEquals(List.of(line, line),
@@ -108,7 +109,7 @@ class LoreNatureTest {
 		try (Engine engine = engine(tempDb("lore-nature-sets"))) {
 			for (long seed = 1; seed <= SEEDS; seed++) {
 				String campaign = LoreBridgeTest.campaign(engine, seed, null);
-				World w = fresh(seed, 0);
+				World w = Worlds.world(engine.db(), Ref.id(campaign, Ref.CAMPAIGN));
 				Map<Integer, List<String>> shown = new java.util.TreeMap<>();
 				for (Province p : w.provinces) {
 					if (p.wild() || p.owner == World.NONE) {
@@ -235,16 +236,23 @@ class LoreNatureTest {
 	 * more at ({@code since}: for a town taken, the gravest they lived through) or younger than
 	 * twelve at; or null.
 	 */
+	/** The reeve's month of birth: their age when they took the office, before it. */
+	private static int birth(World w, Province p) {
+		int start = Worlds.since(w, p.id, "reeve");
+		return start - (Worlds.age(w, p.id, "reeve") - (w.month - start) / YEAR) * YEAR;
+	}
+
 	private static int[] town(World w, Class<? extends Event> kind, boolean since) {
 		for (Province p : w.provinces) {
 			if (p.wild() || p.owner == World.NONE) {
 				continue;
 			}
-			int birth = w.month - Worlds.age(w, p.id, "reeve") * YEAR;
+			int start = Worlds.since(w, p.id, "reeve"), birth = birth(w, p);
 			for (int i = w.log.size() - 1; i >= 0; i--) {
 				Event e = w.log.events().get(i);
 				if (kind.isInstance(e) && e.namedProvinces().contains(p.id)) { // the latest such event decides
-					if (e.month() >= birth + CHILDHOOD == since) {
+					// A mark is drawn with its holder: what happened in their term is lived through, not it.
+					if (e.month() >= birth + CHILDHOOD == since && (!since || e.month() <= start)) {
 						return new int[] {p.id, i};
 					}
 					break;

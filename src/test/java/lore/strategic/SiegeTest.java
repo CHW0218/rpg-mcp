@@ -106,6 +106,27 @@ class SiegeTest {
 		assertTrue(town.sites.isEmpty(), "below devastation 50 a sack leaves no ruin");
 	}
 
+	/** A core of the besieger falls in one month, unless it is also a core of its controller. */
+	@Test
+	void aCoreOfBothSidesIsNotHalved() {
+		Fixture f = new Fixture();
+		f.w.month = Fixture.SUMMER;
+		Realm attacker = f.kingdom(0, 0);
+		Realm defender = f.kingdom(0, 47, TOWN, TOWN + 2);
+		f.war(attacker, defender);
+		Province shared = f.province(TOWN);
+		Province lost = f.province(TOWN + 2);
+		shared.cores.add(attacker.id);
+		lost.cores.add(attacker.id);
+		lost.cores.remove(defender.id);
+		f.army(attacker, 1000, TOWN);
+		f.army(attacker, 1000, TOWN + 2);
+		Sieges.step(f.w, shared);
+		Sieges.step(f.w, lost);
+		assertEquals(defender.id, shared.controller, "a core of both holds for two months");
+		assertEquals(attacker.id, lost.controller);
+	}
+
 	/** 30 + 30 x 0.7 = 51, and the fixture's prosperity of 5 gives tier clamp(1 + 5 / 3, 1, 4). */
 	@Test
 	void aSackThatLeavesAProsperousProvinceHalfDevastatedLeavesARuin() {

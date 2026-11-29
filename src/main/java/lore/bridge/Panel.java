@@ -18,7 +18,10 @@ import lore.strategic.model.RealmKind;
 import lore.strategic.model.SeededDice;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
+import lore.strategic.shared.Names;
+import se.hirt.mcp.rpg.content.RulesData;
 import se.hirt.mcp.rpg.persistence.Tx;
+import se.hirt.mcp.rpg.rules.Money;
 
 /**
  * A person's panel, to speak from: who they are, what they want, know and think of the company, and
@@ -72,7 +75,7 @@ final class Panel {
 		Province p = w.provinces[l.province()];
 		Realm owner = w.realm(p.owner);
 		Nature nature = Locals.nature(w, l);
-		var who = Locals.who(w, l, nature);
+		var who = who(w, l, nature);
 		who.remove("nature");
 		who.put("realm", owner == null ? "no realm" : WorldView.realmName(owner));
 		boolean officer = owner != null && (l.role() == Locals.Role.REEVE || l.role() == Locals.Role.CAPTAIN);
@@ -241,5 +244,57 @@ final class Panel {
 		m.put("standing", WorldView.Scale.REGARD.word(Knowledge.regard(deeds).getOrDefault(r.id, 0)));
 		m.put("because", moved.subList(Math.max(0, moved.size() - REGARD_DEEDS), moved.size()));
 		return m;
+	}
+
+	/** meet: the holder's engine character, made once and bound, and the holder's panel. */
+	static Map<String, Object> meet(Tx tx, long cid, World w, RulesData rules, Locals.Local l) {
+		var m = new LinkedHashMap<String, Object>();
+		m.put("character", People.character(tx, cid, rules, Binds.Kind.LOCAL, l.worldRef(), l.block(), l.byname(w),
+				l.office(w), l.age(), l.province()));
+		m.putAll(of(tx, cid, w, l, null, null));
+		return m;
+	}
+
+	/** who: the holder in the views' words; for hands, those not gone (joined, dead, left). */
+	static Map<String, Object> view(World w, int province, String role, java.util.Set<String> gone) {
+		Province p = w.provinces[province];
+		List<Locals.Local> set = Locals.set(w, p);
+		List<Nature> natures = Nature.of(w, p, set);
+		List<Locals.Local> shown = Locals.Role.SELLSWORD.name().equalsIgnoreCase(role)
+				? set.stream().filter(l -> l.role() == Locals.Role.SELLSWORD && !gone.contains(l.worldRef())).toList()
+				: List.of(Locals.of(w, province, role));
+		List<Map<String, Object>> out = shown.stream().map(l -> who(w, l, natures.get(set.indexOf(l)))).toList();
+		return Locals.Role.SELLSWORD.name().equalsIgnoreCase(role) ? new LinkedHashMap<>(Map.of("hands", out))
+				: out.getFirst();
+	}
+
+	static Map<String, Object> who(World w, Locals.Local l, Nature nature) {
+		var m = new LinkedHashMap<String, Object>();
+		m.put("name", l.name());
+		m.put("known_as", l.byname(w));
+		m.put("age", l.age());
+		m.put("pronoun", l.she() ? "she" : "he");
+		m.put("people", Names.people(l.people()));
+		m.put("office", l.office(w));
+		if (l.past() != null) {
+			m.put("is", l.block().substring(Locals.BLOCKS.length()));
+			m.put("asks", Money.format(Hands.asks(w, l)) + " a day");
+		} else {
+			m.put("answers_to", answersTo(w, l));
+		}
+		m.put("in_office", Locals.years(w, l) == 1 ? "a year" : Locals.years(w, l) + " years");
+		m.put("nature", nature.view());
+		return m;
+	}
+
+	/** The reeve and the captain answer to the owner's ruler, the others to the reeve. */
+	private static String answersTo(World w, Locals.Local l) {
+		if (l.role() != Locals.Role.REEVE && l.role() != Locals.Role.CAPTAIN) {
+			Locals.Local reeve = Locals.of(w, l.province(), Locals.Role.REEVE.name());
+			return reeve.name() + ", " + reeve.office(w);
+		}
+		Realm owner = w.realm(w.provinces[l.province()].owner);
+		Person ruler = owner == null ? null : w.person(owner.ruler);
+		return ruler == null ? "no one" : ruler.name + ", " + People.office(w, ruler);
 	}
 }

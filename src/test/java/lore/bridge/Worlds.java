@@ -36,6 +36,11 @@ public final class Worlds {
 		return Locals.of(w, province, role).age();
 	}
 
+	/** The month the holder of the office took it. */
+	public static int since(World w, int province, String role) {
+		return Locals.of(w, province, role).since();
+	}
+
 	/** The pasts of the province's hands for hire, in order. */
 	public static List<String> pasts(World w, int province) {
 		return Locals.hands(w, w.provinces[province]).stream().filter(l -> l.past() != null).map(l -> l.past().text())
@@ -60,6 +65,20 @@ public final class Worlds {
 	/** The rules in dealings of the holder of the office in the province. */
 	public static List<String> rules(World w, int province, String role) {
 		return Nature.rules(Locals.of(w, province, role).temper());
+	}
+
+	/**
+	 * The names of the local people of the world, by their key (which holds their term's start).
+	 */
+	public static Map<String, String> locals(World w) {
+		Map<String, String> out = new java.util.TreeMap<>();
+		Locals.all(w).forEach(l -> out.put(l.worldRef(), l.name()));
+		return out;
+	}
+
+	/** The rules in dealings of a temper. */
+	public static List<String> rules(java.util.Set<lore.strategic.model.Trait> temper) {
+		return Nature.rules(temper);
 	}
 
 	/** A thing in a site: the office that buys it, its worth and whose it was (NONE). */

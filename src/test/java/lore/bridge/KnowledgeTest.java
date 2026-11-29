@@ -7,8 +7,12 @@ import lore.ground.Ground;
 import lore.strategic.Simulation;
 import lore.strategic.gen.WorldGen;
 import lore.strategic.kernel.Schedule;
+import lore.strategic.model.Age;
+import lore.strategic.model.Power;
+import lore.strategic.model.PowerEvents;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
+import lore.strategic.model.RealmKind;
 import lore.strategic.model.War;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
@@ -68,6 +72,29 @@ class KnowledgeTest {
 			}
 		}
 		assertTrue(seeds >= SEEDS && oldWars > 0, seeds + " seeds, " + oldWars + " wars over a year old");
+	}
+
+	/**
+	 * Code design legends, section 4: an Age turned by a company, which has no seat, is told from
+	 * the lair where it was turned, and reaches a town only by the road from there.
+	 */
+	@Test
+	void anAgeTurnedByACompanyIsHeardByTheRoadFromTheLair() {
+		World w = WorldGen.generate(1, World.NONE);
+		Schedule schedule = Simulation.schedule();
+		for (int m = 0; m < WorldStore.HISTORY_YEARS * WorldTuning.MONTHS_PER_YEAR; m++) {
+			schedule.month(w);
+		}
+		Realm company = w.living(RealmKind.COMPANY).getFirst();
+		Power power = w.powers.getFirst();
+		int id = w.log(new PowerEvents.AgeTurned(w.month, Age.MYTH, Age.LEGENDS, power.id, company.id, World.NONE));
+		int[][] days = Ground.days(w);
+		Province town = java.util.Arrays.stream(w.provinces).filter(p -> !p.wild() && days[power.lair][p.id] > 0)
+				.findFirst().orElseThrow();
+		Knowledge k = new Knowledge(w, new Ledger(), days, town.id, 0, World.NONE, null, false);
+		assertEquals(company.capital, World.NONE);
+		assertEquals(WorldStore.eventMinute(w.log.events().get(id), id)
+				+ days[power.lair][town.id] * (long) WorldStore.MINUTES_PER_DAY, k.known(id).arrival());
 	}
 
 	/** A line as said, with or without the age of its news. */

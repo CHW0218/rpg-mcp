@@ -44,7 +44,7 @@ final class People {
 		n = n instanceof Noun.Site s ? Noun.den(c.w(), s.place()).orElse(n) : n;
 		return switch (n) {
 		case Noun.Someone s when s.who().local() != null ->
-			Locals.meet(c.tx(), c.cid(), c.w(), c.rules(), s.who().local());
+			Panel.meet(c.tx(), c.cid(), c.w(), c.rules(), s.who().local());
 		case Noun.Someone s -> meet(c.tx(), c.cid(), c.w(), c.rules(), s.who().person());
 		case Noun.Den d -> Foes.meet(c, d);
 		default -> Kernel.nothing(n.name(c.w()) + " is not someone to meet: world:VIEW shows it");
@@ -256,7 +256,7 @@ final class People {
 	}
 
 	/** The people a name answers to by {@code how} (Refs.match): locals, then the living. */
-	private static List<Who> named(World w, String who, int how) {
+	static List<Who> named(World w, String who, int how) {
 		return Stream
 				.concat(Locals.all(w).stream()
 						.filter(l -> Refs.match(l.name(), who) == how || Refs.match(l.byname(w), who) == how)

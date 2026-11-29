@@ -3,6 +3,7 @@ package lore.bridge;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
@@ -68,30 +69,33 @@ enum Mood {
 	 * by plague, within sixty years; restless; flourishing; quiet when none of these.
 	 */
 	static List<Mood> of(World w, Province p) {
+		return of(w, p, w.month, IntStream.range(0, w.log.size())
+				.filter(i -> w.log.events().get(i).namedProvinces().contains(p.id)).boxed().toList(), true);
+	}
+
+	/**
+	 * The moods at {@code month} from the province's {@code events}; with {@code state}, from how
+	 * it stands now too. A hand's past is drawn from the log's alone, which do not change later.
+	 */
+	static List<Mood> of(World w, Province p, int month, List<Integer> events, boolean state) {
 		List<Mood> out = new ArrayList<>();
 		if (Arrays.stream(p.neighbors).anyMatch(n -> w.provinces[n].wild())) {
 			out.add(FRONTIER);
 		}
-		boolean war = p.devastation >= WorldView.Scale.DEVASTATION.thresholds[0], plague = false;
-		List<Event> log = w.log.events();
-		int since = w.month - MEMORY_YEARS * WorldTuning.MONTHS_PER_YEAR;
-		for (int i = log.size() - 1; i >= 0 && log.get(i).month() >= since; i--) {
-			Event e = log.get(i);
-			if (e.namedProvinces().contains(p.id)) {
-				war |= e instanceof Event.Battle || e instanceof Event.SiegeWon;
-				plague |= e instanceof Event.Plague;
-			}
-		}
-		if (war) {
+		List<Event> recent = events.stream().map(w.log.events()::get)
+				.filter(e -> e.month() <= month && e.month() >= month - MEMORY_YEARS * WorldTuning.MONTHS_PER_YEAR)
+				.toList();
+		if (state && p.devastation >= WorldView.Scale.DEVASTATION.thresholds[0]
+				|| recent.stream().anyMatch(e -> e instanceof Event.Battle || e instanceof Event.SiegeWon)) {
 			out.add(WAR_SCARRED);
 		}
-		if (plague) {
+		if (recent.stream().anyMatch(e -> e instanceof Event.Plague)) {
 			out.add(PLAGUED);
 		}
-		if (p.unrest >= WorldView.Scale.UNREST.thresholds[1]) {
+		if (state && p.unrest >= WorldView.Scale.UNREST.thresholds[1]) {
 			out.add(RESTLESS);
 		}
-		if (p.prosperity >= WorldView.Scale.PROSPERITY.thresholds[3]) {
+		if (state && p.prosperity >= WorldView.Scale.PROSPERITY.thresholds[3]) {
 			out.add(RICH);
 		}
 		return out.isEmpty() ? List.of(QUIET) : out;
