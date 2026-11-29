@@ -30,6 +30,8 @@ public final class World {
 	/** Wars in progress, ascending id. */
 	public final List<War> wars = new ArrayList<>();
 	public final TreeSet<String> takenNames = new TreeSet<>();
+	/** Names given in place of drawn ones; apart from takenNames, which steers the world's dice. */
+	public final TreeSet<String> redrawnNames = new TreeSet<>();
 	public final double[] baseline = new double[Good.COUNT];
 	public final double[] priceRatio = new double[Good.COUNT];
 	public final EventLog log = new EventLog();

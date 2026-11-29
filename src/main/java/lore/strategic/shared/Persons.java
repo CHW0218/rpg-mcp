@@ -43,10 +43,11 @@ public final class Persons {
 		return p;
 	}
 
-	/** A KINGDOM's general: aged 25 + d15, mil d6, then an ambition. */
-	public static Person general(World w, int people) {
-		Person p = leader(w, people, w.dice.d(WorldTuning.GENERAL_MIL_DIE));
+	/** A KINGDOM's general: aged 25 + d15, mil d6, then an ambition; named unlike the ruler. */
+	public static Person general(World w, Realm r) {
+		Person p = leader(w, r.people, w.dice.d(WorldTuning.GENERAL_MIL_DIE));
 		p.ambition = ambition(w.dice, p);
+		p.name = Names.unlike(w, p.name, r.people, false, List.of(w.person(r.ruler).name));
 		return p;
 	}
 
@@ -59,9 +60,15 @@ public final class Persons {
 				WorldTuning.AMBITION_MAX);
 	}
 
-	/** A new member of the realm's house; an adult also has an ambition (stage 1 spec b.1). */
+	/**
+	 * A new member of the realm's house, named unlike its ruler and living members; an adult also
+	 * has an ambition (stage 1 spec b.1).
+	 */
 	public static Person kin(World w, Realm r, int age, int parent) {
 		Person p = heir(w, r.people, age);
+		List<String> house = new ArrayList<>(List.of(w.person(r.ruler).name));
+		r.kin.forEach(k -> house.add(w.person(k).name));
+		p.name = Names.unlike(w, p.name, r.people, false, house);
 		p.house = r.house;
 		p.parent = parent;
 		if (age >= WorldTuning.ADULT_AGE) {

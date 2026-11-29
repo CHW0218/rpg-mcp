@@ -86,7 +86,7 @@ public final class Court {
 		}
 		if (r.kind == RealmKind.KINGDOM && r.generals.size() < PeopleTuning.MAX_GENERALS
 				&& w.dice.chance(PeopleTuning.NEW_GENERAL_CHANCE)) {
-			r.generals.add(Persons.general(w, r.people).id);
+			r.generals.add(Persons.general(w, r).id);
 		}
 		if (rulerDies) {
 			Succession.rulerDied(w, r);

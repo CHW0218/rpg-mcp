@@ -115,7 +115,7 @@ final class RealmSetup {
 		}
 		r.legitimacy = WorldTuning.START_LEGITIMACY + w.dice.d(WorldTuning.START_LEGITIMACY_DIE);
 		if (r.kind == RealmKind.KINGDOM) {
-			r.generals.add(Persons.general(w, r.people).id);
+			r.generals.add(Persons.general(w, r).id);
 		}
 		Incomes.assess(w, r);
 		r.treasury = WorldTuning.START_TREASURY_MONTHS * r.income;

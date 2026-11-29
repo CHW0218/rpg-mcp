@@ -16,8 +16,10 @@ public final class ChronicleText {
 		this.month = month;
 	}
 
+	/** The sentence, led by the event's name where it has one (code design sight, section 2). */
 	public static String of(World w, Event e) {
-		return new ChronicleText(w, e.month()).text(e);
+		String name = Titles.of(w, e);
+		return (name.isEmpty() ? "" : capital(name) + ": ") + new ChronicleText(w, e.month()).text(e);
 	}
 
 	private String text(Event e) {
@@ -159,12 +161,16 @@ public final class ChronicleText {
 		};
 	}
 
-	/** "A", "A and B", "A, B and C". */
+	private static String capital(String s) {
+		return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+	}
+
 	/** "1 month", "2 months". */
 	private static String count(int n, String word) {
 		return n + " " + word + (n == 1 ? "" : "s");
 	}
 
+	/** "A", "A and B", "A, B and C". */
 	private String provinces(List<Integer> ids) {
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < ids.size(); i++) {
