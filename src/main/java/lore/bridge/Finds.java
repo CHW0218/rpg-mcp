@@ -40,9 +40,12 @@ final class Finds {
 		return out;
 	}
 
-	/** "{what} (id), worth {n} gp to the {buyer}". */
+	/**
+	 * "{what} (id); the {buyer} buys such things": its worth is what a buyer offers (people,
+	 * section 3).
+	 */
 	static String said(Find f) {
-		return f.what() + " (" + f.id() + "), worth " + f.worth() + " gp to the " + f.buyer();
+		return f.what() + " (" + f.id() + "); the " + f.buyer() + " buys such things";
 	}
 
 	/**
@@ -57,7 +60,7 @@ final class Finds {
 				.orElseThrow(() -> Refs.refused("find", "a find the band carries, by its id", a.find(),
 						held.stream().map(Find::id).toList()));
 		People.Who who = People.who(tx, cid, w, "to", a.to(), null, null);
-		Deeds.check(who.place(w) == here, "to", "Sell only to someone where the band is.");
+		Deeds.check(who.place(w) == here, "to", "Sell only to someone where the band is. " + Bargain.here(w, here));
 		Wants.Want want = Wants.of(k, here).stream().filter(x -> x.end() == Wants.End.BRING
 				&& x.about().equals(f.what()) && who.person() != null && x.holder().person() == who.person().id)
 				.findFirst().orElse(null);
@@ -76,7 +79,7 @@ final class Finds {
 			String office = who.local() == null ? null : who.local().role().name().toLowerCase();
 			Deeds.check(f.buyer().equals(office), "to", (who.local() == null ? who.person().name : "The " + office)
 					+ " does not buy such things: the " + f.buyer() + " does.");
-			gp = (int) Math.round(f.worth() * Wants.dealing(who.local().temper()));
+			gp = (int) Math.round(f.worth() * Nature.dealing(who.local().temper()));
 			d = Deeds.made(tx, cid, w, Deeds.Kind.SOLD, here, gp, World.NONE, 0, who.said(w), null);
 		}
 		int first = w.log.size();

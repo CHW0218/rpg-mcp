@@ -27,12 +27,13 @@ final class News {
 	}
 
 	/**
-	 * After a day's or a month's end: quests overtaken in the months run from {@code firstEvent}
-	 * (MAX_VALUE if none ran), what arrived; a dropped bounty is answered for where it was posted.
+	 * After a day's or a month's end: hands who left unpaid, quests overtaken in the months run
+	 * from {@code firstEvent} (MAX_VALUE if none ran), what arrived; a dropped bounty is answered
+	 * for where it was posted.
 	 */
 	static List<String> advance(Tx tx, long cid, World w, long fromMinutes, long toMinutes, int firstEvent) {
-		List<String> lines = new ArrayList<>(
-				firstEvent != Integer.MAX_VALUE ? overtaken(tx, cid, w, firstEvent) : List.of());
+		List<String> lines = new ArrayList<>(Hire.leave(tx, cid, w));
+		lines.addAll(firstEvent != Integer.MAX_VALUE ? overtaken(tx, cid, w, firstEvent) : List.of());
 		int here = WorldSync.here(tx, cid);
 		if (here != World.NONE) {
 			lines.addAll(heard(tx, cid, fromMinutes, toMinutes));

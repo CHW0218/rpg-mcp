@@ -32,7 +32,7 @@ final class Wants {
 			STANDING_GP = 40;
 	static final int MAX_WEIGHT = 5, UNREST = 30, RISING = 50, PROSPEROUS = 5, OTHERS_DAYS = 6, PURSE_SHARE = 3,
 			TOWN_SHARE = 2, MOST_KNOWN = 5, ASKS = 3;
-	static final double LESS = 0.8, OVER = 1.1, KNOWN_STEP = 0.1;
+	static final double KNOWN_STEP = 0.1;
 
 	/** A want's kind; DELVE is a site's lead, which no one asks for (section 2). */
 	enum Kind {
@@ -41,7 +41,7 @@ final class Wants {
 
 	/** The deed that ends a want; the first seven are work a band takes. */
 	enum End {
-		SETTLE, CLEAR, WATCH, WALL, ESCORT, TELL, DELVE, SERVICE, SIEGE, STIR, BRING, BARGAIN, NOTHING, CLAIM;
+		SETTLE, CLEAR, WATCH, WALL, ESCORT, TELL, DELVE, SERVICE, SIEGE, STIR, BRING, BARGAIN, HIRE, NOTHING, CLAIM;
 
 		boolean taken() {
 			return ordinal() <= DELVE.ordinal();
@@ -57,25 +57,32 @@ final class Wants {
 		}
 	}
 
-	/** An office of a town, a person of the world, or, with neither, the town's merchants. */
+	/**
+	 * An office of a town, a hand for hire by its number in {@code person}, or a person of the
+	 * world. A merchant or a hand deals on their own account, not their town's owner's.
+	 */
 	record Holder(Locals.Role role, int person, int province) {
+		static Holder of(Locals.Local l) {
+			return new Holder(l.role(), l.role() == Locals.Role.SELLSWORD ? l.index() : World.NONE, l.province());
+		}
+
 		String words(World w) {
-			if (role != null) {
-				Locals.Local l = Locals.of(w, province, role.name());
-				return l.byname(w) + ", " + l.office(w);
-			}
-			return person == World.NONE ? "merchants of " + w.provinces[province].name
+			return role != null ? local(w).byname(w) + ", " + local(w).office(w)
 					: w.person(person).name + ", " + People.office(w, w.person(person));
 		}
 
 		Realm realm(World w) {
-			return role != null ? w.realm(w.provinces[province].owner)
-					: person == World.NONE ? null : People.serving(w, w.person(person));
+			return role == null ? People.serving(w, w.person(person))
+					: role.ordinal() < Locals.Role.MERCHANT.ordinal() ? w.realm(w.provinces[province].owner) : null;
 		}
 
 		Set<Trait> temper(World w) {
-			return role != null ? Locals.of(w, province, role.name()).temper()
-					: person == World.NONE ? Set.of() : w.person(person).temper;
+			return role != null ? local(w).temper() : w.person(person).temper;
+		}
+
+		private Locals.Local local(World w) {
+			return role == Locals.Role.SELLSWORD ? Locals.hands(w, w.provinces[province]).get(person - 1)
+					: Locals.of(w, province, role.name());
 		}
 	}
 
@@ -93,7 +100,9 @@ final class Wants {
 			m.put("about", about);
 			m.put("weight", weight);
 			m.put("cause", cause);
-			m.put("ends_by", end.name().toLowerCase());
+			m.put("ends_by",
+					end == End.BARGAIN ? "propose service or leave to " + holder.words(w) + ", naming this lead"
+							: end.name().toLowerCase());
 			m.put("pay", gp == 0 ? null : gp);
 			m.put("paid", gp == 0 ? null : end.daily()
 					? gp + " gp a sword a day: " + gp * swords + " gp a day for the band of " + swords : "on report");
@@ -158,7 +167,7 @@ final class Wants {
 							.anyMatch(t -> t.kind() != TroubleKind.FEUD);
 					boolean winter = at.w.season() == Season.WINTER;
 					if (!to.wild() && Math.min(at.p.prosperity, to.prosperity) >= PROSPEROUS && at.owner != null) {
-						at.want(Kind.GAIN, End.ESCORT, new Holder(null, World.NONE, at.p.id), "p" + n,
+						at.want(Kind.GAIN, End.ESCORT, new Holder(Locals.Role.MERCHANT, World.NONE, at.p.id), "p" + n,
 								danger || winter ? 2 : 1, to.name, "Merchants of " + at.p.name + " send goods to "
 										+ to.name + (winter ? "; the winter roads are hard." : "."),
 								n, 0, "the trade is lost");
@@ -211,6 +220,7 @@ final class Wants {
 		At at = new At(k.w(), k, p, k.w().realm(p.owner), new ArrayList<>());
 		if (!p.wild()) {
 			ROWS.forEach(r -> r.add(at));
+			at.out.addAll(Hands.wants(k.w(), p));
 		}
 		return at.out;
 	}
@@ -218,16 +228,6 @@ final class Wants {
 	/** The town's want with that id, or null. */
 	static Want find(Knowledge k, String id) {
 		return of(k, Leads.Id.parse(id).province()).stream().filter(x -> x.id.equals(id)).findFirst().orElse(null);
-	}
-
-	/**
-	 * What a holder's nature does to a sum: "offers less than the going rate", "pays a little
-	 * over".
-	 */
-	static double dealing(Set<Trait> temper) {
-		List<String> rules = Nature.rules(temper);
-		return rules.contains(Nature.rule(Trait.GRASPING)) ? LESS
-				: rules.contains(Nature.rule(Trait.OPEN_HANDED)) ? OVER : 1;
 	}
 
 	/** A town and the wants found in it. */
@@ -271,7 +271,7 @@ final class Wants {
 					case ARMS, DELVE -> 0;
 					};
 			Realm payer = holder.realm(w);
-			String from = holder.role() == null && holder.person() == World.NONE ? holder.words(w) : null;
+			String from = holder.role() == Locals.Role.MERCHANT ? holder.words(w) : null;
 			int gp = base;
 			if (from == null && (payer == null || Far.thin(payer))) {
 				gp /= TOWN_SHARE;
@@ -281,7 +281,7 @@ final class Wants {
 				gp = Math.min(gp, payer.treasury / PURSE_SHARE);
 				from = payer.name;
 			}
-			double x = dealing(holder.temper(w));
+			double x = Nature.dealing(holder.temper(w));
 			Knowledge here = new Knowledge(w, k.ledger(), k.days(), p.id, k.minute(), World.NONE, null, false);
 			x *= 1 + KNOWN_STEP * Math.min(MOST_KNOWN, Bargain.known(here, kind));
 			int[][] roads = Seasons.roads(w, k.days());

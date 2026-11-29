@@ -148,7 +148,7 @@ final class People {
 	}
 
 	/** The event that tells of the person's death, by id; a kinsman's death leaves none. */
-	private static boolean died(Event e, int person) {
+	static boolean died(Event e, int person) {
 		return switch (e) {
 		case Event.Succession s -> s.ruler() == person;
 		case Event.Regency r -> r.ruler() == person;

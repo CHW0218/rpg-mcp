@@ -177,8 +177,8 @@ class LoreBargainTest {
 				act(engine, campaign, Map.of("deed", "resolve", "lead",
 						"delve:p" + site.province() + ":e" + site.cause(), "how", "searched"));
 				assertTrue(lines(LoreAnswerTest.now(tools(engine).world("VIEW", campaign, null, Map.of())).get("open"))
-						.stream().anyMatch(l -> l.startsWith("carries ") && l
-								.contains("(" + find + "), worth " + thing.worth() + " gp to the " + thing.buyer())));
+						.stream().anyMatch(l -> l.startsWith("carries ")
+								&& l.endsWith("(" + find + "); the " + thing.buyer() + " buys such things")));
 				assertEquals("The " + office + " does not buy such things: the " + thing.buyer() + " does.",
 						refused(engine, campaign, Map.of("deed", "sell", "find", find, "to", office)));
 				if (thing.claimant() != World.NONE) {

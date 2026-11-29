@@ -57,10 +57,12 @@ final class Leads {
 			return kind == Wants.Kind.DELVE ? about : about.substring(about.indexOf('-') + 1);
 		}
 
-		/** Who holds taken work: the captain a wall, the merchants an escort, else the reeve. */
+		/** Who holds taken work: the captain a wall, the merchant an escort, else the reeve. */
 		Wants.Holder holder() {
-			return new Wants.Holder(end() == Wants.End.WALL ? Locals.Role.CAPTAIN
-					: end() == Wants.End.ESCORT ? null : Locals.Role.REEVE, World.NONE, province);
+			return new Wants.Holder(
+					end() == Wants.End.WALL ? Locals.Role.CAPTAIN
+							: end() == Wants.End.ESCORT ? Locals.Role.MERCHANT : Locals.Role.REEVE,
+					World.NONE, province);
 		}
 
 		/** The province the tag names, else the holder's. */
@@ -111,7 +113,7 @@ final class Leads {
 					m.put("where", p.name);
 					m.put("place", Ref.ofNullable(Ref.LOCATION, bound.get(place.key())));
 					m.put("days", roads[here][p.id]);
-					m.put("holds", Holds.of(w, place, false).view());
+					m.put("said_of_it", Places.said(w, place));
 					out.add(new Lead(roads[here][p.id], Wants.End.DELVE, m));
 				}
 			}
@@ -122,7 +124,10 @@ final class Leads {
 				.limit(MAX_LEADS).map(Lead::view).toList();
 	}
 
-	/** The want, where it is done, how far its holder is, its payer's standing, a trouble's den. */
+	/**
+	 * The want, where it is done, how far its holder is, its payer's standing, a trouble's den: as
+	 * its holder tells it, exact once the band is there (code design people, section 3).
+	 */
 	private static Map<String, Object> lead(
 		Knowledge k, Map<String, Long> bound, Map<Integer, Integer> standing, Wants.Want x, int swords) {
 		World w = k.w();
@@ -139,7 +144,8 @@ final class Leads {
 		Troubles.of(p).stream()
 				.filter(t -> x.end() == Wants.End.SETTLE && t.kind() != TroubleKind.FEUD
 						&& t.kind().name().equalsIgnoreCase(Id.parse(x.id()).tag()))
-				.findFirst().ifPresent(t -> m.put("den", Dens.of(w, p, t).view(w, bound)));
+				.findFirst().ifPresent(t -> m.put("den",
+						p.id == k.place() ? Dens.of(w, p, t).view(w, bound) : Dens.of(w, p, t).said(w, bound)));
 		return m;
 	}
 

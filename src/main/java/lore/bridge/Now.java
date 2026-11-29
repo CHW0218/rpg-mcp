@@ -17,6 +17,7 @@ import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.session.Calendar;
 import se.hirt.mcp.rpg.session.GameTime;
+import se.hirt.mcp.rpg.world.WorldService;
 
 /**
  * The state every tool result carries (code design stage 6, section 1; stage 7, A1). It writes
@@ -71,13 +72,15 @@ final class Now {
 				.queryOne("SELECT * FROM travel_journey WHERE campaign_id = ? AND status IN ('ACTIVE', 'INTERRUPTED')",
 						cid)
 				.orElse(null);
-		List<Person> people = people(w, here);
+		// Out of the town, at a site or on the land, the town's people are not here (code design people, fault 2).
+		boolean town = WorldService.lineage(tx, key.location).contains(WorldSync.end(WorldSync.bound(tx, cid), here));
+		List<Person> people = town ? people(w, here) : List.of();
 		List<String> present = new ArrayList<>(
 				people.stream().limit(HERE_PEOPLE).map(p -> p.name + ", " + People.office(w, p)).toList());
 		Knowledge k = Knowledge.of(tx, cid, here, World.NONE, null, false);
 		String name = Name.of(k);
-		present.addAll(met(tx, cid, here));
-		present.addAll(name.equals(Name.STRANGERS) ? List.of() : asks(w, k, here));
+		present.addAll(town ? met(tx, cid, here) : List.of());
+		present.addAll(name.equals(Name.STRANGERS) || !town ? List.of() : asks(w, k, here));
 		Places.bands(w, here).stream().limit(HERE_BANDS).forEach(present::add);
 		var m = new LinkedHashMap<String, Object>();
 		m.put("date", Calendar.forCampaign(tx, cid).dateOf(key.clock).get("display"));
@@ -128,8 +131,9 @@ final class Now {
 				News.overtaking(w, province, first).ifPresent(lines::add);
 			}
 		}
-		tx.query("SELECT summary FROM event WHERE campaign_id = ? AND type = 'MONEY_FLOW' AND recorded_journal_id > ? "
-				+ "ORDER BY id", cid, previous.id()).forEach(r -> lines.add(r.str("summary")));
+		tx.query("SELECT summary FROM event WHERE campaign_id = ? AND type IN ('MONEY_FLOW', 'PARTY_MEMBER_LEFT') "
+				+ "AND recorded_journal_id > ? " + "ORDER BY id", cid, previous.id())
+				.forEach(r -> lines.add(r.str("summary")));
 		return News.capped(lines, CHANGED);
 	}
 
@@ -271,8 +275,9 @@ final class Now {
 		out.add("go: "
 				+ String.join(", ", Ground.routes(w).stream().filter(r -> r.from() == here || r.to() == here).map(r -> {
 					int to = r.from() == here ? r.to() : r.from();
-					return w.provinces[to].name + " (" + Ref.of(Ref.LOCATION, WorldSync.end(bound, to)) + ") "
-							+ Seasons.days(w, here, to) + " days";
+					return w.provinces[to].name + (w.provinces[to].wild() ? ", the deep wild" : "") + " ("
+							+ Ref.of(Ref.LOCATION, WorldSync.end(bound, to)) + ") " + Seasons.days(w, here, to)
+							+ " days";
 				}).toList()));
 		return out;
 	}

@@ -34,6 +34,7 @@ import lore.strategic.shared.Names;
 record Nature(String madeBy, List<String> livedThrough, List<String> setting, String people, String mark,
 		List<String> temper, String apart, List<String> rules, String byname, List<Integer> causes) {
 	static final int LIVED = 3, CHILDHOOD_YEARS = 12, LONG_REIGN_YEARS = 20, RULES = 2, APART_ODDS = 4;
+	static final double LESS = 0.8, OVER = 1.1;
 	/** The kinds of event a thing lives through, gravest first; others are not counted. */
 	private static final List<Class<? extends Event>> GRAVEST_FIRST = List.of(Event.RealmFell.class,
 			Event.SiegeWon.class, Event.Plague.class, Event.Usurped.class, Event.Coup.class, Event.Revolt.class,
@@ -104,9 +105,10 @@ record Nature(String madeBy, List<String> livedThrough, List<String> setting, St
 	}
 
 	/**
-	 * A town's officers and hands, as one set: each has as mark the gravest thing their province
-	 * did to them since twelve that no one before them in the set has as theirs; failing that a
-	 * hand's past or an officer's years in office.
+	 * A town's officers, hands and heads of houses, as one set: a hand's mark is the cause that put
+	 * them there and its past what made them (code design people, section 1); the others have as
+	 * mark the gravest thing their province did to them since twelve that no one before them in the
+	 * set has as theirs, failing that their years in office.
 	 */
 	static List<Nature> of(World w, Province p, List<Locals.Local> set) {
 		List<Integer> events = lived(w, e -> e.namedProvinces().contains(p.id), Integer.MIN_VALUE);
@@ -118,10 +120,12 @@ record Nature(String madeBy, List<String> livedThrough, List<String> setting, St
 			List<Integer> mine = events.stream()
 					.filter(i -> w.log.events().get(i).month() >= birth + CHILDHOOD_YEARS * WorldTuning.MONTHS_PER_YEAR)
 					.toList();
-			int mark = mine.stream().filter(taken::add).findFirst().orElse(World.NONE);
-			out.add(new Nature(null, lines(w, mine, birth), setting, people(w, l.people()),
-					mark != World.NONE ? line(w, mark, birth)
-							: l.past() != null ? l.past().text()
+			boolean hand = l.role() == Locals.Role.SELLSWORD;
+			int mark = hand ? World.NONE : mine.stream().filter(taken::add).findFirst().orElse(World.NONE);
+			out.add(new Nature(l.past() == null ? null : l.past().text(), lines(w, mine, birth), setting,
+					people(w, l.people()),
+					hand ? l.cause()
+							: mark != World.NONE ? line(w, mark, birth)
 									: "has been " + l.office(w) + " since year " + year(l.since()),
 					words(l.temper()), l.apart(), rules(l.temper()), l.byname(w),
 					months(w, Stream.of(mine.stream(), Stream.of(mark)))));
@@ -237,6 +241,15 @@ record Nature(String madeBy, List<String> livedThrough, List<String> setting, St
 	private static List<String> words(Set<Trait> temper) {
 		return temper.stream().map(t -> t == Trait.PLAIN ? "plain-spoken" : t.name().toLowerCase().replace('_', '-'))
 				.toList();
+	}
+
+	/**
+	 * What a holder's nature does to a sum: "offers less than the going rate", "pays a little
+	 * over".
+	 */
+	static double dealing(Set<Trait> temper) {
+		List<String> rules = rules(temper);
+		return rules.contains(rule(Trait.GRASPING)) ? LESS : rules.contains(rule(Trait.OPEN_HANDED)) ? OVER : 1;
 	}
 
 	static List<String> rules(Set<Trait> temper) {

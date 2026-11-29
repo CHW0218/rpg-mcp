@@ -27,6 +27,8 @@ import se.hirt.mcp.rpg.protocol.Ref;
 final class Dens {
 	static final List<Integer> BANDITS = List.of(4, 8, 14), BEASTS = List.of(2, 4, 7);
 	static final int PURSE_PER_SEVERITY_SQUARED = 15, CAPTAIN_SEVERITY = 2;
+	static final List<String> NUMBERS = List.of("no", "one", "two", "three", "four", "five", "six", "seven", "eight",
+			"nine", "ten", "eleven", "twelve", "thirteen", "fourteen");
 	static final String BANDIT = Locals.BLOCKS + "bandit", BANDIT_CAPTAIN = Locals.BLOCKS + "bandit-captain";
 	private static final Set<PlaceKind> BANDIT_DENS = EnumSet.of(PlaceKind.RUIN, PlaceKind.FALLEN_COURT,
 			PlaceKind.BATTLEFIELD);
@@ -58,14 +60,26 @@ final class Dens {
 			return count == 0 ? what : count + " " + what + (leader == null ? "" : " under " + leader);
 		}
 
+		/**
+		 * As those who hold the want tell it (code design people, section 3): "eight or so bandits,
+		 * at X".
+		 */
+		String said(World w, Map<String, Long> bound) {
+			return (count == 0 ? what : NUMBERS.get(count) + " or so " + what) + ", at " + where(w, bound);
+		}
+
+		/**
+		 * The den as the band finds it, there; its leader the game master holds until it is seen.
+		 */
 		Map<String, Object> view(World w, Map<String, Long> bound) {
 			var m = new LinkedHashMap<String, Object>();
 			m.put("where", where(w, bound));
 			m.put("what", what);
 			m.put("how_many", count == 0 ? null : count);
 			m.put("stat_block", block);
-			m.put("led_by", leader == null ? null : leader + " (" + BANDIT_CAPTAIN + ")");
 			m.put("holds", holds == 0 ? "nothing" : holds + " gp");
+			m.put("unseen", leader == null ? null
+					: Map.of("led_by", leader + " (" + BANDIT_CAPTAIN + ")", "note", Places.UNSEEN));
 			m.values().removeIf(Objects::isNull);
 			return m;
 		}
@@ -78,9 +92,9 @@ final class Dens {
 		Dice dice = new SeededDice(Objects.hash(w.seed, p.id, t.kind().ordinal(), t.since()));
 		int s = t.severity();
 		if (t.kind() == TroubleKind.FEUD) {
-			String a = house(dice, p), b = house(dice, p);
+			List<String> h = houses(w, p, t);
 			return new Den(p.id, null, World.NONE,
-					a + " against " + b + "; " + (dice.d(2) == 1 ? a : b) + " has the reeve's ear", 0, null, null, 0);
+					h.get(0) + " against " + h.get(1) + "; " + h.get(2) + " has the reeve's ear", 0, null, null, 0);
 		}
 		boolean bandits = t.kind() == TroubleKind.BANDITS;
 		List<Place> sites = Ground.places(w, p.id).stream().filter(
@@ -114,7 +128,10 @@ final class Dens {
 		return towns.isEmpty() ? Arrays.stream(p.neighbors).sorted().boxed().toList() : towns;
 	}
 
-	private static String house(Dice dice, Province p) {
-		return "House " + Names.person(dice, p.majority());
+	/** A feud's two houses, and the one that has the reeve's ear. */
+	static List<String> houses(World w, Province p, Trouble t) {
+		Dice dice = new SeededDice(Objects.hash(w.seed, p.id, t.kind().ordinal(), t.since()));
+		String a = "House " + Names.person(dice, p.majority()), b = "House " + Names.person(dice, p.majority());
+		return List.of(a, b, dice.d(2) == 1 ? a : b);
 	}
 }

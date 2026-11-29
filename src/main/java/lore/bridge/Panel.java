@@ -81,8 +81,7 @@ final class Panel {
 			closed.addAll(Places.troubles(w, WorldSync.bound(tx, cid), p));
 		}
 		return panel(tx, cid, w, who, nature.view(), new Mind(l.province(), officer ? owner.id : World.NONE,
-				l.worldRef(), l.people(), closed, new Wants.Holder(l.role(), World.NONE, l.province())), owner, about,
-				since);
+				l.worldRef(), l.people(), closed, Wants.Holder.of(l)), owner, about, since);
 	}
 
 	/**
@@ -116,15 +115,15 @@ final class Panel {
 		m.put("who", who);
 		Knowledge k = mind.place == World.NONE ? null : Knowledge.of(tx, cid, mind.place, mind.court, mind.key, false);
 		if (about != null) {
-			m.put("about", about(w, k, mind, about, since));
+			m.put("about", about(tx, cid, w, k, mind, about, since));
 			return m;
 		}
 		m.put("nature", nature);
 		m.put("written", Flesh.written(tx, cid, mind.key, mind.people));
 		m.put("wants",
 				k == null ? List.of()
-						: Stream.concat(Wants.of(k, mind.place).stream(), Owing.debts(tx, cid, w).stream())
-								.filter(x -> x.holder().equals(mind.holder))
+						: Stream.of(Wants.of(k, mind.place), Owing.debts(tx, cid, w), Hire.owed(tx, cid, w))
+								.flatMap(List::stream).filter(x -> x.holder().equals(mind.holder))
 								.sorted(Comparator.comparingInt(Wants.Want::weight).reversed())
 								.map(x -> x.view(w, Work.swords(tx, cid))).toList());
 		if (k != null) {
@@ -166,30 +165,39 @@ final class Panel {
 	}
 
 	/**
-	 * What this person can know of a province, a realm or a person of the world: the facts as they
-	 * hold them, the words and numbers open or closed to them, the events that name it.
+	 * What this person can know of a province, a realm, a person of the world or a find the band
+	 * carries: the facts as they hold them, the words and numbers open or closed to them, the
+	 * events that name it, and where the answer points (code design people, section 2). A find's
+	 * buyer says what they would give for it.
 	 */
-	private static Map<String, Object> about(World w, Knowledge k, Mind mind, String about, Integer since) {
-		int province = WorldSync.provinceNamed(w, about);
-		Realm realm = province == World.NONE ? People.realm(w, about).orElse(null) : null;
-		Person person = province == World.NONE && realm == null ? People.person(w, about) : null;
-		String name = province != World.NONE ? w.provinces[province].name : realm != null ? realm.name : person.name;
+	private static Map<String, Object> about(
+		Tx tx, long cid, World w, Knowledge k, Mind mind, String about, Integer since) {
+		var m = new LinkedHashMap<String, Object>();
+		Finds.Find find = Finds.held(w, WorldStore.ledger(tx, cid)).stream().filter(f -> f.id().equalsIgnoreCase(about))
+				.findFirst().orElse(null);
+		if (find != null) {
+			boolean buys = mind.holder.role() != null && mind.holder.role().name().equalsIgnoreCase(find.buyer());
+			m.put("of", find.what());
+			m.put("knows", buys ? List
+					.of("would give " + Math.round(find.worth() * Nature.dealing(mind.holder.temper(w))) + " gp for it")
+					: List.of());
+			m.put("answer", buys ? null : Answer.find(w, mind.place, find));
+			m.values().removeIf(v -> v == null);
+			return m;
+		}
+		Answer.Of of = Answer.Of.named(w, about);
+		String name = of.name();
 		List<String> out = new ArrayList<>();
 		if (k != null) {
-			out.addAll(k.facts(province != World.NONE ? Knowledge.province(province) : realm != null
-					? Knowledge.realm(realm.id) : (key, value) -> key.fact() == Ledger.Fact.RULER && value == person.id,
-					true));
-			if (realm != null && w.provinces[k.place()].owner == realm.id) {
-				out.addAll(Far.words(realm));
+			out.addAll(k.facts(of.facts(), true));
+			if (of.realm() != null && w.provinces[k.place()].owner == of.realm().id) {
+				out.addAll(Far.words(of.realm()));
 			}
 		}
 		out.addAll(mind.closed.stream().filter(l -> l.contains(name)).toList());
-		List<String> events = k == null ? List.of() : k
-				.naming(e -> e.month() >= (since == null ? 0 : (since - 1) * WorldTuning.MONTHS_PER_YEAR)
-						&& (province != World.NONE ? e.namedProvinces().contains(province)
-								: realm != null ? e.namedRealms().contains(realm.id)
-										: Dates.line(w, e).contains(person.name)))
-				.stream().map(Knowledge.Known::said).toList();
+		List<String> events = k == null ? List.of()
+				: k.naming(e -> e.month() >= (since == null ? 0 : (since - 1) * WorldTuning.MONTHS_PER_YEAR)
+						&& of.events().test(e)).stream().map(Knowledge.Known::said).toList();
 		// The answer is cut, not what is known (stage 8 review): newest first, or from a year on.
 		List<String> shown = (since == null ? events.reversed() : events).stream().limit(ABOUT_EVENTS).toList();
 		out.addAll(shown);
@@ -197,9 +205,9 @@ final class Panel {
 			out.add("and " + (events.size() - shown.size()) + (since == null ? " older" : " later")
 					+ ": ask about with since (a year) or a narrower subject");
 		}
-		var m = new LinkedHashMap<String, Object>();
 		m.put("of", name);
-		m.put("knows", out.isEmpty() ? List.of("has heard nothing of " + name) : out);
+		m.put("knows", out);
+		m.put("answer", k == null ? Answer.NONE : Answer.of(k, of, !out.isEmpty()));
 		return m;
 	}
 
@@ -224,7 +232,7 @@ final class Panel {
 				.toList();
 		var m = new LinkedHashMap<String, Object>();
 		m.put("of", r.name);
-		m.put("standing", WorldView.Scale.REGARD.of(Knowledge.regard(deeds).getOrDefault(r.id, 0)));
+		m.put("standing", WorldView.Scale.REGARD.word(Knowledge.regard(deeds).getOrDefault(r.id, 0)));
 		m.put("because", moved.subList(Math.max(0, moved.size() - REGARD_DEEDS), moved.size()));
 		return m;
 	}

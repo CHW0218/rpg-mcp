@@ -106,11 +106,11 @@ final class Traces {
 				? w.provinces[d.target()] : null;
 		m.put("now", switch (d.kind()) {
 		case CLEAR_LAIR -> (p.lair() == null ? "no lair" : "a lair: " + Places.strength(p.lair().tier()) + " of beasts")
-				+ ", devastation " + WorldView.Scale.DEVASTATION.of(p.devastation);
+				+ ", devastation " + WorldView.Scale.DEVASTATION.word(p.devastation);
 		// A treasury's number is closed to the party (stage 8 review): what moved, and the treasury in words.
 		case PAY, ROB -> (d.amount() >= 0 ? "paid " : "took ") + Math.abs(d.amount()) + " gp; "
 				+ Far.words(w.realm(d.target())).getFirst();
-		case STIR -> "unrest " + WorldView.Scale.UNREST.of(p.unrest);
+		case STIR -> "unrest " + WorldView.Scale.UNREST.word(p.unrest);
 		case SIEGE -> "besieged by " + w.realm(p.siege.besieger).name + ", month " + p.siege.months;
 		case CLAIM -> d.realm() == World.NONE ? null
 				: "was paid " + -d.amount() + " gp; " + Far.words(w.realm(d.realm())).getFirst();

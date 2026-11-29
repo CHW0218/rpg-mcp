@@ -117,7 +117,7 @@ class LoreWantsTest {
 							assertTrue(
 									leads.stream()
 											.anyMatch(l -> l.get("id").equals("gain:p" + p.id + ":escort-p" + n)
-													&& l.get("holder").equals("merchants of " + p.name)),
+													&& ((String) l.get("holder")).endsWith(", merchant of " + p.name)),
 									p.name + " " + leads);
 						}
 					}

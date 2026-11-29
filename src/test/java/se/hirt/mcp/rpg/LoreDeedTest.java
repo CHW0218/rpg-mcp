@@ -80,6 +80,8 @@ class LoreDeedTest {
 			Realm hire = p.hire();
 			Place delve = p.delve();
 			String made = ChronicleText.of(w, w.log.events().get(delve.cause()));
+			String said = delve.name() + ": " + made.substring(0, made.length() - 1) + " in the year "
+					+ (delve.since() / WorldTuning.MONTHS_PER_YEAR + 1) + ".";
 			int enemy = WarEffort.outmatchedBy(w, hire);
 			List<Map<String, Object>> expected = List.of(
 					Map.of("id", "arms:p" + hire.capital + ":service-r" + enemy, "kind", "arms", "ends_by", "service",
@@ -88,12 +90,8 @@ class LoreDeedTest {
 							hire.name + " is outmatched in its war with " + w.realm(enemy).name + ".", "standing", 0),
 					Map.of("id", "delve:p" + delve.province() + ":e" + delve.cause(), "kind", "delve", "ends_by",
 							"delve", "where", w.provinces[delve.province()].name, "place",
-							ref(engine, campaign, delve.key()), "days", days[delve.province()], "cause",
-							delve.name() + ": " + made.substring(0, made.length() - 1) + " in the year "
-									+ (delve.since() / WorldTuning.MONTHS_PER_YEAR + 1) + ".",
-							"holds",
-							view(engine, campaign, Map.of("of", "place", "ref", ref(engine, campaign, delve.key())))
-									.get("holds")));
+							ref(engine, campaign, delve.key()), "days", days[delve.province()], "cause", said,
+							"said_of_it", List.of(said)));
 			// The lair's own reeve wants it beaten back; it is farther than the twenty leads nearest.
 			Map<?, ?> beat = ((List<?>) view(engine, campaign,
 					Map.of("of", "person", "role", "reeve", "place", lair.name)).get("wants")).stream()
@@ -142,8 +140,7 @@ class LoreDeedTest {
 			String now = (String) cleared.get("now");
 			assertTrue(now
 					.startsWith("a lair: " + LoreWorkTest.strength(lair.lair().tier() - 1) + " of beasts, devastation ")
-					&& now.endsWith(" (" + Math.round(lair.devastation - CompaniesTuning.LAIR_CLEAR_DEVASTATION) + ")"),
-					now);
+					&& !now.contains("("), now);
 			assertEquals(w.realm(lair.owner).name + ": 0", cleared.get("standing"));
 			assertEquals("That work is resolved: " + lair(lair),
 					refused(engine, campaign, Map.of("deed", "resolve", "lead", lair(lair), "how", "again")));
@@ -167,7 +164,7 @@ class LoreDeedTest {
 
 			Object stirred = act(engine, campaign, Map.of("seen", true, "known_as", "company", "deed", "stir",
 					"province", town.name, "amount", MAX_STIR)).get("now");
-			assertEquals("unrest " + shown(engine, campaign, town, "unrest", town.unrest + MAX_STIR), stirred);
+			assertEquals("unrest " + shown(engine, campaign, town, "unrest"), stirred);
 			assertEquals("The province must be the party's or a neighbour of it.",
 					refused(engine, campaign, Map.of("deed", "stir", "province", lair.name, "amount", 5)));
 			assertEquals("amount must be -20 to 20.",
@@ -367,9 +364,10 @@ class LoreDeedTest {
 	}
 
 	/** The province's {@code key} as the view shows it, checked to be {@code value} rounded. */
-	private static String shown(Engine engine, String campaign, Province p, String key, double value) {
+	/** A state is said in a word, never with its figure (code design people, fault 8). */
+	private static String shown(Engine engine, String campaign, Province p, String key) {
 		String shown = (String) view(engine, campaign, Map.of("of", "province", "ref", p.name)).get(key);
-		assertEquals(shown.substring(0, shown.indexOf(" (")) + " (" + Math.round(value) + ")", shown);
+		assertFalse(shown.matches(".*\\d.*"), shown);
 		return shown;
 	}
 
@@ -395,6 +393,13 @@ class LoreDeedTest {
 
 	static List<String> lines(Object list) {
 		return ((List<?>) list).stream().map(Object::toString).toList();
+	}
+
+	/**
+	 * The band goes to a place: what it holds is seen only there (code design people, section 3).
+	 */
+	static void go(Engine engine, String campaign, String ref) {
+		engine.world().move(op(), campaign, ref, null, false, 1, "to see it");
 	}
 
 	static Map<String, Object> view(Engine engine, String campaign, Map<String, Object> params) {

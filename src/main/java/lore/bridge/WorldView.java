@@ -26,12 +26,15 @@ import se.hirt.mcp.rpg.protocol.Ref;
 /** The maps returned to the model (code design stage 2, section 6). */
 final class WorldView {
 	/** The first lines of the `here` view, which the context packet carries. */
-	private static final Set<String> BRIEF = Set.of("province", "owner", "ruler", "step", "war", "held_by",
+	private static final Set<String> BRIEF = Set.of("province", "owner", "ruler", "step", "war", "occupied_by",
 			"besieged_by", "deep_wild", "prosperity", "devastation", "unrest", "bands", "events");
 	private static final int BRIEF_EVENTS = 3;
 	static final int RECENT_MONTHS = 24, REALM_EVENTS = 20, HISTORY_LINES = 60, STARTING_TOWNS = 6;
 
-	/** Numbers in words by fixed bands: a value at or above the n-th threshold takes word n + 1. */
+	/**
+	 * Numbers in words by fixed bands: a value at or above the n-th threshold takes word n + 1. A
+	 * view gives the word alone: no one says the figure (code design people, fault 8).
+	 */
 	enum Scale {
 		STEP(new double[] {2, 3, 4, 5}, "failing", "waning", "steady", "rising", "at its height"),
 		PROSPERITY(new double[] {3, 5, 7, 9}, "destitute", "poor", "modest", "rich", "flourishing"),
@@ -61,10 +64,6 @@ final class WorldView {
 				i++;
 			}
 			return words[i];
-		}
-
-		String of(double value) {
-			return word(value) + " (" + Math.round(value) + ")";
 		}
 	}
 
@@ -126,18 +125,19 @@ final class WorldView {
 		}
 		if (owner != null) {
 			m.put("ruler", ruler(w, owner));
-			m.put("step", Scale.STEP.of(owner.step));
+			m.put("step", Scale.STEP.word(owner.step));
 			m.put("war", wars(w, owner));
 		}
+		// Held is owned in every view and in people's words; another's army in it occupies it (fault 1).
 		if (p.occupied()) {
-			m.put("held_by", realmName(w.realm(p.controller)));
+			m.put("occupied_by", realmName(w.realm(p.controller)));
 		}
 		if (p.siege != null) {
 			m.put("besieged_by", realmName(w.realm(p.siege.besieger)));
 		}
-		m.put("prosperity", Scale.PROSPERITY.of(p.prosperity));
-		m.put("devastation", Scale.DEVASTATION.of(p.devastation));
-		m.put("unrest", Scale.UNREST.of(p.unrest));
+		m.put("prosperity", Scale.PROSPERITY.word(p.prosperity));
+		m.put("devastation", Scale.DEVASTATION.word(p.devastation));
+		m.put("unrest", Scale.UNREST.word(p.unrest));
 		m.put("bands", Places.bands(w, id));
 		m.put("events", lines(w, e -> e.namedProvinces().contains(id) || e.namedRealms().contains(p.owner),
 				w.month - RECENT_MONTHS + 1, Integer.MAX_VALUE, true));
@@ -201,8 +201,8 @@ final class WorldView {
 				m.put("realm", o.name);
 				m.put("why", why);
 				m.put("situation", List.of("Held by " + realmLine(w, o) + ".",
-						"Prosperity " + Scale.PROSPERITY.of(p.prosperity) + ", devastation "
-								+ Scale.DEVASTATION.of(p.devastation) + ", unrest " + Scale.UNREST.of(p.unrest)
+						"Prosperity " + Scale.PROSPERITY.word(p.prosperity) + ", devastation "
+								+ Scale.DEVASTATION.word(p.devastation) + ", unrest " + Scale.UNREST.word(p.unrest)
 								+ (p.siege == null ? "." : "; besieged by " + w.realm(p.siege.besieger).name + ".")));
 				out.add(m);
 				return true;

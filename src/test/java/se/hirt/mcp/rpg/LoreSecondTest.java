@@ -19,6 +19,7 @@ import lore.strategic.model.World;
 import lore.strategic.troubles.Trouble;
 import lore.strategic.troubles.Troubles;
 import org.junit.jupiter.api.Test;
+import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
 
 /**
@@ -79,6 +80,7 @@ class LoreSecondTest {
 			assertTrue(lines(LoreAnswerTest.now(tools(engine).world("VIEW", campaign, null, Map.of())).get("open"))
 					.contains(site.name() + ": go in and take what it holds (" + taken.get("quest") + ")"));
 			long before = LoreBindTest.purse(engine, campaign);
+			go(engine, campaign, ref(engine, campaign, site.key()));
 			Map<?, ?> holds = (Map<?, ?>) view(engine, campaign,
 					Map.of("of", "place", "ref", ref(engine, campaign, site.key()))).get("holds");
 			assertEquals(holds,
@@ -100,14 +102,17 @@ class LoreSecondTest {
 			Map<?, ?> den = (Map<?, ?>) lead.get("den");
 			assertEquals(List.of("bandits", List.of(4, 8, 14).get(s - 1), "srd5e:creature/bandit", 15 * s * s + " gp"),
 					List.of(den.get("what"), den.get("how_many"), den.get("stat_block"), den.get("holds")));
-			assertTrue(((String) den.get("led_by")).endsWith(" (srd5e:creature/bandit-captain)"), den.toString());
+			Map<?, ?> unseen = (Map<?, ?>) den.get("unseen");
+			assertTrue(((String) unseen.get("led_by")).endsWith(" (srd5e:creature/bandit-captain)"), den.toString());
 			Map<String, Object> reeve = view(engine, campaign, Map.of("of", "who", "role", "reeve"));
 			assertEquals(reeve.get("known_as") + ", " + reeve.get("office"), lead.get("holder"));
 
 			Place site = sites(k.w(), k.town(), k.bandits()).stream().filter(
 					p -> ((String) den.get("where")).startsWith(p.name() + " (" + ref(engine, campaign, p.key())))
 					.findFirst().orElseThrow(() -> new AssertionError(den.toString()));
-			String captain = ((String) den.get("led_by")).substring(0, ((String) den.get("led_by")).indexOf(" ("));
+			String captain = ((String) unseen.get("led_by")).substring(0,
+					((String) unseen.get("led_by")).indexOf(" ("));
+			go(engine, campaign, ref(engine, campaign, site.key()));
 			assertEquals(den.get("how_many") + " bandits under " + captain + ", denning here",
 					view(engine, campaign, Map.of("of", "place", "ref", ref(engine, campaign, site.key())))
 							.get("in_it"));
@@ -127,9 +132,11 @@ class LoreSecondTest {
 		try (Engine engine = engine(tempDb("lore-second-hands"))) {
 			String campaign = at(engine);
 			List<?> hands = (List<?>) view(engine, campaign, Map.of("of", "who", "role", "sellsword")).get("hands");
-			assertTrue(hands.size() >= 1 && hands.size() <= 3, hands.toString());
+			assertTrue(hands.size() >= 2 && hands.size() <= 6, hands.toString());
 			assertEquals(hands, view(engine, campaign, Map.of("of", "who", "role", "sellsword")).get("hands"));
-			Map<?, ?> hand = (Map<?, ?>) hands.getFirst();
+			// The first is rough and asks half; the others a sellsword's wage, a tenth more if grasping.
+			Map<?, ?> hand = hands.stream().skip(1).map(h -> (Map<?, ?>) h)
+					.filter(h -> !Json.write(h.get("nature")).contains("offers less")).findFirst().orElseThrow();
 			Map<?, ?> wages = (Map<?, ?>) view(engine, campaign, Map.of("of", "market")).get("wages_per_day");
 			assertEquals(List.of(wages.get("sellsword") + " a day", true),
 					List.of(hand.get("asks"), ((String) hand.get("known_as")).contains((String) hand.get("name"))));

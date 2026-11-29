@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lore.ground.Ground;
 import lore.strategic.model.Dice;
@@ -25,6 +24,7 @@ import lore.strategic.shared.Persons;
 import se.hirt.mcp.rpg.content.RulesData;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.RpgException;
+import se.hirt.mcp.rpg.rules.Money;
 
 /**
  * The holders of a town's offices and its hands for hire, computed and not stored (code design
@@ -32,10 +32,13 @@ import se.hirt.mcp.rpg.protocol.RpgException;
  * hands or a term of office ends.
  */
 final class Locals {
-	static final int TENURE_YEARS = 20, MAX_HANDS = 3, NAME_TRIES = 100, OLD_AGE = 60;
+	static final int TENURE_YEARS = 20, NAME_TRIES = 100, OLD_AGE = 60, APART = 3;
+	/**
+	 * The offices whose terms are spread apart; those added later keep the spread of the first
+	 * eight.
+	 */
+	static final int SPREAD = 8;
 	static final String BLOCKS = "srd5e:creature/";
-	/** What a hand for hire is: a stat block of the installed content. */
-	static final List<String> HANDS = List.of("guard", "scout", "tough", "warrior-infantry");
 
 	/**
 	 * An office, or a hand for hire: the stat block of the engine character made for its holder,
@@ -49,6 +52,8 @@ final class Locals {
 		PRIEST("priest-acolyte", 25, 35),
 		ELDER("commoner", 45, 20),
 		HEALER("priest-acolyte", 22, 30),
+		MERCHANT("commoner", 30, 25),
+		HEAD("noble", 40, 20),
 		SELLSWORD("guard", 18, 15);
 
 		final String block;
@@ -63,10 +68,11 @@ final class Locals {
 
 	/**
 	 * The holder of an office since {@code since}, or hand {@code index} for hire, whose
-	 * {@code past} it is; {@code apart} is null for three in four.
+	 * {@code past} it is, or head {@code index} of a feuding house; {@code apart} is null for three
+	 * in four; {@code cause} is what put a hand there, or the house a head leads.
 	 */
 	record Local(Role role, int province, int since, int index, String name, int age, int people, boolean she,
-			String block, Mood.Past past, EnumSet<Trait> temper, String apart) {
+			String block, Mood.Past past, EnumSet<Trait> temper, String apart, String cause) {
 		/** A reeve in a capital is its steward. */
 		String office(World w) {
 			return word(w) + " of " + w.provinces[province].name;
@@ -76,13 +82,22 @@ final class Locals {
 		 * "Old {name}" at sixty; "{name} the huntsman" from a hand's past; else "{name} the reeve".
 		 */
 		String byname(World w) {
-			return age >= OLD_AGE ? "Old " + name : name + " " + (past != null ? past.byname() : "the " + word(w));
+			return age >= OLD_AGE ? "Old " + name : name + " "
+					+ (past != null ? past.byname() : role == Role.HEAD ? "of " + cause : "the " + word(w));
+		}
+
+		/**
+		 * The first hand of a town is rough: no soldier, and asks half (code design people, section
+		 * 1).
+		 */
+		boolean rough() {
+			return role == Role.SELLSWORD && index == 1;
 		}
 
 		private String word(World w) {
 			Realm owner = w.realm(w.provinces[province].owner);
 			boolean steward = role == Role.REEVE && owner != null && owner.capital == province;
-			return steward ? "steward" : role.name().toLowerCase();
+			return steward ? "steward" : role == Role.HEAD ? "head of " + cause : role.name().toLowerCase();
 		}
 
 		String worldRef() {
@@ -108,37 +123,40 @@ final class Locals {
 				.orElseThrow(() -> RpgException.invalidArgument("role must be one of " + ROLES + "."));
 		Province p = w.provinces[province];
 		Deeds.check(!p.wild(), "place", p.name + " is deep wild: no one holds an office there.");
-		Deeds.check(holds(w, p, role), "role", p.name + " has no fort or garrison, so no captain.");
-		List<Local> town = town(w, p);
-		return role == Role.SELLSWORD ? hands(w, p, town).getFirst() : town.get(role.ordinal());
+		Deeds.check(holds(w, p, role) && role != Role.HEAD, "role", p.name + " has no " + roleName
+				+ ": a captain needs a fort or garrison, a merchant a prosperous town; a head of a house is named.");
+		return role == Role.SELLSWORD ? hands(w, p).getFirst() : town(w, p).get(role.ordinal());
+	}
+
+	/** The hands for hire of the town. */
+	static List<Local> hands(World w, Province p) {
+		return set(w, p).stream().filter(l -> l.role() == Role.SELLSWORD).toList();
 	}
 
 	/**
-	 * A town's officers in role order, each drawn apart from those before it. A captain is drawn
-	 * even where there is none, so that no name moves with a garrison.
+	 * A town's officers in role order, each drawn apart from those before it. A captain and a
+	 * merchant are drawn even where there is none, so that no name moves with a garrison or trade.
 	 */
 	static List<Local> town(World w, Province p) {
 		List<Local> out = new ArrayList<>();
-		Arrays.stream(Role.values()).filter(r -> r != Role.SELLSWORD)
-				.forEach(r -> out.add(draw(w, p, r, 0, out, List.of())));
+		Arrays.stream(Role.values()).filter(r -> r.ordinal() < Role.HEAD.ordinal())
+				.forEach(r -> out.add(draw(w, p, r, 0, out, List.of(), List.of(r.block), null)));
 		return out;
 	}
 
-	/** One to three hands for hire, by the town's own dice, drawn apart from its officers. */
-	static List<Local> hands(World w, Province p, List<Local> town) {
-		int count = new SeededDice(
-				Objects.hash(w.seed, p.id, Role.SELLSWORD.ordinal(), took(p), since(w, p, Role.SELLSWORD)))
-				.d(MAX_HANDS);
-		List<Local> out = new ArrayList<>(town);
-		List<Mood.Past> pasts = Mood.pasts(Mood.of(w, p));
-		IntStream.rangeClosed(1, count).forEach(i -> out.add(draw(w, p, Role.SELLSWORD, i, out, pasts)));
-		return out.subList(town.size(), out.size());
-	}
-
-	/** The town's officers and hands as one set, with their natures in the same order. */
+	/**
+	 * The town's officers, then its hands for hire, then the heads of a feud's two houses, as one
+	 * set, each drawn apart from those before (code design people, section 1).
+	 */
 	static List<Local> set(World w, Province p) {
-		List<Local> town = town(w, p);
-		return Stream.concat(town.stream(), hands(w, p, town).stream()).toList();
+		List<Local> out = new ArrayList<>(town(w, p));
+		List<Mood.Past> pasts = Mood.pasts(Mood.of(w, p));
+		for (Hands.Other o : Hands.of(w, p)) {
+			int index = (int) out.stream().filter(l -> l.role() == o.role()).count() + 1;
+			out.add(draw(w, p, o.role(), index, out, o.role() == Role.SELLSWORD ? pasts : List.of(), o.blocks(),
+					o.cause()));
+		}
+		return out;
 	}
 
 	/** Every local person of the world: only a name looked up needs them all. */
@@ -174,7 +192,7 @@ final class Locals {
 		m.put("office", l.office(w));
 		if (l.past() != null) {
 			m.put("is", l.block().substring(BLOCKS.length()));
-			m.put("asks", Market.wage(w.provinces[l.province()], Wants.SWORD_GP) + " a day");
+			m.put("asks", Money.format(Hands.asks(w, l)) + " a day");
 		} else {
 			m.put("answers_to", answersTo(w, l));
 		}
@@ -205,19 +223,25 @@ final class Locals {
 	/**
 	 * Drawn from its own dice, seeded by the world's seed, the province, the role, the month its
 	 * owner took it, the term within that and the hand's number; the world's dice are not touched.
-	 * The name is drawn first; then, apart from those {@code before} in the town, a temper and, for
-	 * a hand, one of the {@code pasts} of the town's moods (code design nature, section 2).
+	 * The name is drawn first, apart from the town's and those {@code before} it in their first
+	 * three letters (code design sight, section 5); then a stat block of {@code blocks}; then,
+	 * apart from those before, a temper and, for a hand, one of the {@code pasts} of the town's
+	 * moods (code design nature, section 2).
 	 */
-	private static Local draw(World w, Province p, Role role, int index, List<Local> before, List<Mood.Past> pasts) {
+	private static Local draw(
+		World w, Province p, Role role, int index, List<Local> before, List<Mood.Past> pasts, List<String> blocks,
+		String cause) {
 		int since = since(w, p, role);
 		Dice dice = new SeededDice(Objects.hash(w.seed, p.id, role.ordinal(), took(p), since, index));
 		String name = Names.person(dice, p.majority());
-		for (int tries = 0; used(before, Local::name, name) && tries < NAME_TRIES; tries++) {
+		// Apart in three letters while that can be had; never the same name.
+		for (int tries = 0; tries < 2 * NAME_TRIES
+				&& (tries < NAME_TRIES ? near(p.name, name, before) : used(before, Local::name, name)); tries++) {
 			name = Names.person(dice, p.majority());
 		}
 		int age = role.firstAge + dice.d(role.ageSpread) - 1 + (w.month - since) / WorldTuning.MONTHS_PER_YEAR;
-		boolean she = dice.d(2) == 1, hand = role == Role.SELLSWORD;
-		String block = hand ? BLOCKS + dice.pick(HANDS) : role.block;
+		boolean she = dice.d(2) == 1;
+		String block = blocks.size() == 1 ? blocks.getFirst() : dice.pick(blocks);
 		List<Mood.Past> free = pasts.stream().filter(x -> !used(before, Local::past, x)).toList();
 		Mood.Past past = free.isEmpty() ? null : dice.pick(free);
 		EnumSet<Trait> temper = Persons.temper(dice, w.ways[p.majority()]);
@@ -225,11 +249,21 @@ final class Locals {
 			temper = Persons.temper(dice, w.ways[p.majority()]);
 		}
 		return new Local(role, p.id, since, index, name, age, p.majority(), she, block, past, temper,
-				Nature.apart(dice, w.ways[p.majority()], p.majority()));
+				Nature.apart(dice, w.ways[p.majority()], p.majority()), cause);
 	}
 
 	private static <T> boolean used(List<Local> before, Function<Local, T> of, T value) {
 		return before.stream().anyMatch(l -> value.equals(of.apply(l)));
+	}
+
+	/**
+	 * Whether the name begins as the town's or as one drawn before it does: their first three
+	 * letters.
+	 */
+	private static boolean near(String town, String name, List<Local> before) {
+		String start = name.substring(0, Math.min(APART, name.length()));
+		return Stream.concat(Stream.of(town), before.stream().map(Local::name))
+				.anyMatch(n -> n.regionMatches(true, 0, start, 0, start.length()));
 	}
 
 	/**
@@ -239,8 +273,8 @@ final class Locals {
 	 */
 	private static int since(World w, Province p, Role role) {
 		int took = took(p), tenure = TENURE_YEARS * WorldTuning.MONTHS_PER_YEAR;
-		int shift = (new SeededDice(Objects.hash(w.seed, p.id, took)).d(tenure) - 1
-				+ role.ordinal() * tenure / Role.values().length) % tenure;
+		int shift = (new SeededDice(Objects.hash(w.seed, p.id, took)).d(tenure) - 1 + role.ordinal() * tenure / SPREAD)
+				% tenure;
 		return w.month - took < shift ? took : took + shift + (w.month - took - shift) / tenure * tenure;
 	}
 
@@ -249,7 +283,8 @@ final class Locals {
 	}
 
 	private static boolean holds(World w, Province p, Role role) {
-		return role != Role.CAPTAIN || p.fort > 0 || Ground.bands(w, p.id).stream().anyMatch(b -> b.realm() == p.owner);
+		return role == Role.MERCHANT ? p.prosperity >= Wants.PROSPEROUS : role != Role.CAPTAIN || p.fort > 0
+				|| Ground.bands(w, p.id).stream().anyMatch(b -> b.realm() == p.owner);
 	}
 
 	/** The reeve and the captain answer to the owner's ruler, the others to the reeve. */

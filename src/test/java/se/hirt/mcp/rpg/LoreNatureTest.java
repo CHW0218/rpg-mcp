@@ -118,10 +118,15 @@ class LoreNatureTest {
 							Map.of("of", "who", "role", role, "place", p.name))).toList());
 					((List<?>) view(engine, campaign, Map.of("of", "who", "role", "sellsword", "place", p.name))
 							.get("hands")).forEach(h -> set.add((Map<?, ?>) h));
-					for (String key : List.of("name", "known_as", "nature.mark")) {
+					for (String key : List.of("name", "known_as")) {
 						assertEquals(set.size(), set.stream().map(m -> get(m, key)).distinct().count(),
 								seed + " " + p.name + " " + key);
 					}
+					// An officer's mark sets them apart; a hand's names the cause that put them there.
+					List<Object> marks = set.stream().map(m -> get(m, "nature.mark")).toList();
+					assertEquals(ROLES.size(), marks.subList(0, ROLES.size()).stream().distinct().count());
+					assertEquals(Worlds.hands(w, p.id).stream().map(Worlds.Hand::cause).toList(),
+							marks.subList(ROLES.size(), marks.size()));
 					assertEquals(Worlds.pasts(w, p.id).size(), new HashSet<>(Worlds.pasts(w, p.id)).size());
 					for (Map<?, ?> m : set) {
 						Map<?, ?> nature = (Map<?, ?>) m.get("nature");
@@ -160,6 +165,7 @@ class LoreNatureTest {
 			advanceMonths(engine, campaign, found.months());
 			List<Map<?, ?>> vaults = new ArrayList<>();
 			for (Place site : found.it()) {
+				go(engine, campaign, ref(engine, campaign, site.key()));
 				Map<String, Object> view = view(engine, campaign,
 						Map.of("of", "place", "ref", ref(engine, campaign, site.key())));
 				assertFalse(Json.write(view).contains("tier"), view::toString);

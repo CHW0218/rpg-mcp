@@ -5,12 +5,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.Map;
-import java.util.function.Predicate;
+import java.util.stream.Stream;
 import lore.ground.Ground;
-import lore.strategic.model.Event;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
+import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Ref;
 
 /**
@@ -41,14 +41,15 @@ final class Far {
 						.map(p -> p.name() + " (" + p.kind().name().toLowerCase() + "): "
 								+ Ref.ofNullable(Ref.LOCATION, bound.get(p.key())))
 						.toList());
-		return m;
+		return answered(k, m, Answer.Of.province(w, id));
 	}
 
 	/**
 	 * REALM: its ruler, wars and provinces as known here, its treasury and throne in words in its
 	 * own towns, the events known that name it, and its regard for the party.
 	 */
-	static Map<String, Object> realm(Knowledge k, Realm r, int standing) {
+	static Map<String, Object> realm(Knowledge k, Realm r) {
+		int standing = Knowledge.regard(Knowledge.learned(k)).getOrDefault(r.id, 0);
 		World w = k.w();
 		var m = new LinkedHashMap<String, Object>();
 		m.put("realm", WorldView.realmName(r));
@@ -59,7 +60,7 @@ final class Far {
 		m.put("known", known);
 		m.put("events", last(k.naming(e -> e.namedRealms().contains(r.id)), WorldView.REALM_EVENTS));
 		m.put("standing", standing);
-		return m;
+		return answered(k, m, Answer.Of.realm(w, r));
 	}
 
 	/** MAP: who holds each province, who rules each realm and who is at war, as known here. */
@@ -72,11 +73,41 @@ final class Far {
 		return m;
 	}
 
+	/**
+	 * What the party knows where it stands; during setup, before it has a place, what is known at
+	 * {@code place}, a capital or the province asked of (code design people, fault 5): before play
+	 * every place holds the same, the world's state on its first day.
+	 */
+	static Knowledge known(Tx tx, long cid, int place) {
+		int here = WorldSync.here(tx, cid);
+		if (here != World.NONE) {
+			return Knowledge.party(tx, cid);
+		}
+		// Before the clock exists, at the first minute of play.
+		long minute = tx.queryOne("SELECT seq FROM game_clock WHERE campaign_id = ?", cid).map(c -> c.lng("seq"))
+				.orElse(0L);
+		return new Knowledge(WorldStore.world(tx, cid), WorldStore.ledger(tx, cid), WorldStore.days(tx, cid),
+				WorldSync.require(place, "The realm's capital"), minute, World.NONE, null, false);
+	}
+
 	/** HISTORY: the last lines known here that name a realm or a province, oldest first. */
-	static Map<String, Object> history(Knowledge k, String of, Predicate<Event> naming) {
+	static Map<String, Object> history(Knowledge k, Answer.Of of) {
 		var m = new LinkedHashMap<String, Object>();
-		m.put("of", of);
-		m.put("lines", last(k.naming(naming), WorldView.HISTORY_LINES));
+		m.put("of", of.name());
+		m.put("lines", last(k.naming(of.events()), WorldView.HISTORY_LINES));
+		return answered(k, m, of);
+	}
+
+	/**
+	 * A view of a far thing says where its answer points, when it holds nothing, and always when
+	 * its subject is dead (code design people, section 2).
+	 */
+	private static Map<String, Object> answered(Knowledge k, Map<String, Object> m, Answer.Of of) {
+		boolean empty = Stream.of("known", "events", "lines").map(m::get)
+				.allMatch(v -> v == null || ((List<?>) v).isEmpty());
+		if (empty || of.end() != World.NONE) {
+			m.put("answer", Answer.of(k, of, false));
+		}
 		return m;
 	}
 

@@ -38,13 +38,18 @@ public final class Worlds {
 
 	/** The pasts of the province's hands for hire, in order. */
 	public static List<String> pasts(World w, int province) {
-		return Locals.hands(w, w.provinces[province], Locals.town(w, w.provinces[province])).stream()
-				.map(l -> l.past().text()).toList();
+		return Locals.hands(w, w.provinces[province]).stream().filter(l -> l.past() != null).map(l -> l.past().text())
+				.toList();
 	}
 
 	/** Whether the road into the province has nothing to say: no hooks. */
 	public static boolean quiet(World w, int province) {
-		return Places.hooks(w, Map.of(), province).isEmpty();
+		return hooks(w, province).isEmpty();
+	}
+
+	/** What would stop a journey into the province, sites unvisited. */
+	public static List<String> hooks(World w, int province) {
+		return Places.hooks(w, Map.of(), province, site -> false);
 	}
 
 	/** The ledger's entries and the deeds noted in it, in words. */
@@ -82,6 +87,31 @@ public final class Worlds {
 						.map(t -> new Relic(s, "e" + s.cause() + "-" + (Holds.of(w, s, false).things().indexOf(t) + 1),
 								t.what(), t.claimant(), t.owed())))
 				.toList();
+	}
+
+	/**
+	 * A hand for hire: name, stat block, cause (their mark), rules in dealings, what they ask a day
+	 * in cp.
+	 */
+	public record Hand(String name, String block, String cause, List<String> rules, long asks) {
+	}
+
+	public static List<Hand> hands(World w, int province) {
+		return Locals.hands(w, w.provinces[province]).stream()
+				.map(h -> new Hand(h.name(), h.block(), h.cause(), Nature.rules(h.temper()), Hands.asks(w, h)))
+				.toList();
+	}
+
+	/**
+	 * Whether strangers led by a captain of level 1 with {@code cp} can hire the hand: paying them
+	 * the days in hand they can afford, at most a month, at what they ask.
+	 */
+	public static boolean hireable(World w, int province, int index, long cp) {
+		Locals.Local h = Locals.hands(w, w.provinces[province]).get(index);
+		int days = (int) Math.min(Hire.MONTH, cp / Hands.asks(w, h));
+		boolean abler = List.of("scout", "tough").contains(h.block().substring(Locals.BLOCKS.length()));
+		return days > 0 && new Hire.Stand(h, Nature.rules(h.temper()), false, abler, null).sum(w,
+				new Hire.Offer(h, Hands.asks(w, h), days)) > 0;
 	}
 
 	/** Road days between every two provinces this month, as leads and views give them. */

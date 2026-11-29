@@ -26,7 +26,7 @@ final class Bargain {
 		ADVANCE, RATE, RETAINER, SERVICE, LEAVE
 	}
 
-	private record Reason(int value, String words) {
+	record Reason(int value, String words) {
 		String said() {
 			return (value > 0 ? "+" : "") + value + " " + words;
 		}
@@ -133,12 +133,13 @@ final class Bargain {
 
 	static Map<String, Object> propose(Tx tx, long cid, World w, int here, Bridge.Act a) {
 		Term term = Arrays.stream(Term.values()).filter(t -> t.name().equalsIgnoreCase(a.terms())).findFirst()
-				.orElseThrow(() -> Refs.refused("terms", "advance, rate, retainer, service or leave", a.terms(),
+				.orElseThrow(() -> Refs.refused("terms", "advance, rate, retainer, service, leave or hire", a.terms(),
 						Arrays.stream(Term.values()).map(t -> t.name().toLowerCase()).toList()));
 		People.Who who = People.who(tx, cid, w, "to", a.to(), null, null);
-		Deeds.check(who.place(w) == here && (who.person() != null || who.local().past() == null), "to",
-				"Propose to an officer or a person of the world where the band is.");
-		Wants.Holder holder = who.local() != null ? new Wants.Holder(who.local().role(), World.NONE, here)
+		Deeds.check(who.place(w) == here && (who.person() != null || who.local().role() != Locals.Role.SELLSWORD), "to",
+				(who.place(w) == here ? "A hand is hired: terms hire. " : "Propose to someone where the band is. ")
+						+ here(w, here));
+		Wants.Holder holder = who.local() != null ? Wants.Holder.of(who.local())
 				: new Wants.Holder(null, who.person().id, here);
 		Knowledge k = Knowledge.party(tx, cid);
 		Wants.Want want = a.lead() == null ? null : Wants.find(k, a.lead());
@@ -183,6 +184,8 @@ final class Bargain {
 				figure, probe.realm(), -cost, probe.reason(), null, probe.who(), probe.seen(), key);
 		WorldStore.act(tx, cid, d);
 		m.put("standing", cost == 0 ? null : realm.name + ": -" + cost + " for asking again");
+		// A preview's cost carries what asking again costs (code design people, fault 4).
+		m.put("cost", cost == 0 ? null : Map.of("standing", Map.of(realm.name, -cost)));
 		m.put("note", sum > 0 && (term == Term.SERVICE || term == Term.LEAVE) ? YOURS : null);
 		if (sum > 0 && term == Term.ADVANCE) {
 			int gp = figure * want.gp() / PERCENT;
@@ -195,6 +198,22 @@ final class Bargain {
 		}
 		m.values().removeIf(v -> v == null);
 		return m;
+	}
+
+	/** Who can be dealt with where the band is, and how (code design people, fault 7). */
+	static String here(World w, int here) {
+		List<Locals.Local> set = Locals.set(w, w.provinces[here]);
+		return "Here: "
+				+ String.join(", ",
+						set.stream().filter(l -> l.role() != Locals.Role.SELLSWORD)
+								.map(l -> l.byname(w) + ", " + l.office(w)).toList())
+				+ String.join("",
+						w.persons.stream().filter(p -> p.alive && People.where(w, p) == here)
+								.map(p -> ", " + p.name + ", " + People.office(w, p)).toList())
+				+ ": propose {to, terms}; a find is sold to the office that buys it. Hands for hire: "
+				+ String.join(", ",
+						set.stream().filter(l -> l.role() == Locals.Role.SELLSWORD).map(Locals.Local::name).toList())
+				+ ": propose {to, terms: hire, days} or hire {person, days}.";
 	}
 
 	/** The term's figure: the share of an advance, the sum of a rate, the weeks of a retainer. */

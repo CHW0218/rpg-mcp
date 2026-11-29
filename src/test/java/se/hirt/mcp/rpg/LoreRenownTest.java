@@ -123,10 +123,12 @@ class LoreRenownTest {
 			String campaign = campaign(engine, Lying.IT.seed(), home.name);
 			advanceMonths(engine, campaign, Lying.IT.months());
 			Map<String, Object> site = Map.of("of", "place", "ref", ref(engine, campaign, relic.site().key()));
+			go(engine, campaign, (String) site.get("ref"));
 			Map<?, ?> holds = (Map<?, ?>) view(engine, campaign, site).get("holds");
 			assertTrue(lines(holds.get("things")).contains(relic.what() + "; the elder buys such things"));
 			assertARebuildMatches(engine, campaign);
 			assertEquals(holds, view(engine, campaign, site).get("holds"));
+			go(engine, campaign, ref(engine, campaign, "p" + home.id + "/town"));
 			Map<String, Object> panel = Map.of("of", "person", "who", to);
 			Map<?, ?> want = ((List<?>) view(engine, campaign, panel).get("wants")).stream().map(x -> (Map<?, ?>) x)
 					.filter(x -> relic.what().equals(x.get("about"))).findFirst().orElseThrow();

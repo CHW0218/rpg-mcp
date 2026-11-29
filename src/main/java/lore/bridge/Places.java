@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.IntBinaryOperator;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import lore.ground.Band;
 import lore.ground.Ground;
@@ -22,24 +24,31 @@ import lore.strategic.troubles.Trouble;
 import lore.strategic.troubles.Troubles;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Ref;
+import se.hirt.mcp.rpg.world.WorldService;
 
 /** What a place holds and what the road holds (code design stage 4, section 4). */
 final class Places {
 	static final int PLACE_LINES = 10, BAND_TIER = 3, HOST_TIER = 4;
+	/** A journey's hooks: at most this many lines (code design stage 4b, section 3). */
+	static final int HOOK_LINES = 4;
 	/**
-	 * A journey's hooks: at most this many lines, the events of the last months (code design stage
-	 * 4b, section 3).
+	 * A way through the deep wild counts as this much longer, so that it is taken only if none else
+	 * is.
 	 */
-	static final int HOOK_LINES = 4, HOOK_MONTHS = 3, HOOK_EVENTS = 2, HOOK_STATE_BAND = 2;
+	static final int WILD_DAYS = 1000;
+	static final String UNSEEN = "the party has not found this out";
 
 	private Places() {
 	}
 
 	/**
-	 * PLACE: kind, age and making, what happened there since; its nature, who is in it and what it
-	 * holds (code design nature, section 3), or a town's nature and who holds it.
+	 * PLACE: kind, age and making, what happened there since; at the site its nature, who is in it
+	 * and what it holds (code design nature, section 3), with what only the game master holds under
+	 * {@code unseen}; away from it what is said of it (code design people, section 3). A town: its
+	 * nature, its owner and any who hold it against them.
 	 */
-	static Map<String, Object> place(World w, Map<String, Long> bound, Place place, boolean emptied) {
+	static Map<String, Object> place(Tx tx, long cid, World w, Place place) {
+		Map<String, Long> bound = WorldSync.bound(tx, cid);
 		Province p = w.provinces[place.province()];
 		var m = new LinkedHashMap<String, Object>();
 		m.put("place", place.name());
@@ -54,6 +63,7 @@ final class Places {
 			Realm owner = w.realm(p.owner);
 			Person ruler = owner == null ? null : w.person(owner.ruler);
 			m.put("held_by", owner == null ? "no one" : owner.name);
+			m.put("occupied_by", p.occupied() ? w.realm(p.controller).name : null);
 			m.put("garrison", Ground.bands(w, p.id).stream().filter(b -> b.realm() == p.owner)
 					.map(b -> b.size() + " men").toList());
 			m.put("troubles", troubles(w, bound, p));
@@ -62,17 +72,43 @@ final class Places {
 			if (place.kind() == PlaceKind.TOWN) {
 				m.put("nature", Nature.of(w, p).view());
 			}
+			m.values().removeIf(v -> v == null);
 			return m;
 		}
 		int years = years(w, place);
 		m.put("age", WorldView.Scale.AGE.word(years) + ", " + years + " years");
+		if (!at(tx, cid, place)) {
+			m.put("said_of_it", said(w, place));
+			return m;
+		}
 		m.put("made", Dates.line(w, made));
+		boolean emptied = Deeds.emptied(tx, cid, place);
 		m.put("emptied", emptied);
 		Holds holds = Holds.of(w, place, emptied);
-		m.put("nature", Nature.of(w, place, holds.people(), holds.rules()).view());
+		m.put("nature", Nature.of(w, place, holds.people(), List.of()).view());
 		m.put("in_it", holds.inIt());
 		m.put("holds", holds.view());
+		if (!holds.rules().isEmpty()) {
+			m.put("unseen", Map.of("rules", holds.rules(), "note", UNSEEN));
+		}
 		return m;
+	}
+
+	/**
+	 * What is said of a site by those who have not been in (code design people, section 3): its
+	 * making, and who last went in.
+	 */
+	static List<String> said(World w, Place place) {
+		List<String> out = new ArrayList<>(List.of(made(w, place)));
+		WorldView.lines(w, e -> e instanceof Event.Deed d && d.site() == place.cause(), place.since(), 1, true)
+				.forEach(l -> out.add("last gone into: " + l));
+		return out;
+	}
+
+	/** Whether the party stands at the place or within it. */
+	static boolean at(Tx tx, long cid, Place place) {
+		Long id = WorldSync.bound(tx, cid).get(place.key());
+		return id != null && WorldService.lineage(tx, tx.get("campaign", cid).lng("current_location_id")).contains(id);
 	}
 
 	/** A location the world made, as PLACE shows it; empty for any other. */
@@ -83,24 +119,28 @@ final class Places {
 				.noneMatch(e -> e.getValue() == locationId && e.getKey().contains("/"))) {
 			return Optional.empty();
 		}
-		Place place = WorldSync.place(tx, cid, w, Ref.of(Ref.LOCATION, locationId));
-		return Optional.of(place(w, WorldSync.bound(tx, cid), place, Deeds.emptied(tx, cid, place)));
+		return Optional.of(place(tx, cid, w, WorldSync.place(tx, cid, w, Ref.of(Ref.LOCATION, locationId))));
 	}
 
 	/**
-	 * ROAD: each province after the party's on the shortest road, with its leg's days this season.
+	 * ROAD: each province after the party's on the shortest road by this season's days; a way
+	 * through the deep wild only where there is no other, and said (code design people, fault 9).
 	 */
-	static Map<String, Object> road(World w, Map<String, Long> bound, int[][] days, int from, int to) {
+	static Map<String, Object> road(World w, Map<String, Long> bound, int from, int to) {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("to", w.provinces[to].name);
-		int[][] roads = Seasons.roads(w, days);
-		m.put("days", roads[from][to]);
+		IntBinaryOperator way = (a, b) -> Seasons.days(w, a, b) + (w.provinces[b].wild() && b != to ? WILD_DAYS : 0);
+		int[][] roads = Ground.days(w, way);
+		boolean wild = roads[from][to] >= WILD_DAYS;
+		m.put("days", roads[from][to] % WILD_DAYS);
+		m.put("note", wild ? "through the deep wild: there is no other road" : null);
+		m.values().removeIf(v -> v == null);
 		int at = from;
 		List<Map<String, Object>> legs = new ArrayList<>();
-		for (int next : Ground.path(w, roads, (a, b) -> Seasons.days(w, a, b), from, to)) {
+		for (int next : Ground.path(w, roads, way, from, to)) {
 			Province p = w.provinces[next];
 			var leg = new LinkedHashMap<String, Object>();
-			leg.put("province", p.name);
+			leg.put("province", p.name + (p.wild() ? " (deep wild)" : ""));
 			leg.put("days", Seasons.days(w, at, next));
 			leg.put("owner", p.owner == World.NONE ? "no one" : w.realm(p.owner).name);
 			leg.put("state", WorldView.Scale.PROSPERITY.word(p.prosperity) + ", "
@@ -117,10 +157,19 @@ final class Places {
 	}
 
 	/**
-	 * Troubles, bands on the move, a siege or lair, a ruined or restless land, then recent local
-	 * events.
+	 * A journey's lines for a leg, of its end province or else its start (stage 4b, section 3):
+	 * only what is on the road stops it (code design people, fault 6): a den or lair, an army, a
+	 * site the band has not emptied, travellers fleeing a town taken within the month.
 	 */
-	static List<String> hooks(World w, Map<String, Long> bound, int province) {
+	static List<String> hooks(Tx tx, long cid, long fromLocationId, long toLocationId) {
+		int p = WorldSync.province(tx, cid, toLocationId);
+		p = p != World.NONE ? p : WorldSync.province(tx, cid, fromLocationId);
+		World w = WorldStore.world(tx, cid);
+		return p == World.NONE ? List.of()
+				: hooks(w, WorldSync.bound(tx, cid), p, place -> Deeds.emptied(tx, cid, place));
+	}
+
+	static List<String> hooks(World w, Map<String, Long> bound, int province, Predicate<Place> emptied) {
 		Province p = w.provinces[province];
 		List<String> out = new ArrayList<>(troubles(w, bound, p));
 		out.addAll(Ground.bands(w, province).stream().filter(b -> !b.doing().equals("garrison")).map(b -> band(w, b))
@@ -131,15 +180,12 @@ final class Places {
 		if (p.lair() != null) {
 			out.add(lair(p));
 		}
-		// Past the second band of either scale's words.
-		if (p.devastation >= WorldView.Scale.DEVASTATION.thresholds[HOOK_STATE_BAND - 1]
-				|| p.unrest >= WorldView.Scale.UNREST.thresholds[HOOK_STATE_BAND - 1]) {
-			out.add("The land is " + WorldView.Scale.DEVASTATION.word(p.devastation) + "; the people "
-					+ WorldView.Scale.UNREST.word(p.unrest) + ".");
-		}
-		// A trouble's beginning is already its line above.
-		out.addAll(WorldView.lines(w, e -> e.namedProvinces().contains(province) && !(e instanceof Event.TroubleBegan),
-				w.month - HOOK_MONTHS + 1, HOOK_EVENTS, true));
+		out.addAll(
+				WorldView.lines(w, e -> e instanceof Event.SiegeWon x && x.province() == province, w.month - 1, 1, true)
+						.stream().map(l -> "People flee the town: " + l).toList());
+		Ground.places(w, province).stream()
+				.filter(s -> s.cause() != World.NONE && s.kind() != PlaceKind.TOWN && !emptied.test(s))
+				.forEach(s -> out.add(made(w, s)));
 		return out.subList(0, Math.min(HOOK_LINES, out.size()));
 	}
 
@@ -186,24 +232,27 @@ final class Places {
 	}
 
 	/**
-	 * Each trouble as the line of its beginning, how grave it is and its den (code design stage 7,
-	 * A3).
+	 * Each trouble as the line of its beginning, how grave it is and its den as people tell it
+	 * (code design stage 7, A3; people, section 3).
 	 */
 	static List<String> troubles(World w, Map<String, Long> bound, Province p) {
 		return Troubles.of(p).stream().map(t -> {
 			String began = ChronicleText.of(w, new Event.TroubleBegan(t.since(), p.id, t.kind(), t.severity()));
-			Dens.Den den = Dens.of(w, p, t);
 			return began.substring(0, began.length() - 1) + " in " + Dates.month(w, t.since()) + " ("
-					+ WorldView.Scale.SEVERITY.word(t.severity()) + "): " + den.foes() + ", at " + den.where(w, bound)
-					+ (den.holds() == 0 ? "." : ", holding " + den.holds() + " gp.");
+					+ WorldView.Scale.SEVERITY.word(t.severity()) + "): " + Dens.of(w, p, t).said(w, bound) + ".";
 		}).toList();
 	}
 
-	/** The chronicle's line for a trouble's beginning, or a feud's with what is asked. */
+	/**
+	 * The chronicle's line for a trouble's beginning, or a feud's with the heads of its houses and
+	 * what is asked (code design people, section 1).
+	 */
 	static String began(World w, Province p, Trouble t) {
 		String began = ChronicleText.of(w, new Event.TroubleBegan(t.since(), p.id, t.kind(), t.severity()));
-		return t.kind() == TroubleKind.FEUD ? began.substring(0, began.length() - 1) + ": to settle it, either way."
-				: began;
+		List<String> heads = Locals.set(w, p).stream().filter(l -> l.role() == Locals.Role.HEAD)
+				.map(l -> l.name() + ", head of " + l.cause()).toList();
+		return t.kind() == TroubleKind.FEUD ? began.substring(0, began.length() - 1) + ", between "
+				+ String.join(", and ", heads) + ": to settle it, either way." : began;
 	}
 
 	/** The logged beginning of a trouble, or NONE. */

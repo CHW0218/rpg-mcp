@@ -106,6 +106,7 @@ class LoreWorkTest {
 			String campaign = campaign(engine, Found.IT.seed(), k.town().name);
 			advanceMonths(engine, campaign, Found.IT.months());
 			String ruin = ref(engine, campaign, k.ruin().key());
+			go(engine, campaign, ruin);
 			Map<String, Object> place = view(engine, campaign, Map.of("of", "place", "ref", ruin));
 			assertEquals(List.of("no one", LoreNatureTest.coin(w, k.ruin()) + " gp"),
 					List.of(place.get("in_it"), ((Map<?, ?>) place.get("holds")).get("coin")));
@@ -118,6 +119,7 @@ class LoreWorkTest {
 							.endsWith("A band led by Solo emptied the " + k.ruin().name() + " (searched)."),
 					place.get("lines").toString());
 
+			go(engine, campaign, ref(engine, campaign, "p" + k.town().id + "/town"));
 			Map<String, Object> road = view(engine, campaign, Map.of("of", "road", "ref", k.far().name));
 			List<?> legs = (List<?>) road.get("legs");
 			assertEquals(List.of(2, k.days()[k.far().id]),

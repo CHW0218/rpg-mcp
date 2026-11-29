@@ -34,7 +34,7 @@ public final class Bridge {
 	public record Act(String deed, String province, String person, String realm, Integer coin, Integer amount,
 			Integer months, String how, String lead, String quest, String role, String place, Boolean seen,
 			String knownAs, String to, String about, String of, Written written, String terms, Integer share,
-			Integer weeks, String check, String find) {
+			Integer weeks, String check, String find, Integer days) {
 	}
 
 	private Bridge() {
@@ -98,9 +98,7 @@ public final class Bridge {
 
 	/** A journey interruption's lines, of its leg's end province (stage 4b, section 3). */
 	public static List<String> road(Tx tx, long cid, long fromLocationId, long toLocationId) {
-		int p = WorldSync.province(tx, cid, toLocationId);
-		p = p != World.NONE ? p : WorldSync.province(tx, cid, fromLocationId);
-		return p == World.NONE ? List.of() : Places.hooks(WorldStore.world(tx, cid), WorldSync.bound(tx, cid), p);
+		return Places.hooks(tx, cid, fromLocationId, toLocationId);
 	}
 
 	/**
@@ -207,7 +205,10 @@ public final class Bridge {
 			case "resolve" -> Work.resolve(tx, cid, w, act.quest(), act.lead(), act.how());
 			case "claim" -> Work.claim(tx, cid, w, WorldSync.here(tx, cid), act.quest(), act.lead());
 			case "describe" -> Flesh.describe(tx, cid, w, act);
-			case "propose" -> Bargain.propose(tx, cid, w, WorldSync.here(tx, cid), act);
+			case "propose" -> "hire".equalsIgnoreCase(act.terms()) ? Hire.answer(tx, cid, w, rules, act, false)
+					: Bargain.propose(tx, cid, w, WorldSync.here(tx, cid), act);
+			case "hire" -> Hire.answer(tx, cid, w, rules, act, true);
+			case "tell" -> Tell.tell(tx, cid, w, act);
 			case "sell" -> Finds.sell(tx, cid, w, WorldSync.here(tx, cid), act);
 			case "meet" -> People.meet(tx, cid, w, rules, act);
 			default -> {
@@ -247,29 +248,27 @@ public final class Bridge {
 			}
 			case "PLACE" -> {
 				Place at = WorldSync.place(tx, cid, w, ref);
-				Map<String, Object> view = Places.place(w, bound, at, Deeds.emptied(tx, cid, at));
+				Map<String, Object> view = Places.place(tx, cid, w, at);
 				view.put("written", Flesh.written(tx, cid, at.key(), World.NONE));
 				yield view;
 			}
 			case "AUDIT" -> new LinkedHashMap<>(Map.of("unmatched", Binds.audit(tx, cid, w, here)));
-			case "ROAD" -> Places.road(w, bound, WorldStore.days(tx, cid),
-					WorldSync.require(here, "The party's province"), WorldSync.province(tx, cid, w, ref));
+			case "ROAD" -> Places.road(w, bound, WorldSync.require(here, "The party's province"),
+					WorldSync.province(tx, cid, w, ref));
 			case "LEADS" -> new LinkedHashMap<>(Map.of("leads", Leads.of(Knowledge.party(tx, cid), bound,
 					days == null ? Leads.DEFAULT_DAYS : days, Work.swords(tx, cid))));
-			case "MAP" -> Far.map(Knowledge.party(tx, cid));
+			case "MAP" -> Far.map(Far.known(tx, cid, w.landed().getFirst().capital));
 			case "REALM" -> {
 				Realm r = Deeds.realm(w, ref);
-				yield Far.realm(Knowledge.party(tx, cid), r,
-						Knowledge.regard(Knowledge.learned(tx, cid)).getOrDefault(r.id, 0));
+				yield Far.realm(Far.known(tx, cid, r.capital), r);
 			}
 			case "PROVINCE" -> Far.province(Knowledge.party(tx, cid), bound, WorldSync.province(tx, cid, w, ref));
 			case "HISTORY" -> {
 				if (realm.isPresent() && WorldSync.provinceNamed(w, ref) == World.NONE) {
-					yield Far.history(Knowledge.party(tx, cid), realm.get().name,
-							e -> e.namedRealms().contains(realm.get().id));
+					yield Far.history(Far.known(tx, cid, realm.get().capital), Answer.Of.realm(w, realm.get()));
 				}
 				int p = WorldSync.province(tx, cid, w, ref);
-				yield Far.history(Knowledge.party(tx, cid), w.provinces[p].name, e -> e.namedProvinces().contains(p));
+				yield Far.history(Far.known(tx, cid, p), Answer.Of.province(w, p));
 			}
 			case "WHO" -> Locals.view(w, Locals.province(tx, cid, w, place), role);
 			case "MARKET" -> Market.of(w, Locals.province(tx, cid, w, place));
