@@ -10,7 +10,6 @@ import lore.strategic.model.RealmKind;
 import lore.strategic.model.Rounding;
 import lore.strategic.model.Site;
 import lore.strategic.model.World;
-import lore.strategic.model.WorldTuning;
 import lore.strategic.shared.Armies;
 import lore.strategic.shared.BattleMath;
 import lore.strategic.shared.BattleResult;
@@ -48,10 +47,8 @@ public final class LairFights {
 	public static BattleResult fight(World w, Realm c, Army army, Province p) {
 		Site lair = p.lair();
 		Person leader = w.person(army.leader);
-		int attack = w.dice.d(WorldTuning.BATTLE_DIE) + (leader == null ? 0 : leader.mil);
-		int defence = w.dice.d(WorldTuning.BATTLE_DIE) + p.terrain.defence();
-		int edge = BattleMath.edge(army.size, CompaniesTuning.LAIR_SIZE_PER_TIER * lair.tier());
-		BattleResult result = BattleResult.of(attack + edge - defence);
+		BattleResult result = BattleMath.fight(w.dice, army.size, leader == null ? 0 : leader.mil,
+				CompaniesTuning.LAIR_SIZE_PER_TIER * lair.tier(), p.terrain.defence());
 		army.lastBattle = w.month;
 		if (result.attackerWon()) {
 			p.setLairTier(

@@ -1,7 +1,10 @@
 package lore.strategic.report;
 
 import java.util.List;
+import lore.strategic.model.Age;
 import lore.strategic.model.Event;
+import lore.strategic.model.Power;
+import lore.strategic.model.PowerEvents;
 import lore.strategic.model.World;
 import lore.strategic.shared.Names;
 
@@ -117,6 +120,54 @@ public final class ChronicleText {
 		case FEUD -> "The feud in " + province(x.province()) + " was settled.";
 		};
 		case Event.Deed x -> x.text();
+		case Event.Legend x -> legend(x);
+		};
+	}
+
+	private String legend(Event.Legend e) {
+		return switch (e) {
+		case PowerEvents.Raided x -> province(x.province()) + " was struck by " + power(x.power())
+				+ (x.coin() > 0 ? ", which carried off " + x.coin() + " gp of " + realm(x.realm()) + "." : ".");
+		case PowerEvents.ThingTaken x -> capital(power(x.power()) + " carried off " + switch (x.thing()) {
+		case REGALIA -> "the regalia of " + w.houses.get(x.house()).name();
+		case BANNER -> "the banner of the garrison of " + province(x.province());
+		case BELL -> "the bell of " + province(x.province());
+		case KEYS -> "the keys of the gate of " + province(x.province());
+		} + ".");
+		case PowerEvents.Tribute x ->
+			realm(x.realm()) + (x.begun() ? " agreed to pay tribute to " : " could no longer pay its tribute to ")
+					+ power(x.power()) + ".";
+		case PowerEvents.Hunted x -> realm(x.realm()) + " hunted " + power(x.power()) + " at " + province(x.province())
+				+ " for " + count(x.months(), "month") + switch (x.end()) {
+				case ON -> " and drove it back into its lair. ";
+				case DRIVEN_OFF -> " and was driven off. ";
+				case DESTROYED -> " and was destroyed. ";
+				case WINTER -> " and left it for the winter. ";
+				} + x.losses() + " fell.";
+		case PowerEvents.Slain x -> realm(x.realm()) + " hunted " + power(x.power()) + " at " + province(x.province())
+				+ " for " + count(x.months(), "month") + " and slew it. " + x.losses() + " fell.";
+		case PowerEvents.AgeTurned x -> capital(age(x.from(), x.power())) + " ended when " + realm(x.realm()) + " slew "
+				+ w.powers.get(x.power()).name + " at " + province(w.powers.get(x.power()).lair) + ". "
+				+ capital(age(x.to(), x.survivor())) + " began.";
+		};
+	}
+
+	/** "the hydra Gorrak". */
+	private String power(int id) {
+		Power p = w.powers.get(id);
+		return "the " + p.creature.replace('-', ' ') + " " + p.name;
+	}
+
+	/** Code design legends, section 4; {@code one} names the Age of a single power. */
+	private String age(Age age, int one) {
+		return "the Age of " + switch (age) {
+		case MYTH -> "Myth";
+		case LEGENDS -> "Legends";
+		case THREE -> "the Three Powers";
+		case TWO -> "the Two";
+		case ONE -> w.powers.get(one).name;
+		case HEROES -> "Heroes";
+		case CROWNS -> "Crowns";
 		};
 	}
 

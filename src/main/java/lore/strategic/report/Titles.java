@@ -10,6 +10,7 @@ import java.util.TreeSet;
 import java.util.WeakHashMap;
 import lore.strategic.model.Cause;
 import lore.strategic.model.Event;
+import lore.strategic.model.PowerEvents;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 
@@ -79,6 +80,8 @@ public final class Titles {
 			case Event.WarDeclared x -> "";
 			case Event.PretenderRose x -> "";
 			case Event.Incursion x -> "";
+			case PowerEvents.Raided _,PowerEvents.Slain _ -> "";
+			case PowerEvents.Hunted x -> "hunt " + x.power();
 			default -> null;
 			};
 			List<Integer> group = key == null || key.isEmpty() ? null : open.get(key);
@@ -141,6 +144,9 @@ public final class Titles {
 		}
 		case Event.SiegeWon x -> new Name("the ",
 				(x.sacked() ? "Sack of " : group.size() >= GROUP_NAMED ? "Struggle for " : "Fall of ") + place(w, x));
+		case PowerEvents.Raided x -> new Name("the ", "Burning of " + place(w, x));
+		case PowerEvents.Hunted x -> new Name("the ", "Hunt for " + w.powers.get(x.power()).name);
+		case PowerEvents.Slain x -> new Name("the ", "Death of " + w.powers.get(x.power()).name);
 		default -> throw new IllegalStateException(log.get(at).toString());
 		};
 	}
