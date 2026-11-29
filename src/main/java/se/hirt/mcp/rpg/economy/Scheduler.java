@@ -388,4 +388,37 @@ public final class Scheduler {
 		}
 		return total;
 	}
+
+	/**
+	 * The cash flows this transaction left unpaid, one entry per flow (its latest run): who is
+	 * owed, how much, and for how many days now. Said under {@code meta} and in a preview.
+	 */
+	public static List<Map<String, Object>> unpaid(Tx tx) {
+		var byFlow = new LinkedHashMap<Long, Map<String, Object>>();
+		for (Map<String, Object> op : tx.undoOps()) {
+			Row run = "cash_flow_run".equals(op.get("table")) && "delete".equals(op.get("op"))
+					? tx.find("cash_flow_run", ((Number) op.get("pk")).longValue()).orElse(null) : null;
+			if (run == null || !"UNPAID".equals(run.str("status"))) {
+				continue;
+			}
+			Row flow = tx.get(AccountService.CASH_FLOW, run.lng("cash_flow_id"));
+			long campaignId = flow.lng("campaign_id");
+			var entry = new LinkedHashMap<String, Object>();
+			entry.put("cash_flow", Ref.of(AccountService.CASH_FLOW, flow.id()));
+			entry.put("name", flow.str("name"));
+			entry.put("owed_to", MoneyRef.parse(flow.str("to_ref")).name(tx, campaignId));
+			entry.put("owed_by", MoneyRef.parse(flow.str("from_ref")).name(tx, campaignId));
+			entry.put("amount", Money.format(run.lng("amount_cp")));
+			// The first of the unbroken unpaid runs that ends with this one.
+			long since = tx.count(
+					"SELECT MIN(due_seq) FROM cash_flow_run WHERE cash_flow_id = ? AND due_seq > COALESCE("
+							+ "(SELECT MAX(due_seq) FROM cash_flow_run WHERE cash_flow_id = ? AND status <> 'UNPAID'), -1)",
+					flow.id(), flow.id());
+			entry.put("unpaid_since", GameTime.render(since));
+			entry.put("unpaid_days", (run.lng("due_seq") - since) / GameTime.MINUTES_PER_DAY + 1);
+			byFlow.put(flow.id(), entry);
+		}
+		return List.copyOf(byFlow.values());
+	}
+
 }

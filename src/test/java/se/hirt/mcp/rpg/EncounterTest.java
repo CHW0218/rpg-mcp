@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.meleeZones;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
@@ -68,9 +69,11 @@ class EncounterTest {
 	 */
 	private static Map<String, Object> ogreEndsTurn(
 		Engine engine, ScriptedRollService dice, String campaign, String encounter, String ogre, int natural) {
+		engine.encounters().perform(op(), campaign, encounter, ogre, map("kind", "END_TURN"), true);
 		dice.queue(natural);
-		Map<String, Object> turn = engine.encounters().perform(op(), campaign, encounter, ogre, map("kind", "END_TURN"),
-				true);
+		// The player's character makes its save once the player has had their say.
+		Map<String, Object> turn = engine.encounters().perform(op(), campaign, encounter, "character:1",
+				map("kind", "DEATH_SAVE"), true);
 		assertTrue(dice.exhausted(), "exactly one death save was rolled");
 		List<Map<String, Object>> saves = list(turn.get("death_saves"));
 		assertEquals(1, saves.size(), "one death save per turn of the dying character: " + turn);
@@ -310,10 +313,15 @@ class EncounterTest {
 			// The ogre drops Richard again (3 HP, one minimum blow) and ends its turn: the turn passes to Richard,
 			// whose death saving throw is rolled at the start of his turn (natural 5: a failure), and he is skipped
 			// back to the ogre.
-			dice.queue(19, 1, 1, 5);
-			Map<String, Object> again = engine.encounters().perform(op(), campaign, encounter, ogre,
-					map("kind", "ATTACK", "target", pc, "attack", "Greatclub"), true);
-			assertEquals("DYING", again.get("life_state"));
+			dice.queue(19, 1, 1);
+			assertEquals("DYING",
+					engine.encounters()
+							.perform(op(), campaign, encounter, ogre,
+									map("kind", "ATTACK", "target", pc, "attack", "Greatclub"), true)
+							.get("life_state"));
+			dice.queue(5);
+			Map<String, Object> again = engine.encounters().perform(op(), campaign, encounter, pc,
+					map("kind", "DEATH_SAVE"), true);
 			assertTrue(dice.exhausted(), "one death save was rolled for Richard's skipped turn");
 			List<Map<String, Object>> saves = list(again.get("death_saves"));
 			assertEquals(1, saves.size());
@@ -377,8 +385,9 @@ class EncounterTest {
 							map("premise", "x", "opening_location", "Road", "immediate_goal", "y")));
 			String pc = (String) engine.characters()
 					.createDraft(op(), campaign, map("name", "Brakk", "species", "Orc", "class", "Fighter",
-							"ability_scores", map("STR", 15, "CON", 14, "DEX", 13, "WIS", 12, "INT", 10, "CHA", 8),
-							"background", "Criminal", "background_ability_scores", map("DEX", 2, "CON", 1), "skills",
+							"fighting_style", "Great Weapon Fighting", "weapon_mastery", MASTERY, "ability_scores",
+							map("STR", 15, "CON", 14, "DEX", 13, "WIS", 12, "INT", 10, "CHA", 8), "background",
+							"Criminal", "background_ability_scores", map("DEX", 2, "CON", 1), "skills",
 							List.of("Athletics", "Perception"), "personality", "Loud.", "starting_equipment", "A"),
 							true)
 					.get("character");

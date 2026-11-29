@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
 
@@ -197,14 +198,13 @@ class ShieldAmmunitionTest {
 					map("content_profile", "PEGI_16", "experience", "SURPRISE_ME", "rules", Map.of(), "continuation",
 							"CHECKPOINT", "party", "SURPRISE_ME", "adventure",
 							map("premise", "an ambush", "opening_location", "Tower", "immediate_goal", "escape")));
-			String actor = (String) engine.characters().createDraft(op(), campaign,
-					map("name", "Vess", "species", "Human", "class", "Fighter", "ability_scores",
-							map("STR", 15, "DEX", 14, "CON", 13, "INT", 12, "WIS", 10, "CHA", 8), "skills",
-							List.of("Athletics", "Perception"), "personality", "patient", "background", "Criminal",
-							"background_ability_scores", map("CON", 2, "DEX", 1), "species_skill", "Insight",
-							"origin_feat",
-							map("feat", "Skilled", "proficiencies", List.of("Nature", "Survival", "Medicine"))),
-					true).get("character");
+			String actor = (String) engine.characters().createDraft(op(), campaign, map("name", "Vess", "species",
+					"Human", "class", "Fighter", "fighting_style", "Great Weapon Fighting", "weapon_mastery", MASTERY,
+					"ability_scores", map("STR", 15, "DEX", 14, "CON", 13, "INT", 12, "WIS", 10, "CHA", 8), "skills",
+					List.of("Athletics", "Perception"), "personality", "patient", "background", "Criminal",
+					"background_ability_scores", map("CON", 2, "DEX", 1), "species_skill", "Insight", "origin_feat",
+					map("feat", "Skilled", "proficiencies", List.of("Nature", "Survival", "Medicine"))), true)
+					.get("character");
 			engine.characters().commitDraft(op(), campaign, actor, null);
 			engine.campaigns().commitSetup(op(), campaign, null);
 			engine.sessions().bootstrap(op(), campaign, null);

@@ -290,11 +290,11 @@ class TacticalVisualsTest {
 			MapTools mapTools = new MapTools();
 			mapTools.engine = engine;
 			var deniedPlayerPreview = mapTools.render(campaign, prepRef, java.util.Optional.of("PLAYER"),
-					java.util.Optional.of(0), java.util.Optional.empty(), java.util.Optional.of(false));
+					java.util.Optional.of(0), java.util.Optional.empty(), java.util.Optional.of(false), null, null);
 			assertTrue(deniedPlayerPreview.isError());
 			var allowedGmPreview = mapTools.render(campaign, prepRef, java.util.Optional.of("GM"),
 					java.util.Optional.of(0), java.util.Optional.of(Map.of("max_pixels", 320)),
-					java.util.Optional.of(true));
+					java.util.Optional.of(true), null, null);
 			assertFalse(allowedGmPreview.isError());
 		}
 	}

@@ -36,6 +36,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
+import static se.hirt.mcp.rpg.TestCampaigns.levelUpOwed;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
 
@@ -187,12 +189,13 @@ class SessionGapsTest {
 					.materialize(op(), campaign, "Scout", "Maude", null, null, "NEUTRAL_GOOD", null, false)
 					.get("character");
 			engine.levelUps().begin(op(), campaign, maude);
-			engine.levelUps().update(op(), campaign, null, null, map("class", "Ranger", "skills",
-					List.of("Survival", "Perception", "Nature"), "species", "Human", "species_skill", "Stealth",
-					"origin_feat", "Skilled", "background", "Sage", "feat_choices",
+			engine.levelUps().update(op(), campaign, null, null, map("class", "Ranger", "weapon_mastery",
+					MASTERY.subList(0, 2), "skills", List.of("Survival", "Perception", "Nature"), "species", "Human",
+					"species_skill", "Stealth", "origin_feat", "Skilled", "background", "Sage", "feat_choices",
 					List.of(map("feat", "Skilled", "proficiencies", List.of("Animal Handling", "Medicine", "Insight")),
 							map("feat", "Magic Initiate", "spell_list", "druid", "ability", "WIS", "cantrips",
 									List.of("Guidance", "Resistance"), "spell", "Goodberry"))));
+			levelUpOwed(engine, campaign, null);
 			Map<String, Object> committed = engine.levelUps().commit(op(), campaign, null, null);
 			List<Map<String, Object>> feats = list(m(committed.get("sheet")).get("feats"));
 			Map<String, Object> initiate = feats.stream().filter(f -> "Magic Initiate".equals(f.get("name")))
@@ -207,8 +210,10 @@ class SessionGapsTest {
 					.get("character");
 			engine.levelUps().begin(op(), campaign, hob);
 			engine.levelUps().update(op(), campaign, null, null,
-					map("class", "Ranger", "skills", List.of("Survival", "Perception", "Nature"), "species", "Human",
-							"species_skill", "Stealth", "origin_feat", "Alert", "background", "Sage"));
+					map("class", "Ranger", "weapon_mastery", MASTERY.subList(0, 2), "skills",
+							List.of("Survival", "Perception", "Nature"), "species", "Human", "species_skill", "Stealth",
+							"origin_feat", "Alert", "background", "Sage"));
+			levelUpOwed(engine, campaign, null);
 			Map<String, Object> first = engine.levelUps().commit(op(), campaign, null, null);
 			Map<String, Object> pending = list(m(first.get("sheet")).get("feats")).stream()
 					.filter(f -> "Magic Initiate".equals(f.get("name"))).findFirst().orElseThrow();
@@ -221,6 +226,7 @@ class SessionGapsTest {
 			engine.levelUps().update(op(), campaign, null, null,
 					map("feat_choices", map("feat", "Magic Initiate", "spell_list", "druid", "ability", "WIS",
 							"cantrips", List.of("Guidance", "Resistance"), "spell", "Goodberry")));
+			levelUpOwed(engine, campaign, null);
 			Map<String, Object> second = engine.levelUps().commit(op(), campaign, null, null);
 			assertEquals(2, m(second.get("sheet")).get("level"));
 			Map<String, Object> done = list(m(second.get("sheet")).get("feats")).stream()

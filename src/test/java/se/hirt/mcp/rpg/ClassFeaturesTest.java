@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static se.hirt.mcp.rpg.TestCampaigns.committedCampaign;
 import static se.hirt.mcp.rpg.TestCampaigns.engine;
+import static se.hirt.mcp.rpg.TestCampaigns.levelUpOwed;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.meleeZones;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
@@ -91,6 +92,7 @@ class ClassFeaturesTest {
 		var choices = new java.util.LinkedHashMap<String, Object>(map("class", cls, "skills", skills));
 		choices.putAll(extra);
 		engine.levelUps().update(op(), campaign, t, null, choices);
+		levelUpOwed(engine, campaign, t);
 		engine.levelUps().commit(op(), campaign, t, null);
 		return npc;
 	}

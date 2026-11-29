@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
 
@@ -49,7 +50,7 @@ class ClassStartingEquipmentTest {
 			String campaign = setup(engine);
 			String pc = monk(engine, campaign);
 			Map<String, Object> updated = engine.characters().updateDraft(op(), campaign, pc, null,
-					map("class", "Fighter"));
+					map("class", "Fighter", "fighting_style", "Great Weapon Fighting", "weapon_mastery", MASTERY));
 			Map<String, Object> sheet = m(updated.get("sheet"));
 			Map<String, Object> preview = m(sheet.get("starting_equipment"));
 			List<Map<String, Object>> decisions = list(updated.get("decisions"));
@@ -71,8 +72,8 @@ class ClassStartingEquipmentTest {
 		try (Engine engine = TestCampaigns.engine(TestCampaigns.tempDb("class-equipment-gold"))) {
 			String campaign = setup(engine);
 			String pc = monk(engine, campaign);
-			engine.characters().updateDraft(op(), campaign, pc, null,
-					map("class", "Fighter", "skills", List.of("Acrobatics", "History")));
+			engine.characters().updateDraft(op(), campaign, pc, null, map("class", "Fighter", "fighting_style",
+					"Defense", "weapon_mastery", MASTERY, "skills", List.of("Acrobatics", "History")));
 
 			Map<String, Object> granted = commit(engine, campaign, pc);
 			assertEquals("C", granted.get("option"));
@@ -94,8 +95,8 @@ class ClassStartingEquipmentTest {
 		try (Engine engine = TestCampaigns.engine(TestCampaigns.tempDb("class-equipment-unavailable"))) {
 			String campaign = setup(engine);
 			String pc = monk(engine, campaign);
-			engine.characters().updateDraft(op(), campaign, pc, null,
-					map("class", "Fighter", "starting_equipment", "C"));
+			engine.characters().updateDraft(op(), campaign, pc, null, map("class", "Fighter", "fighting_style",
+					"Defense", "weapon_mastery", MASTERY, "starting_equipment", "C"));
 			engine.characters().updateDraft(op(), campaign, pc, null,
 					map("class", "Monk", "skills", List.of("Acrobatics", "History")));
 
@@ -132,8 +133,11 @@ class ClassStartingEquipmentTest {
 				String campaign = setup(engine);
 				String pc = monk(engine, campaign);
 				// C exists only for the new Fighter class, so the answer must use that class in either order.
-				Map<String, Object> changes = equipmentFirst ? map("starting_equipment", "C", "class", "Fighter")
-						: map("class", "Fighter", "starting_equipment", "C");
+				Map<String, Object> changes = equipmentFirst
+						? map("starting_equipment", "C", "class", "Fighter", "fighting_style", "Great Weapon Fighting",
+								"weapon_mastery", MASTERY)
+						: map("class", "Fighter", "fighting_style", "Great Weapon Fighting", "weapon_mastery", MASTERY,
+								"starting_equipment", "C");
 				Map<String, Object> updated = engine.characters().updateDraft(op(), campaign, pc, null, changes);
 				Map<String, Object> preview = m(m(updated.get("sheet")).get("starting_equipment"));
 				assertEquals("C", preview.get("option"));
@@ -162,8 +166,8 @@ class ClassStartingEquipmentTest {
 			try (Engine engine = TestCampaigns.engine(TestCampaigns.tempDb("class-equipment-rollback"))) {
 				String campaign = setup(engine);
 				String pc = monk(engine, campaign);
-				engine.characters().updateDraft(op(), campaign, pc, null,
-						map("class", "Fighter", "starting_equipment", "C"));
+				engine.characters().updateDraft(op(), campaign, pc, null, map("class", "Fighter", "fighting_style",
+						"Defense", "weapon_mastery", MASTERY, "starting_equipment", "C"));
 				Map<String, List<Map<String, Object>>> before = engine.db().snapshot(Ref.id(campaign, Ref.CAMPAIGN));
 				Map<String, Object> changes = equipmentFirst ? map("starting_equipment", "C", "class", "Monk")
 						: map("class", "Monk", "starting_equipment", "C");

@@ -129,8 +129,7 @@ class ExhaustionRollTest {
 			updateCharacter(f.engine, f.campaign, f.pc, map("current_hp", 0, "life_state", "DYING", "death_saves_json",
 					Json.write(Combat.freshDeathSaves())));
 			f.dice.queue(19);
-			Map<String, Object> ended = f.engine.encounters().perform(op(), f.campaign, f.encounter, f.ogre,
-					map("kind", "END_TURN"), true);
+			Map<String, Object> ended = deathSaveAfter(f.engine, f.campaign, f.encounter, f.ogre, f.pc);
 			Map<String, Object> failed = list(ended.get("death_saves")).get(0);
 			assertEquals(19, failed.get("natural"));
 			assertEquals(9, failed.get("death_save"));
@@ -139,8 +138,7 @@ class ExhaustionRollTest {
 			assertEquals(f.ogre, m(ended.get("next_turn")).get("character"));
 
 			f.dice.queue(20);
-			Map<String, Object> lucky = f.engine.encounters().perform(op(), f.campaign, f.encounter, f.ogre,
-					map("kind", "END_TURN"), true);
+			Map<String, Object> lucky = deathSaveAfter(f.engine, f.campaign, f.encounter, f.ogre, f.pc);
 			Map<String, Object> revived = list(lucky.get("death_saves")).get(0);
 			assertEquals(20, revived.get("natural"));
 			assertEquals(10, revived.get("death_save"));
@@ -185,8 +183,7 @@ class ExhaustionRollTest {
 						});
 				long beforeRevision = f.engine.db().read(tx -> tx.get("character", characterId).lng("revision"));
 				f.dice.queue(2);
-				Map<String, Object> ended = f.engine.encounters().perform(op(), f.campaign, f.encounter, f.ogre,
-						map("kind", "END_TURN"), true);
+				Map<String, Object> ended = deathSaveAfter(f.engine, f.campaign, f.encounter, f.ogre, f.pc);
 				assertEquals("DEAD", list(ended.get("death_saves")).get(0).get("outcome"), until);
 				Map<String, Object> row = f.engine.db().read(tx -> tx.get("character", characterId).asMap());
 				assertEquals(1, ((Number) row.get("exhaustion")).intValue(), until);

@@ -33,6 +33,9 @@ import se.hirt.mcp.rpg.content.RulesData;
 import se.hirt.mcp.rpg.inventory.InventoryService;
 import se.hirt.mcp.rpg.magic.SpellService;
 import se.hirt.mcp.rpg.persistence.Row;
+import se.hirt.mcp.rpg.progression.ClassFeatures;
+import se.hirt.mcp.rpg.progression.MartialFeatures;
+import se.hirt.mcp.rpg.protocol.Violation;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.rules.Rules;
@@ -185,6 +188,8 @@ public final class CharacterChoices {
 							.stream().noneMatch(t -> Origins.SOURCE_CLASS.equals(Origins.sourceOf(t)))) {
 				out.add(skillDecision(tx, c, cls.get()));
 			}
+			cls.flatMap(d -> Expertise.decision(tx, c, d, this)).ifPresent(out::add);
+			cls.ifPresent(d -> MartialFeatures.owed(tx, c, d, 1).forEach(owed -> out.add(martial(tx, c, d, owed))));
 		}
 		speciesDef.ifPresent(species -> {
 			if (Origins.traitWith(species, "skill_grant").isPresent()
@@ -277,6 +282,19 @@ public final class CharacterChoices {
 			d.detail("character", ref);
 		}
 		return out;
+	}
+
+	/** A Fighting Style or Weapon Mastery the class requires at level 1 (SRD 5.2.1 "Classes"). */
+	private Decision martial(Tx tx, Row c, RulesData.Definition cls, Violation owed) {
+		boolean style = "fighting_style".equals(owed.path());
+		var mastery = ClassFeatures.mechanicAt(cls, 1, "WEAPON_MASTERY");
+		List<RulesData.Definition> legal = style ? rules.ofKind("FEAT").stream()
+				.filter(f -> "FIGHTING_STYLE".equals(f.payload().get("category"))).toList()
+				: MartialFeatures.masterable(tx, rules, c, cls, 1);
+		int count = style ? 1 : ClassFeatures.atLevel((Map<?, ?>) mastery.orElseThrow().spec().get("count"), 1);
+		return Decision.of(owed.path(), owed.message())
+				.recordedBy("character_draft", "UPDATE", "params.changes." + owed.path())
+				.legal(legal.stream().map(CharacterChoices::option).toList()).choose(count, count);
 	}
 
 	public Decision skillDecision(Tx tx, Row c, RulesData.Definition cls) {

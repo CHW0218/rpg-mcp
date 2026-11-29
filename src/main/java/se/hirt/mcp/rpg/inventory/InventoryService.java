@@ -1138,11 +1138,7 @@ public final class InventoryService {
 	}
 
 	private static Row activeCharacter(Tx tx, long campaignId, String ref) {
-		long id = Ref.id(ref, Ref.CHARACTER);
-		Row c = tx.find("character", id).orElseThrow(() -> RpgException.notFound("Character " + ref));
-		if (c.lng("campaign_id") != campaignId) {
-			throw RpgException.invalidArgument(ref + " belongs to another campaign.");
-		}
+		Row c = se.hirt.mcp.rpg.character.CharacterService.character(tx, campaignId, ref);
 		if (!"ACTIVE".equals(c.str("lifecycle"))) {
 			throw RpgException.notAllowed(ref + " is not an active character (lifecycle " + c.str("lifecycle") + ").");
 		}

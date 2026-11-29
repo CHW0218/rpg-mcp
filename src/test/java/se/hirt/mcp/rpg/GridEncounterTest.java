@@ -188,9 +188,10 @@ class GridEncounterTest {
 					currentHp, "damage_type", "bludgeoning", "reason", "The party falls unconscious."));
 			assertEquals(guard,
 					m(engine.encounters().encounterState(campaign, encounter, 10, "GM").get("turn")).get("character"));
+			engine.encounters().perform(op(), campaign, encounter, gmActor, map("kind", "DODGE"), true);
 			((ScriptedRollService) engine.roller()).queue(10); // the dying party member's next death save
-			Map<String, Object> dodged = engine.encounters().perform(op(), campaign, encounter, gmActor,
-					map("kind", "DODGE"), true);
+			Map<String, Object> dodged = engine.encounters().perform(op(), campaign, encounter, "character:1",
+					map("kind", "DEATH_SAVE"), true);
 			assertEquals(true, dodged.get("turn_advanced"));
 			assertNull(dodged.get("next_turn"));
 			assertFalse(Json.write(dodged.get("state")).contains(guard));

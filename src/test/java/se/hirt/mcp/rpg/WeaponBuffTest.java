@@ -75,6 +75,9 @@ class WeaponBuffTest {
 								"cantrips", cantrips, "spells", spells),
 						true)
 				.get("character");
+		if (cls.equals("Paladin")) {
+			engine.characters().updateDraft(op(), campaign, pc, null, map("weapon_mastery", MASTERY.subList(0, 2)));
+		}
 		engine.characters().commitDraft(op(), campaign, pc, null);
 		engine.campaigns().commitSetup(op(), campaign, null);
 		engine.sessions().bootstrap(op(), campaign, null);
@@ -90,6 +93,7 @@ class WeaponBuffTest {
 			if (next == 4) {
 				engine.levelUps().update(op(), campaign, t, null, map("ability_score_improvement", map(asi, 2)));
 			}
+			levelUpOwed(engine, campaign, t);
 			engine.levelUps().commit(op(), campaign, t, null);
 		}
 	}

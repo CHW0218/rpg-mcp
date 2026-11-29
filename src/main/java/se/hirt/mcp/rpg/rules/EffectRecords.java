@@ -89,7 +89,11 @@ public final class EffectRecords {
 	public record HasFlag(Flag flag) implements Rec {
 	}
 
-	public sealed interface Effect permits Save, Condition, Damage, Status {
+	public sealed interface Effect permits Save, Condition, Damage, Status, Push {
+	}
+
+	/** A push straight away from the attacker, square by square, when the attacker asks for it. */
+	public record Push(int feet) implements Effect {
 	}
 
 	/**
@@ -114,7 +118,19 @@ public final class EffectRecords {
 	}
 
 	public sealed interface Pred permits AllyWithin, Within, Bloodied, WeaponHas, RollHas, WearingArmor, SourceIsSpell,
-			Charged, TargetSizeAtMost, All, Any, Not {
+			Charged, TargetSizeAtMost, Incapacitated, Raging, AttackAbility, All, Any, Not {
+	}
+
+	/** The attack uses this ability (Strength for a Rage Damage). */
+	public record AttackAbility(Ability ability) implements Pred {
+	}
+
+	/** The bearer has a condition that is or includes Incapacitated. */
+	public record Incapacitated() implements Pred {
+	}
+
+	/** The bearer's Rage is active (a Rage effect from a use of the feature). */
+	public record Raging() implements Pred {
 	}
 
 	public record AllyWithin(int feet) implements Pred {
@@ -212,6 +228,7 @@ public final class EffectRecords {
 				yield new Status(String.valueOf(m.get("name")), ((Number) m.get("speed")).intValue());
 			}
 			case "damage" -> new Damage(dice(m.get("dice")), String.valueOf(m.get("type")));
+			case "push" -> new Push(((Number) m.get("feet")).intValue());
 			default -> throw new IllegalArgumentException("unknown effect " + e.getKey());
 			});
 		}
@@ -268,6 +285,9 @@ public final class EffectRecords {
 		case "source_is_spell" -> new SourceIsSpell();
 		case "charged" -> new Charged(((Number) v).intValue());
 		case "target_size_at_most" -> new TargetSizeAtMost(upper(v));
+		case "incapacitated" -> new Incapacitated();
+		case "raging" -> new Raging();
+		case "attack_ability" -> new AttackAbility(Ability.parse(String.valueOf(v)));
 		case "all" -> new All(((List<?>) v).stream().map(EffectRecords::pred).toList());
 		case "any" -> new Any(((List<?>) v).stream().map(EffectRecords::pred).toList());
 		case "not" -> new Not(pred(v));

@@ -126,8 +126,8 @@ class CreatureSpellcastingTest {
 			e.party().updateMembership(op(), campaign, priest, "JOIN", "Offers to join the expedition.");
 			String transaction = (String) cast(e.levelUps().begin(op(), campaign, priest).get("transaction"))
 					.get("ref");
-			e.levelUps().update(op(), campaign, transaction, null,
-					map("class", "Fighter", "skills", List.of("Athletics", "Survival")));
+			e.levelUps().update(op(), campaign, transaction, null, map("class", "Fighter", "fighting_style",
+					"Great Weapon Fighting", "weapon_mastery", MASTERY, "skills", List.of("Athletics", "Survival")));
 			e.levelUps().commit(op(), campaign, transaction, null);
 			assertNull(e.characters().characterSheet(campaign, priest, "PLAY").get("spellcasting"));
 			assertThrows(RpgException.class,

@@ -898,6 +898,28 @@ public final class GridCombat {
 				List.of(minX / 12.0, minY / 12.0, (maxX - minX) / 12.0, (maxY - minY) / 12.0), "material", material));
 	}
 
+	/**
+	 * A forced move of one square straight away from the source (a shove); refused, and the target
+	 * stays, into a wall or an occupied square.
+	 */
+	public static boolean pushAway(Tx tx, Row encounter, long sourceId, long targetId) {
+		Row placed = actor(tx, encounter, targetId);
+		Footprint at = SceneService.footprint(placed), by = SceneService.footprint(actor(tx, encounter, sourceId));
+		int level = placed.intOr("level", 0);
+		Point to = new Point(
+				at.origin().x()
+						+ Long.signum(at.center().x() - by.center().x()) * se.hirt.mcp.rpg.spatial.Geometry.CELL_INCHES,
+				at.origin().y() + Long.signum(at.center().y() - by.center().y())
+						* se.hirt.mcp.rpg.spatial.Geometry.CELL_INCHES);
+		Row map = scene(tx, encounter);
+		if (!SpatialRules.transition(SceneService.geometry(SceneService.document(tx, map), level), at, at.at(to),
+				occupied(tx, map.id(), level, targetId))) {
+			return false;
+		}
+		moveActor(tx, encounter, placed, to);
+		return true;
+	}
+
 	public static void moveActor(Tx tx, Row encounter, Row placement, Point point) {
 		tx.update("map_actor", placement.id(), Map.of("x_ft", point.x() / 12.0, "y_ft", point.y() / 12.0, "revision",
 				tx.get("map_actor", placement.id()).lng("revision") + 1));

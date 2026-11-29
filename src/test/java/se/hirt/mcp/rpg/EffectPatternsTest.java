@@ -144,8 +144,8 @@ class EffectPatternsTest {
 		try (Engine engine = TestCampaigns.engine(TestCampaigns.tempDb("effects-slow"))) {
 			String campaign = TestCampaigns.committedCampaign(engine);
 			engine.sessions().bootstrap(op(), campaign, null);
-			String fighter = ClassFeaturesTest.classed(engine, campaign, "Fighter",
-					map("fighting_style", "Defense", "weapon_mastery", List.of("Club", "Battleaxe", "Greatsword")));
+			String fighter = ClassFeaturesTest.classed(engine, campaign, "Fighter", map("fighting_style",
+					"Great Weapon Fighting", "weapon_mastery", List.of("Club", "Battleaxe", "Greatsword")));
 			engine.party().updateMembership(op(), campaign, fighter, "JOIN", "recruited");
 			engine.inventory().grantLoot(op(), campaign, fighter, List.of(map("item", "Club")), null, "GM_GRANT", "t");
 			String ogre = (String) engine.runtime()

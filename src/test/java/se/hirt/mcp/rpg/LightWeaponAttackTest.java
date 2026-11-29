@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
 
@@ -502,7 +503,8 @@ class LightWeaponAttackTest {
 					: map("feat", "Skilled", "proficiencies", List.of("Nature", "Survival", "Medicine"));
 			String actor = (String) engine.characters()
 					.createDraft(op(), campaign,
-							map("name", "Vess", "species", "Human", "class", "Fighter", "ability_scores",
+							map("name", "Vess", "species", "Human", "class", "Fighter", "fighting_style",
+									"Great Weapon Fighting", "weapon_mastery", MASTERY, "ability_scores",
 									map("STR", strength, "DEX", 14, "CON", 13, "INT", 12, "WIS", 10, "CHA",
 											strength == 8 ? 15 : 8),
 									"skills", List.of("Athletics", "Perception"), "personality", "patient",

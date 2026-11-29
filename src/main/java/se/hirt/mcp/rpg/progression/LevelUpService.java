@@ -29,6 +29,7 @@
 package se.hirt.mcp.rpg.progression;
 
 import se.hirt.mcp.rpg.character.CharacterService;
+import se.hirt.mcp.rpg.character.Expertise;
 import se.hirt.mcp.rpg.content.RulesData;
 import se.hirt.mcp.rpg.dice.Roll;
 import se.hirt.mcp.rpg.dice.RollService;
@@ -419,6 +420,8 @@ public final class LevelUpService {
 						&& MartialFeatures.styleOpen(tx, c, cls, newLevel))
 				.ifPresent(cls -> result.put("fighting_style_choice",
 						"choices.fighting_style = a FIGHTING_STYLE feat (character_draft:CHOICES scope FEAT)."));
+		rules.find(String.valueOf(payload.get("class_ref"))).flatMap(cls -> Expertise.due(cls, newLevel))
+				.ifPresent(due -> result.put("expertise_choice", due));
 		result.put("automatic", Map.of("proficiency_bonus",
 				rules.proficiencyBonus(((Number) payload.get("to_level")).intValue()), "note",
 				"Spell slots resize and ENGINE class features (Sneak Attack, Font of Magic, Metamagic) apply at commit; subclass choices and GM-adjudicated features are narrated from the SRD and recorded with chronicle:RECORD_MEMORY."));
@@ -654,6 +657,10 @@ public final class LevelUpService {
 							se.hirt.mcp.rpg.magic.Metamagic.known(tx, c.id()), e.getValue(), true);
 					chosen.put("metamagic", ids);
 				}
+				case "expertise" -> chosen.put("expertise",
+						Expertise.chosen(tx, rules, c, rules.require((String) payload.get("class_ref"), "CLASS"),
+								((Number) payload.get("to_level")).intValue(), e.getValue(),
+								(List<?>) chosen.getOrDefault("skills", List.of())));
 				case "fighting_style", "weapon_mastery" -> {
 					// Fighting Style and Weapon Mastery where the class grants them (SRD 5.2.1 "Classes"); a Fighter
 					// may replace the style at each level-up. Applied at commit.
@@ -795,6 +802,14 @@ public final class LevelUpService {
 							+ (((Number) choice.get("choose")).intValue() == 1 ? "" : "s")
 							+ "; pass choices.metamagic (level_up:CHOICES lists them).")));
 		}
+		int toLevel = ((Number) payload.get("to_level")).intValue();
+		rules.find(String.valueOf(payload.get("class_ref"))).ifPresent(cls -> {
+			// A level that grants Fighting Style, Weapon Mastery or Expertise requires the choice (SRD 5.2.1).
+			MartialFeatures.owed(tx, c, cls, toLevel).stream().filter(o -> chosen.get(o.path()) == null)
+					.forEach(v::add);
+			Expertise.due(cls, toLevel).filter(due -> chosen.get("expertise") == null)
+					.ifPresent(due -> v.add(new Violation("expertise", "REQUIRED", due)));
+		});
 		if (Boolean.TRUE.equals(payload.get("class_required"))) {
 			if (chosen.get("class") == null) {
 				v.add(new Violation("class", "REQUIRED",
@@ -936,6 +951,9 @@ public final class LevelUpService {
 			}
 			if (chosen.get("weapon_mastery") instanceof List<?> weapons) {
 				MartialFeatures.setMasteries(tx, c, weapons.stream().map(String::valueOf).toList());
+			}
+			if (chosen.get("expertise") instanceof List<?> skills) {
+				Expertise.grant(tx, c, skills.stream().map(String::valueOf).toList(), false);
 			}
 			// Metamagic options chosen at this level become METAMAGIC traits (SRD 5.2.1 "Sorcerer").
 			var metamagicNames = new ArrayList<String>();

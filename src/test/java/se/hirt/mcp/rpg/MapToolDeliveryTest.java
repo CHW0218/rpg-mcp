@@ -57,7 +57,7 @@ class MapToolDeliveryTest {
 			String scene = (String) e.maps().publish(op(), c, (String) draft.get("preparation"), null).get("map_ref");
 			var before = e.db().snapshot(se.hirt.mcp.rpg.protocol.Ref.id(c, "campaign"));
 			ToolResponse image = tools.render(c, scene, Optional.of("GM"), Optional.of(0),
-					Optional.of(Map.of("max_pixels", 128)), Optional.of(true));
+					Optional.of(Map.of("max_pixels", 128)), Optional.of(true), null, null);
 			assertFalse(image.isError(), image.toString());
 			assertEquals(2, image.content().size());
 			assertEquals("image/png", image.content().get(1).asImage().mimeType());
@@ -69,10 +69,11 @@ class MapToolDeliveryTest {
 					((List<?>) marker.get("move_origin_ft")).stream().map(n -> ((Number) n).doubleValue()).toList());
 			assertEquals(5d, ((Number) marker.get("width_ft")).doubleValue());
 			var otherLevel = result(tools.render(c, scene, Optional.of("GM"), Optional.of(0),
-					Optional.of(Map.of("level", 1)), Optional.of(false)));
+					Optional.of(Map.of("level", 1)), Optional.of(false), null, null));
 			assertEquals(List.of(), otherLevel.get("markers"),
 					"Marker metadata follows the same level filter as the image.");
-			var text = tools.render(c, scene, Optional.of("GM"), Optional.of(0), Optional.empty(), Optional.of(false));
+			var text = tools.render(c, scene, Optional.of("GM"), Optional.of(0), Optional.empty(), Optional.of(false),
+					null, null);
 			assertFalse(text.isError());
 			assertEquals(1, text.content().size());
 			assertTrue(String.valueOf(result(text).get("text")).contains("north is up"));

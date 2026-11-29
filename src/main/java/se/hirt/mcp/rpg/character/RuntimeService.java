@@ -198,6 +198,35 @@ public final class RuntimeService {
 		return ref;
 	}
 
+	/**
+	 * Class features used as a Bonus Action (SRD 5.2.1 Rage, Bardic Inspiration, Wild Shape, Second
+	 * Wind, Lay On Hands, Innate Sorcery): in a fight the use spends the turn's Bonus Action.
+	 */
+	private static final Set<String> BONUS_ACTION_USES = Set.of("rage", "bardic_inspiration", "wild_shape",
+			"second_wind", "lay_on_hands", "innate_sorcery");
+
+	private static final String HEROIC_INSPIRATION = "heroic_inspiration";
+	private static final String RAGE = "rage";
+	private static final long RAGE_MINUTES = 10;
+
+	/**
+	 * Heroic Inspiration "to reroll any die immediately after rolling it, and you must use the new
+	 * roll" (SRD 5.2.1): a roll of one die is rolled again; the GM judges the new total as the old.
+	 */
+	private Map<String, Object> reroll(Tx tx, long campaignId, Row c, String rollRef, String reason) {
+		Row old = tx.find("roll", Ref.id(rollRef, Ref.ROLL)).filter(r -> r.lng("campaign_id") == campaignId)
+				.orElseThrow(() -> RpgException.notFound("Roll " + rollRef));
+		if (Json.readList(old.str("dice_json")).size() != 1) {
+			throw RpgException
+					.invalidArgument(rollRef + " is not a roll of one die; reroll the die with roll_check:DICE.");
+		}
+		Roll again = roller.roll(old.str("expression"));
+		long id = CheckService.recordRoll(tx, campaignId, "heroic inspiration reroll of " + rollRef, again, c.id(),
+				reason);
+		return Map.of("was", old.lng("total"), "roll", again.toMap(), "roll_ref", Ref.of(Ref.ROLL, id), "note",
+				"The new roll stands (SRD 5.2.1 \"Heroic Inspiration\"); judge it against the same difficulty.");
+	}
+
 	public Map<String, Object> applyRuntimeChange(
 		String operationId, String campaignRef, String characterRef, Map<String, Object> change) {
 		long campaignId = Ref.id(campaignRef, Ref.CAMPAIGN);
@@ -213,7 +242,7 @@ public final class RuntimeService {
 			}
 			if (change == null || change.get("kind") == null) {
 				throw RpgException.invalidArgument(
-						"change.kind is required: HEAL, USE_ITEM, DAMAGE, SET_TEMP_HP, ADD_CONDITION, REMOVE_CONDITION, STABILIZE, STAND, USE_RESOURCE, RESTORE_RESOURCE, REDUCE_MAX_HP, RESTORE_MAX_HP, CREATE_SPELL_SLOT, CONVERT_SPELL_SLOT.");
+						"change.kind is required: HEAL, USE_ITEM, DAMAGE, SET_TEMP_HP, ADD_CONDITION, REMOVE_CONDITION, SPEED_ZERO, STABILIZE, STAND, USE_RESOURCE, RESTORE_RESOURCE, REDUCE_MAX_HP, RESTORE_MAX_HP, CREATE_SPELL_SLOT, CONVERT_SPELL_SLOT.");
 			}
 			String kind = String.valueOf(change.get("kind")).toUpperCase();
 			String reason = change.get("reason") == null ? null : change.get("reason").toString();
@@ -243,8 +272,10 @@ public final class RuntimeService {
 				Map<String, Object> used = se.hirt.mcp.rpg.inventory.InventoryService.useConsumable(tx, rules,
 						campaignId, roller, entry, item, target);
 				if (used == null) {
-					throw RpgException.capabilityUnavailable(item.name()
-							+ " has no encoded effect; narrate it, apply the outcome with HEAL, ADD_CONDITION or the like, and remove it with inventory:TRANSFER_ITEM if it was used up.");
+					// A thing with no encoded effect (a day's rations, a flask of oil) is used up all the same.
+					se.hirt.mcp.rpg.inventory.InventoryService.removeQuantity(tx, entry, 1);
+					used = Map.of("consumed", true, "note", "No effect of " + item.name()
+							+ " is encoded: its effect is yours to tell (apply any with HEAL, ADD_CONDITION or the like).");
 				}
 				result.put("item", item.display());
 				result.put("name", item.name());
@@ -279,6 +310,22 @@ public final class RuntimeService {
 					throw RpgException.invalidArgument("change.amount must be a non-zero integer (negative reduces).");
 				}
 				result.putAll(adjustMaxHp(tx, campaignId, c, n.intValue(), change, reason));
+			}
+			case "SPEED_ZERO" -> {
+				// Speed 0 that is no condition (a Hunting Trap's bite, SRD 5.2.1), for its duration or until lifted.
+				for (Row e : tx.query("SELECT * FROM active_effect WHERE character_id = ? AND modifier_json LIKE ?",
+						c.id(), "%\"speed_zero\"%")) {
+					se.hirt.mcp.rpg.rules.Effects.end(tx, e);
+				}
+				if (!Boolean.TRUE.equals(change.get("lift"))) {
+					result.put("effect",
+							se.hirt.mcp.rpg.rules.Effects
+									.add(tx, campaignId, c.id(), null, null, reason == null ? "Speed 0" : reason, null,
+											Map.of("speed_zero", true), se.hirt.mcp.rpg.rules.Effects.parseDuration(tx,
+													campaignId, c, change.get("duration"), "Speed 0"),
+											null, null, "GM"));
+				}
+				result.put("speed", Exhaustion.speed(tx, rules, tx.get("character", c.id())));
 			}
 			case "RESTORE_MAX_HP" -> {
 				// Lifts every reduction of the maximum (bonuses stay), whatever it was waiting for.
@@ -416,6 +463,10 @@ public final class RuntimeService {
 				// Species-trait and feat uses (Breath Weapon, Heroic Inspiration, ...) — tracked by the
 				// engine, triggered by the GM; the sheet's `resources` block lists the refs.
 				String ref = resourceRef(change);
+				if (kind.equals("RESTORE_RESOURCE") && HEROIC_INSPIRATION.equals(ref)) {
+					// Any character can be given Heroic Inspiration (SRD 5.2.1 Rules Glossary); a Human regains it.
+					Origins.upsertResource(tx, c.id(), ref, 1, "GM_GRANT");
+				}
 				Row res = tx
 						.queryOne("SELECT * FROM resource_state WHERE character_id = ? AND resource_ref = ?", c.id(),
 								ref)
@@ -430,6 +481,19 @@ public final class RuntimeService {
 						throw RpgException.insufficientResource(
 								c.str("name") + " has " + current + " use(s) of " + ref + " left.");
 					}
+					if (RAGE.equals(ref)) {
+						// While raging: Resistance to Bludgeoning, Piercing and Slashing damage, and the feature's
+						// records (Advantage on Strength checks and saves); up to 10 minutes (SRD 5.2.1 "Rage").
+						se.hirt.mcp.rpg.rules.Effects.add(tx, campaignId, c.id(), c.id(), null, "Rage", null,
+								Map.of("resistances", List.of("bludgeoning", "piercing", "slashing")),
+								se.hirt.mcp.rpg.rules.Effects.minutes(tx, campaignId, RAGE_MINUTES, "Rage"), null,
+								RAGE.toUpperCase(), "MECHANICAL_CONSEQUENCE");
+					}
+					if (BONUS_ACTION_USES.contains(ref) && !c.isNull("encounter_id")) {
+						se.hirt.mcp.rpg.rules.TurnEconomy.spendBonusAction(tx,
+								tx.get("encounter", c.lng("encounter_id")), c.id(), ref);
+						result.put("action_cost", "BONUS_ACTION");
+					}
 					current -= n;
 				} else {
 					current = Math.min(max, current + n);
@@ -438,6 +502,9 @@ public final class RuntimeService {
 				tx.update("character", c.id(), Map.of("revision", c.lng("revision") + 1));
 				result.put("resource",
 						Map.of("ref", ref, "current", current, "max", max, "recharge", res.str("recharge")));
+				if (kind.equals("USE_RESOURCE") && HEROIC_INSPIRATION.equals(ref) && change.get("reroll") != null) {
+					result.put("reroll", reroll(tx, campaignId, c, change.get("reroll").toString(), reason));
+				}
 				if (kind.equals("USE_RESOURCE") && !Boolean.FALSE.equals(change.get("heal"))) {
 					se.hirt.mcp.rpg.progression.MartialFeatures.secondWind(tx, rules, roller, campaignId, c, ref, n)
 							.ifPresent(healed -> result.put("second_wind", healed));
@@ -800,14 +867,15 @@ public final class RuntimeService {
 			Set<String> resistances = Origins.speciesResistances(tx, rules, c);
 			own = resistances.isEmpty() ? Combat.Defenses.NONE : new Combat.Defenses(resistances, Set.of(), Set.of());
 		}
-		// Petrified: "Resist Damage. You have Resistance to all damage." (SRD 5.2.1 "Petrified").
+		// Petrified: "Resist Damage. You have Resistance to all damage." (SRD 5.2.1 "Petrified"); an effect or an
+		// equipped item may grant some (Rage).
+		var all = new java.util.HashSet<>(own.resistances());
+		all.addAll(se.hirt.mcp.rpg.rules.Effects.modifiers(tx, rules, c.id()).resistances);
 		if (tx.count("SELECT COUNT(*) FROM active_effect WHERE character_id = ? AND condition_ref = ?", c.id(),
 				conditionRef("PETRIFIED")) > 0) {
-			var all = new java.util.HashSet<>(own.resistances());
 			all.addAll(Combat.DAMAGE_TYPES);
-			return new Combat.Defenses(all, own.vulnerabilities(), own.immunities());
 		}
-		return own;
+		return new Combat.Defenses(all, own.vulnerabilities(), own.immunities());
 	}
 
 	private static Set<String> lower(Object list) {

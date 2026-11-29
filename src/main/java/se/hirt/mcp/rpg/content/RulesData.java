@@ -119,10 +119,23 @@ public final class RulesData {
 		if (exact != null && exact.kind().equals(kind)) {
 			return Optional.of(exact);
 		}
-		String slug = t.toLowerCase().replace(' ', '-');
+		String slug = t.toLowerCase().replaceAll("[\\s_]+", "-");
 		return ofKind(kind).stream().filter(d -> d.name().equalsIgnoreCase(t) || d.id().endsWith("/" + slug))
 				.findFirst();
 	}
+
+	/** The ids of a kind whose names begin as the text does: what a misspelt name was near. */
+	public List<String> near(String kind, String text) {
+		String start = letters(text).substring(0, Math.min(NEAR_LETTERS, letters(text).length()));
+		return ofKind(kind).stream().filter(d -> !start.isEmpty() && letters(d.name()).startsWith(start))
+				.map(Definition::id).toList();
+	}
+
+	private static String letters(String text) {
+		return text == null ? "" : text.toLowerCase().replaceAll("[^a-z]", "");
+	}
+
+	private static final int NEAR_LETTERS = 4;
 
 	public int proficiencyBonus(int level) {
 		return advancementRow(level).map(r -> ((Number) r.get("proficiency_bonus")).intValue()).orElse(2);

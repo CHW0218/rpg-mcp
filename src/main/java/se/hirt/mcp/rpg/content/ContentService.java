@@ -338,6 +338,10 @@ public final class ContentService {
 		}
 		hit.put("score", score);
 		hit.put("snippet", snippet(text.isBlank() ? summary : text, terms));
+		if ("TABLE".equals(kind)) {
+			// A table has no text to quote: its rows are what was asked for.
+			hit.put("rows", payload);
+		}
 		return Optional.of(hit);
 	}
 

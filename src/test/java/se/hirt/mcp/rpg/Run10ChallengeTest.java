@@ -64,7 +64,7 @@ class Run10ChallengeTest {
 						Map.of("reference", board, "audience", "PLAYER", "level", 0, "detail", detail))));
 			for (boolean image : List.of(false, true)) {
 				ToolResponse rendered = tools.render(campaign, board, Optional.of("PLAYER"), Optional.of(0),
-						Optional.of(Map.of("max_pixels", 128)), Optional.of(image));
+						Optional.of(Map.of("max_pixels", 128)), Optional.of(image), null, null);
 				var body = result(rendered);
 				assertTrapPrivacy(body);
 				assertFalse(body.get("text").toString().contains("Covered pit"));

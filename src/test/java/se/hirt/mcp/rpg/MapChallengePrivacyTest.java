@@ -37,7 +37,7 @@ class MapChallengePrivacyTest {
 				assertPrivateDetailsAbsent(player);
 			}
 			var rendered = result(tools.render(campaign, board, Optional.of("PLAYER"), Optional.of(0), Optional.empty(),
-					Optional.of(false)));
+					Optional.of(false), null, null));
 			assertVisiblePlayerFeatures(SceneService.map(rendered.get("view")));
 			assertPrivateDetailsAbsent(rendered);
 			assertTrue(rendered.get("text").toString().contains("Iron coffer"));
@@ -77,7 +77,7 @@ class MapChallengePrivacyTest {
 			assertPrivateDetailsAbsent(result(tools.mapPlay("CONTEXT", campaign, null,
 					Map.of("reference", board, "audience", "PLAYER", "level", 0, "detail", "SUMMARY"))));
 			assertPrivateDetailsAbsent(result(tools.render(campaign, board, Optional.of("PLAYER"), Optional.of(0),
-					Optional.empty(), Optional.of(false))));
+					Optional.empty(), Optional.of(false), null, null)));
 		}
 	}
 

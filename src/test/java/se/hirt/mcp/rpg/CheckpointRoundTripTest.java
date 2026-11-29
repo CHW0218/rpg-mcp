@@ -247,7 +247,8 @@ class CheckpointRoundTripTest {
 					"experience", "SURPRISE_ME", "rules", Map.of(), "continuation", "IRONMAN"));
 			String pc = (String) engine.characters()
 					.createDraft(op(), campaign,
-							TestCampaigns.map("name", "Solo", "species", "Dwarf", "class", "Fighter", "ability_scores",
+							TestCampaigns.map("name", "Solo", "species", "Dwarf", "class", "Fighter", "fighting_style",
+									"Defense", "weapon_mastery", TestCampaigns.MASTERY, "ability_scores",
 									TestCampaigns.map("STR", 15, "CON", 14, "DEX", 13, "WIS", 12, "INT", 10, "CHA", 8),
 									"background", "Criminal", "background_ability_scores",
 									TestCampaigns.map("DEX", 2, "CON", 1), "skills", List.of("Athletics", "Perception"),

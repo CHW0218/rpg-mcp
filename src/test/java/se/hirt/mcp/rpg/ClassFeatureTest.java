@@ -43,6 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static se.hirt.mcp.rpg.TestCampaigns.committedCampaign;
 import static se.hirt.mcp.rpg.TestCampaigns.engine;
+import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
+import static se.hirt.mcp.rpg.TestCampaigns.levelUpOwed;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.meleeZones;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
@@ -74,9 +76,10 @@ class ClassFeatureTest {
 			Map<String, Object> begun = engine.levelUps().begin(op(), campaign, rogue);
 			String t = (String) m(begun.get("transaction")).get("ref");
 			if (level == 1) {
-				engine.levelUps().update(op(), campaign, t, null,
-						map("class", "Rogue", "skills", List.of("Stealth", "Perception", "Deception", "Acrobatics")));
+				engine.levelUps().update(op(), campaign, t, null, map("class", "Rogue", "weapon_mastery",
+						MASTERY.subList(0, 2), "skills", List.of("Stealth", "Perception", "Deception", "Acrobatics")));
 			}
+			levelUpOwed(engine, campaign, t);
 			engine.levelUps().commit(op(), campaign, t, null);
 		}
 		return new String[] {campaign, rogue};

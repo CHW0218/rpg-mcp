@@ -149,7 +149,8 @@ class SrdCombatAndEquipmentTest {
 						"CHECKPOINT", "party", "SURPRISE_ME", "adventure",
 						map("premise", "x", "opening_location", "Road", "immediate_goal", "y")));
 		String pc = (String) engine.characters().createDraft(op(), campaign,
-				map("name", "Brakk", "species", "Orc", "class", "Fighter", "ability_scores",
+				map("name", "Brakk", "species", "Orc", "class", "Fighter", "fighting_style", "Great Weapon Fighting",
+						"weapon_mastery", MASTERY, "ability_scores",
 						map("STR", 15, "CON", 14, "DEX", 13, "WIS", 12, "INT", 10, "CHA", 8), "background", "Criminal",
 						"background_ability_scores", map("DEX", 2, "CON", 1), "skills",
 						List.of("Athletics", "Perception"), "personality", "Loud.", "starting_equipment", "C"),

@@ -99,7 +99,7 @@ public final class Tx {
 		return checkpointMarker;
 	}
 
-	List<Map<String, Object>> undoOps() {
+	public List<Map<String, Object>> undoOps() {
 		return undo;
 	}
 
