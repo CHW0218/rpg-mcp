@@ -135,39 +135,44 @@ public final class AccountService {
 		args.put("reason", reason);
 		return db.mutate(Database.Mutation.of("transfer_money", campaignId, operationId, "GM", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "transfer_money");
-			MoneyRef source = MoneyRef.resolve(tx, campaignId, from);
-			MoneyRef target = MoneyRef.resolve(tx, campaignId, to);
-			if (source.isWorld() && target.isWorld()) {
-				throw RpgException.invalidArgument("At least one side must be an account or a character.");
-			}
-			if (source.equals(target)) {
-				throw RpgException.invalidArgument("from and to are the same money bag.");
-			}
-			long cp = Money.parseCp(money);
-			if (cp <= 0) {
-				throw RpgException.invalidArgument("The amount must be positive.");
-			}
-			String sourceName = source.name(tx, campaignId);
-			String targetName = target.name(tx, campaignId);
-			source.adjust(tx, campaignId, -cp);
-			target.adjust(tx, campaignId, cp);
-			String summary = Money.format(cp)
-					+ (source.isWorld() ? " to " + targetName
-							: target.isWorld() ? " paid out of " + sourceName
-									: " from " + sourceName + " to " + targetName)
-					+ (reason == null || reason.isBlank() ? "." : ": " + reason);
-			long eventId = moneyFlowEvent(tx, campaignId, source, target, cp, summary,
-					cp >= 10 * Money.GP ? "NOTABLE" : "MINOR", null, null,
-					Map.of("reason", reason == null ? "" : reason));
-			var result = new LinkedHashMap<String, Object>();
-			result.put("from", source.toString());
-			result.put("to", target.toString());
-			result.put("money", Money.render(cp));
-			result.put("balances", balances(tx, campaignId, List.of(source, target)));
-			result.put("event", Ref.of(Ref.EVENT, eventId));
+			Map<String, Object> result = transfer(tx, campaignId, from, to, money, reason);
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
+	}
+
+	/** transfer_money in the caller's transaction. */
+	public static Map<String, Object> transfer(
+		Tx tx, long campaignId, Object from, Object to, Object money, String reason) {
+		MoneyRef source = MoneyRef.resolve(tx, campaignId, from);
+		MoneyRef target = MoneyRef.resolve(tx, campaignId, to);
+		if (source.isWorld() && target.isWorld()) {
+			throw RpgException.invalidArgument("At least one side must be an account or a character.");
+		}
+		if (source.equals(target)) {
+			throw RpgException.invalidArgument("from and to are the same money bag.");
+		}
+		long cp = Money.parseCp(money);
+		if (cp <= 0) {
+			throw RpgException.invalidArgument("The amount must be positive.");
+		}
+		String sourceName = source.name(tx, campaignId);
+		String targetName = target.name(tx, campaignId);
+		source.adjust(tx, campaignId, -cp);
+		target.adjust(tx, campaignId, cp);
+		String summary = Money.format(cp)
+				+ (source.isWorld() ? " to " + targetName
+						: target.isWorld() ? " paid out of " + sourceName : " from " + sourceName + " to " + targetName)
+				+ (reason == null || reason.isBlank() ? "." : ": " + reason);
+		long eventId = moneyFlowEvent(tx, campaignId, source, target, cp, summary,
+				cp >= 10 * Money.GP ? "NOTABLE" : "MINOR", null, null, Map.of("reason", reason == null ? "" : reason));
+		var result = new LinkedHashMap<String, Object>();
+		result.put("from", source.toString());
+		result.put("to", target.toString());
+		result.put("money", Money.render(cp));
+		result.put("balances", balances(tx, campaignId, List.of(source, target)));
+		result.put("event", Ref.of(Ref.EVENT, eventId));
+		return result;
 	}
 
 	// ── get_accounts ───────────────────────────────────────────────────

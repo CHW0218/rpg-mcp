@@ -61,13 +61,15 @@ class LoreAnswerTest {
 		try (Engine engine = engine(tempDb("lore-answer-open"))) {
 			String campaign = at(engine);
 			Province town = Found.IT.it().town();
-			String quest = (String) act(engine, campaign, Map.of("deed", "take", "lead", bandits(town))).get("quest");
+			String id = bandits(town);
+			act(engine, campaign, Map.of("deed", "promise", "to", "reeve", "what", id, "judged", "willing"));
 			assertTrue(lines(now(world(engine).world("VIEW", campaign, null, Map.of())).get("open")).stream()
-					.anyMatch(l -> l.contains(": to be dealt with") && l.endsWith("(" + quest + ")")));
-			Map<?, ?> resolved = now(world(engine).world("ACT", campaign, op(),
-					Map.of("deed", "resolve", "quest", quest, "how", "fought")));
-			assertTrue(lines(resolved.get("open")).stream()
-					.anyMatch(l -> l.contains(": report to ") && l.contains(" at " + town.name)), resolved.toString());
+					.anyMatch(l -> l.contains(" is promised " + id)));
+			go(engine, campaign, LoreBindTest.outside(engine, campaign, Found.IT.world(), town));
+			Map<?, ?> done = now(
+					world(engine).world("ACT", campaign, op(), Map.of("deed", "harm", "to", id, "how", "fought")));
+			assertTrue(lines(done.get("open")).stream()
+					.anyMatch(l -> l.contains(" owes the band ") && l.contains(" for " + id)), done.toString());
 		}
 	}
 
@@ -171,28 +173,21 @@ class LoreAnswerTest {
 		}
 	}
 
+	/**
+	 * Code design kernel, B3: the state shows what is so, never a list of calls; its roads are
+	 * taken as written.
+	 */
 	@Test
-	void everythingTheStateOffersIsAcceptedAsWritten() throws Exception {
+	void theStateShowsNounsAndItsRoadsAreTakenAsWritten() throws Exception {
 		try (Engine engine = engine(tempDb("lore-answer-can"))) {
 			String campaign = at(engine);
-			List<String> can = lines(now(world(engine).world("VIEW", campaign, null, Map.of())).get("can"));
-			assertTrue(can.getLast().startsWith("go: "), can.toString());
-			for (String line : can) {
-				String verb = line.substring(0, line.indexOf(": ")), rest = line.substring(verb.length() + 2);
-				ToolResponse answer = switch (verb) {
-				case "take" -> world(engine).world("ACT", campaign, op(),
-						Map.of("deed", "take", "lead", rest.substring(rest.lastIndexOf('(') + 1, rest.length() - 1)));
-				case "meet" -> world(engine).world("ACT", campaign, op(), Map.of("deed", "meet", "person", rest));
-				case "go" -> {
-					LivingWorldTools travel = new LivingWorldTools();
-					travel.engine = engine;
-					yield travel.worldTravel("MOVE_PARTY", campaign, op(),
-							Map.of("to", rest.substring(rest.indexOf('(') + 1, rest.indexOf(')'))));
-				}
-				default -> fail("Unknown offer: " + line);
-				};
-				ok(answer);
-			}
+			Map<?, ?> now = now(world(engine).world("VIEW", campaign, null, Map.of()));
+			assertNull(now.get("can"), now.toString());
+			String road = lines(now.get("roads")).getFirst();
+			LivingWorldTools travel = new LivingWorldTools();
+			travel.engine = engine;
+			ok(travel.worldTravel("MOVE_PARTY", campaign, op(),
+					Map.of("to", road.substring(road.indexOf('(') + 1, road.indexOf(')')))));
 		}
 	}
 

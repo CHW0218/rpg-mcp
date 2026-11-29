@@ -558,83 +558,93 @@ public final class ContentService {
 		String prov = provenance == null || provenance.isBlank() ? "GM" : provenance.toUpperCase();
 		return db.mutate(Database.Mutation.of("define_content", campaignId, operationId, prov, args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "define_content");
-			String k = kind == null || kind.isBlank() ? "ITEM" : kind.toUpperCase();
-			if (name == null || name.isBlank()) {
-				throw RpgException.invalidArgument("A name is required.");
-			}
-			if (k.equals("BACKGROUND")) {
-				return defineBackground(tx, campaign, campaignId, name, symbolicId, description, properties, tags,
-						prov);
-			}
-			if (!k.equals("ITEM")) {
-				throw RpgException.capabilityUnavailable(
-						"Only ITEM and BACKGROUND custom content are supported in this milestone.");
-			}
-			String type = itemType == null || itemType.isBlank() ? "GEAR" : itemType.toUpperCase();
-			if (!ITEM_TYPES.contains(type)) {
-				throw RpgException
-						.invalidArgument("item_type must be one of " + ITEM_TYPES.stream().sorted().toList() + ".");
-			}
-			if (Set.of("WEAPON", "ARMOR", "SHIELD", "PACK").contains(type)) {
-				throw RpgException.capabilityUnavailable("Custom " + type
-						+ " definitions need mechanical schemas that arrive with the encounter milestone; use GEAR/VALUABLE/CONSUMABLE/DOCUMENT/OTHER for now.");
-			}
-			requireItemNameAvailable(tx, campaignId, name);
-			String symbolic = null;
-			if (symbolicId != null && !symbolicId.isBlank()) {
-				symbolic = symbolicId.trim();
-				if (!symbolic.matches("custom:[a-z]+/[a-z0-9][a-z0-9-]*")) {
-					throw RpgException
-							.invalidArgument("symbolic_id must look like 'custom:item/bellhaven-broadsheet'.");
-				}
-				if (tx.count("SELECT COUNT(*) FROM custom_content WHERE campaign_id = ? AND symbolic_id = ?",
-						campaignId, symbolic) > 0) {
-					throw RpgException.conflict("symbolic_id '" + symbolic + "' already exists in this campaign.");
-				}
-			}
-			long costCp = cost == null ? 0 : Money.parseCp(cost);
-			double lb = weightLb == null ? 0 : weightLb;
-			if (lb < 0) {
-				throw RpgException.invalidArgument("weight_lb cannot be negative.");
-			}
-			var payload = new LinkedHashMap<String, Object>();
-			payload.put("type", type);
-			payload.put("cost_cp", costCp);
-			payload.put("weight_lb", lb);
-			if (description != null && !description.isBlank()) {
-				payload.put("description", description.trim());
-			}
-			if (properties != null) {
-				for (var e : properties.entrySet()) {
-					if (!Set.of("type", "cost_cp", "weight_lb", "symbolic_id").contains(e.getKey())) {
-						payload.put(e.getKey(), e.getValue());
-					}
-				}
-			}
-			var cols = new LinkedHashMap<String, Object>();
-			cols.put("campaign_id", campaignId);
-			cols.put("kind", k);
-			cols.put("symbolic_id", symbolic);
-			cols.put("name", name.trim());
-			cols.put("payload_json", Json.write(payload));
-			cols.put("cost_cp", costCp);
-			cols.put("weight_g", Derived.gramsFromLb(lb));
-			cols.put("tags_json", tags == null ? null : Json.write(tags));
-			cols.put("license_json", Json.write(Map.of("license", "campaign-owned", "provenance", prov)));
-			cols.put("provenance", prov);
-			cols.put("revision", 0);
-			cols.put("created_at", Instant.now().toString());
-			long id = tx.insert("custom_content", cols);
-			tx.touched(Ref.of(Ref.CONTENT, id), 0);
-			var result = new LinkedHashMap<String, Object>();
-			result.put("content", Ref.of(Ref.CONTENT, id));
-			result.put("symbolic_id", symbolic);
-			result.put("definition", fromCustomRow(tx.get("custom_content", id)).summary());
-			result.put("note",
-					"Defining content grants it to nobody; use inventory:TRADE, inventory:GRANT_LOOT or inventory:TRANSFER_ITEM to put it into play.");
+			var result = new java.util.LinkedHashMap<String, Object>(define(tx, rules, campaign, campaignId, kind, name,
+					symbolicId, description, itemType, cost, weightLb, properties, tags, provenance));
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
+	}
+
+	/** define_content in the caller's transaction. */
+	public static Map<String, Object> define(
+		Tx tx, se.hirt.mcp.rpg.content.RulesData rules, Row campaign, long campaignId, String kind, String name,
+		String symbolicId, String description, String itemType, Object cost, Double weightLb,
+		Map<String, Object> properties, List<String> tags, String provenance) {
+		String prov = provenance == null || provenance.isBlank() ? "GM" : provenance.toUpperCase();
+		String k = kind == null || kind.isBlank() ? "ITEM" : kind.toUpperCase();
+		if (name == null || name.isBlank()) {
+			throw RpgException.invalidArgument("A name is required.");
+		}
+		if (k.equals("BACKGROUND")) {
+			return defineBackground(tx, rules, campaign, campaignId, name, symbolicId, description, properties, tags,
+					prov);
+		}
+		if (!k.equals("ITEM")) {
+			throw RpgException
+					.capabilityUnavailable("Only ITEM and BACKGROUND custom content are supported in this milestone.");
+		}
+		String type = itemType == null || itemType.isBlank() ? "GEAR" : itemType.toUpperCase();
+		if (!ITEM_TYPES.contains(type)) {
+			throw RpgException
+					.invalidArgument("item_type must be one of " + ITEM_TYPES.stream().sorted().toList() + ".");
+		}
+		if (Set.of("WEAPON", "ARMOR", "SHIELD", "PACK").contains(type)) {
+			throw RpgException.capabilityUnavailable("Custom " + type
+					+ " definitions need mechanical schemas that arrive with the encounter milestone; use GEAR/VALUABLE/CONSUMABLE/DOCUMENT/OTHER for now.");
+		}
+		requireItemNameAvailable(tx, campaignId, name);
+		String symbolic = null;
+		if (symbolicId != null && !symbolicId.isBlank()) {
+			symbolic = symbolicId.trim();
+			if (!symbolic.matches("custom:[a-z]+/[a-z0-9][a-z0-9-]*")) {
+				throw RpgException.invalidArgument("symbolic_id must look like 'custom:item/bellhaven-broadsheet'.");
+			}
+			if (tx.count("SELECT COUNT(*) FROM custom_content WHERE campaign_id = ? AND symbolic_id = ?", campaignId,
+					symbolic) > 0) {
+				throw RpgException.conflict("symbolic_id '" + symbolic + "' already exists in this campaign.");
+			}
+		}
+		long costCp = cost == null ? 0 : Money.parseCp(cost);
+		double lb = weightLb == null ? 0 : weightLb;
+		if (lb < 0) {
+			throw RpgException.invalidArgument("weight_lb cannot be negative.");
+		}
+		var payload = new LinkedHashMap<String, Object>();
+		payload.put("type", type);
+		payload.put("cost_cp", costCp);
+		payload.put("weight_lb", lb);
+		if (description != null && !description.isBlank()) {
+			payload.put("description", description.trim());
+		}
+		if (properties != null) {
+			for (var e : properties.entrySet()) {
+				if (!Set.of("type", "cost_cp", "weight_lb", "symbolic_id").contains(e.getKey())) {
+					payload.put(e.getKey(), e.getValue());
+				}
+			}
+		}
+		var cols = new LinkedHashMap<String, Object>();
+		cols.put("campaign_id", campaignId);
+		cols.put("kind", k);
+		cols.put("symbolic_id", symbolic);
+		cols.put("name", name.trim());
+		cols.put("payload_json", Json.write(payload));
+		cols.put("cost_cp", costCp);
+		cols.put("weight_g", Derived.gramsFromLb(lb));
+		cols.put("tags_json", tags == null ? null : Json.write(tags));
+		cols.put("license_json", Json.write(Map.of("license", "campaign-owned", "provenance", prov)));
+		cols.put("provenance", prov);
+		cols.put("revision", 0);
+		cols.put("created_at", Instant.now().toString());
+		long id = tx.insert("custom_content", cols);
+		tx.touched(Ref.of(Ref.CONTENT, id), 0);
+		var result = new LinkedHashMap<String, Object>();
+		result.put("content", Ref.of(Ref.CONTENT, id));
+		result.put("symbolic_id", symbolic);
+		result.put("definition", fromCustomRow(tx.get("custom_content", id)).summary());
+		result.put("note",
+				"Defining content grants it to nobody; use inventory:TRADE, inventory:GRANT_LOOT or inventory:TRANSFER_ITEM to put it into play.");
+		return result;
 	}
 
 	/**
@@ -644,8 +654,8 @@ public final class ContentService {
 	 * so it behaves exactly like an SRD background wherever one is chosen (RULES_ENGINE.md §8).
 	 */
 	@SuppressWarnings("unchecked")
-	private Map<String, Object> defineBackground(
-		Tx tx, Row campaign, long campaignId, String name, String symbolicId, String description,
+	private static Map<String, Object> defineBackground(
+		Tx tx, RulesData rules, Row campaign, long campaignId, String name, String symbolicId, String description,
 		Map<String, Object> properties, List<String> tags, String prov) {
 		Map<String, Object> props = properties == null ? Map.of() : properties;
 		var payload = new LinkedHashMap<String, Object>();

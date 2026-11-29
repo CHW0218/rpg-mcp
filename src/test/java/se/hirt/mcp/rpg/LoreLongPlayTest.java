@@ -33,36 +33,20 @@ class LoreLongPlayTest {
 		try (Engine engine = engine(tempDb("lore-wall-again"))) {
 			String campaign = campaign(engine, found.seed(), town.name);
 			advanceMonths(engine, campaign, found.months());
-			String wall = "arms:p" + town.id + ":wall", realm = found.world().realm(town.owner).name;
-			Map<?, ?> first = served(engine, campaign, wall, null);
-			assertEquals(first.get("owed"), first.get("gp"));
-			// The second taking is owed its own week, not the first's less what the first was paid.
-			Map<?, ?> second = served(engine, campaign, wall, realm);
-			assertEquals(List.of(0, first.get("owed")), List.of(second.get("gp"), second.get("owed")));
-			// Work done and only owed for does not stop a new taking; what it is owed stays its own.
-			String third = (String) act(engine, campaign, Map.of("deed", "take", "lead", wall)).get("quest");
-			assertNotEquals(second.get("quest"), third);
-			assertEquals(first.get("owed"),
-					((Map<?, ?>) act(engine, campaign, Map.of("deed", "claim", "quest", second.get("quest")))
-							.get("pay")).get("owed"));
+			String wall = "arms:p" + town.id + ":wall";
+			long start = LoreBindTest.purse(engine, campaign);
+			act(engine, campaign, Map.of("deed", "promise", "to", "captain", "what", wall, "judged", "willing"));
+			LoreSecondNowTest.rest(engine, campaign, WEEK);
+			long week = LoreBindTest.purse(engine, campaign) - start;
+			assertTrue(week > 0);
+			// The wage stops with the word broken, and a wall promised again is paid its own days.
+			act(engine, campaign, Map.of("deed", "promise", "to", "captain", "what", wall, "terms", "break"));
+			LoreSecondNowTest.rest(engine, campaign, WEEK);
+			assertEquals(start + week, LoreBindTest.purse(engine, campaign));
+			act(engine, campaign, Map.of("deed", "promise", "to", "captain", "what", wall, "judged", "willing"));
+			LoreSecondNowTest.rest(engine, campaign, WEEK);
+			assertEquals(start + 2 * week, LoreBindTest.purse(engine, campaign));
 		}
-	}
-
-	/**
-	 * Takes the wall, serves a week, empties the treasury of {@code robbed} if named, and claims:
-	 * the claim's pay, with the quest.
-	 */
-	private static Map<?, ?> served(Engine engine, String campaign, String wall, String robbed) {
-		String quest = (String) act(engine, campaign, Map.of("deed", "take", "lead", wall)).get("quest");
-		LoreSecondNowTest.rest(engine, campaign, WEEK);
-		while (robbed != null && treasury(engine, campaign, robbed) > 0) {
-			act(engine, campaign, Map.of("deed", "rob", "realm", robbed, "seen", false, "coin",
-					Math.min(500, treasury(engine, campaign, robbed))));
-		}
-		Map<String, Object> pay = new java.util.HashMap<>(
-				(Map<String, Object>) act(engine, campaign, Map.of("deed", "claim", "quest", quest)).get("pay"));
-		pay.put("quest", quest);
-		return pay;
 	}
 
 	@Test

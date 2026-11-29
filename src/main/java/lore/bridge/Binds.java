@@ -2,7 +2,6 @@ package lore.bridge;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -12,7 +11,6 @@ import lore.strategic.model.World;
 import se.hirt.mcp.rpg.campaign.SetupDraft;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
-import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.protocol.RpgException;
 import se.hirt.mcp.rpg.protocol.Violation;
@@ -23,13 +21,14 @@ import se.hirt.mcp.rpg.protocol.Violation;
  */
 final class Binds {
 	/**
-	 * LOCAL: a local person met, by office, town and since when (code design stage 6, section 2).
+	 * WORK: work promised, to its quest; LOCAL: a local person met, by office, town and since when
+	 * (code design stage 6, section 2); FOE: one of a den's foes, by the den's key and number.
 	 */
 	enum Kind {
-		WORK, PERSON, REALM, LOCAL
+		WORK, PERSON, REALM, LOCAL, FOE
 	}
 
-	/** {@code engineRef} is null for work done unasked; {@code state} is the kind's own. */
+	/** {@code state} is a person's office or a realm's line. */
 	record Bind(long id, Kind kind, String engineRef, String worldRef, String state, long revision) {
 	}
 
@@ -43,66 +42,21 @@ final class Binds {
 				.stream().map(Binds::of).toList();
 	}
 
-	static Bind byId(Tx tx, long id) {
-		return of(tx.get("lore_bind", id));
-	}
-
 	/** The bind of an engine thing, or null. */
 	static Bind byEngine(Tx tx, long cid, String engineRef) {
 		return tx.queryOne("SELECT * FROM lore_bind WHERE campaign_id = ? AND engine_ref = ?", cid, engineRef)
 				.map(Binds::of).orElse(null);
 	}
 
-	/** Work taken takes on the deeds done on its want while none was taken: terms agreed first. */
 	static long insert(Tx tx, long cid, Kind kind, String engineRef, String worldRef, String state) {
-		var cols = new java.util.HashMap<String, Object>(
-				Map.of("campaign_id", cid, "kind", kind.name(), "world_ref", worldRef, "state", state));
-		cols.put("engine_ref", engineRef);
-		long id = tx.insert("lore_bind", cols);
-		for (Row r : kind == Kind.WORK ? tx.query("SELECT * FROM lore_deed WHERE campaign_id = ?", cid)
-				: List.<Row> of()) {
-			Map<String, Object> p = new java.util.LinkedHashMap<>(r.map("payload_json"));
-			if (worldRef.equals(p.get("want")) && p.get("bind") instanceof Number n && n.longValue() == 0) {
-				p.put("bind", id);
-				tx.update("lore_deed", r.id(),
-						Map.of("payload_json", Json.write(p), "revision", r.lng("revision") + 1));
-			}
-		}
-		return id;
+		return tx.insert("lore_bind", Map.of("campaign_id", cid, "kind", kind.name(), "world_ref", worldRef, "state",
+				state, "engine_ref", engineRef));
 	}
 
-	/** The open taking of the want, which a deed on it is done on; 0 while none is taken. */
-	static long taking(Tx tx, long cid, String want) {
-		return all(tx, cid, Kind.WORK).stream()
-				.filter(b -> b.worldRef.equals(want) && b.state.equals(Work.State.TAKEN.name())).mapToLong(Bind::id)
-				.max().orElse(0);
-	}
-
-	/**
-	 * The deeds done on one taking of a want, so that two takings of the same want, one after the
-	 * other, do not share an advance or a claim: those written for it; and, of rows from before
-	 * deeds named their taking, those from the day it was taken to the day the next one was.
-	 */
-	static List<Deeds.Deed> deeds(Tx tx, long cid, Bind b) {
-		List<Bind> takings = all(tx, cid, Kind.WORK).stream().filter(t -> t.worldRef.equals(b.worldRef))
-				.sorted(Comparator.comparingLong(t -> taken(tx, t))).toList();
-		List<Deeds.Deed> out = new ArrayList<>();
-		for (Row r : tx.query("SELECT * FROM lore_deed WHERE campaign_id = ? ORDER BY month, seq", cid)) {
-			Deeds.Deed d = Deeds.of(r);
-			long at = WorldStore.minute(d.month(), d.day());
-			if (b.worldRef.equals(d.want()) && (r.map("payload_json").get("bind") instanceof Number n
-					? n.longValue() == b.id
-					: b.equals(takings.stream().filter(t -> taken(tx, t) <= at).reduce((x, y) -> y).orElse(null)))) {
-				out.add(d);
-			}
-		}
-		return out;
-	}
-
-	/** The first minute of the day the work was taken; work done unasked, before all. */
-	private static long taken(Tx tx, Bind b) {
-		return b.engineRef == null ? Long.MIN_VALUE : tx.get("quest", Ref.id(b.engineRef, "quest")).lng("game_seq")
-				/ WorldStore.MINUTES_PER_DAY * WorldStore.MINUTES_PER_DAY;
+	/** The bind of a thing of the world, or null. */
+	static Bind of(Tx tx, long cid, String worldRef) {
+		return tx.queryOne("SELECT * FROM lore_bind WHERE campaign_id = ? AND world_ref = ? ORDER BY id DESC LIMIT 1",
+				cid, worldRef).map(Binds::of).orElse(null);
 	}
 
 	static void state(Tx tx, Bind b, String state) {
@@ -146,10 +100,10 @@ final class Binds {
 		for (Kind kind : Kind.values()) {
 			for (Bind b : all(tx, cid, kind)) {
 				bound.add(String.valueOf(b.engineRef));
-				Row q = kind == Kind.WORK && b.engineRef != null ? tx.get("quest", Ref.id(b.engineRef, "quest")) : null;
-				if (q != null && q.str("status").equals("COMPLETED") && !b.state.equals(Work.State.DONE.name())) {
-					out.add(b.engineRef + " is completed but its work on " + b.worldRef + " is " + b.state.toLowerCase()
-							+ ".");
+				Row q = kind == Kind.WORK ? tx.get("quest", Ref.id(b.engineRef, "quest")) : null;
+				if (q != null && q.str("status").equals("COMPLETED") && Promises.of(tx, cid).stream()
+						.anyMatch(x -> x.quest().equals(b.engineRef) && x.doneAt() == World.NONE)) {
+					out.add(b.engineRef + " is completed but its work on " + b.worldRef + " is not done.");
 				}
 			}
 		}
@@ -190,7 +144,7 @@ final class Binds {
 		}
 		if (characterName != null && WorldStore.world(tx, cid).persons.stream()
 				.anyMatch(p -> p.alive && p.name.equalsIgnoreCase(characterName))) {
-			throw RpgException.notAllowed(characterName + " is a person of the world: world:ACT {deed: meet, person: \""
+			throw RpgException.notAllowed(characterName + " is a person of the world: world:ACT {deed: meet, to: \""
 					+ characterName + "\"} makes the character.");
 		}
 	}

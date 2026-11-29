@@ -47,11 +47,10 @@ class LoreRenownTest {
 				assertTrue(
 						lines(want.get("others")).stream().anyMatch(o -> o.matches(company + ", idle \\d days away")),
 						want.toString());
-				String quest = (String) act(engine, campaign, Map.of("deed", "take", "lead", lead)).get("quest");
+				act(engine, campaign, Map.of("deed", "promise", "to", "reeve", "what", lead, "judged", "willing"));
 				advanceMonths(engine, campaign, 1);
-				assertEquals("Overtaken: " + month(engine, campaign, end.month()) + ": " + ChronicleText.of(w, end),
-						engine.db().read(tx -> se.hirt.mcp.rpg.narrative.NarrativeService
-								.questView(tx.get("quest", Ref.id(quest, "quest")))).get("summary"));
+				assertTrue(lines(LoreAnswerTest.now(tools(engine).world("VIEW", campaign, null, Map.of())).get("open"))
+						.contains(lead + ": done by others; nothing is owed"));
 				assertTrue(ChronicleText.of(w, end).startsWith(company + " "));
 				return;
 			}
@@ -86,8 +85,7 @@ class LoreRenownTest {
 			assertTrue(lines(now.get("here")).contains(captain + ", captain of " + c.name), now.toString());
 			Map<String, Object> who = Map.of("of", "person", "who", captain);
 			assertEquals(List.of(), view(engine, campaign, who).get("between_us"));
-			act(engine, campaign,
-					Map.of("deed", "resolve", "lead", "safety:p" + t.id + ":clear-p" + t.id, "how", "fought"));
+			act(engine, campaign, Map.of("deed", "harm", "to", "safety:p" + t.id + ":clear-p" + t.id, "how", "fought"));
 			List<String> between = lines(view(engine, campaign, who).get("between_us"));
 			assertEquals(1, between.size(), between.toString());
 			assertTrue(
@@ -139,18 +137,18 @@ class LoreRenownTest {
 					List.of(want.get("ends_by"), want.get("weight"), want.get("cause")));
 			assertEquals("strangers", view(engine, campaign, panel).get("calls_you"));
 
-			act(engine, campaign, Map.of("deed", "resolve", "lead",
-					"delve:p" + relic.site().province() + ":e" + relic.site().cause(), "how", "searched"));
-			Map<String, Object> sale = act(engine, campaign, Map.of("deed", "sell", "find", relic.id(), "to", to));
-			assertEquals(want.get("pay"), ((Map<?, ?>) sale.get("pay")).get("gp"));
-			assertEquals(w.realm(w.provinces[home.id].owner).name + ": +10", sale.get("standing"));
-			assertTrue(((String) sale.get("chronicle")).contains(" brought " + name + " home to " + to + ", "),
+			go(engine, campaign, (String) site.get("ref"));
+			act(engine, campaign, Map.of("deed", "take", "to", site.get("ref"), "how", "searched"));
+			go(engine, campaign, ref(engine, campaign, "p" + home.id + "/town"));
+			long purse = LoreBindTest.purse(engine, campaign);
+			Map<String, Object> sale = act(engine, campaign, Map.of("deed", "give", "to", to, "what", relic.id()));
+			assertEquals(purse + ((Integer) want.get("pay")) * 100L, LoreBindTest.purse(engine, campaign));
+			assertTrue(lines(sale.get("events")).getFirst().contains(" brought " + relic.what() + " to " + to + ", "),
 					sale.toString());
-			String again = LoreAnswerTest.error(
-					tools(engine).world("ACT", campaign, op(), Map.of("deed", "sell", "find", relic.id(), "to", to)));
-			assertTrue(again.startsWith("No match for find \"" + relic.id() + "\""), again);
+			assertEquals("nothing came of it",
+					act(engine, campaign, Map.of("deed", "give", "to", to, "what", relic.id())).get("did"));
 			String called = (String) view(engine, campaign, panel).get("calls_you");
-			assertTrue(called.startsWith("the band that brought " + name + " home to " + to), called);
+			assertTrue(called.startsWith("the band that brought " + name), called);
 			assertEquals("strangers", view(engine, campaign, Map.of("of", "person", "role", "reeve", "place", far.name))
 					.get("calls_you"));
 		}

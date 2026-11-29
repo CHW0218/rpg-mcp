@@ -151,10 +151,10 @@ class LoreKnowTest {
 			String deed = day(engine, campaign, w.month, 0) + ": A band led by Solo slew "
 					+ w.person(found.it()[0]).name + ".";
 			moveTo(engine, campaign, r.capital);
-			act(engine, campaign, Map.of("deed", "tell", "to", "reeve", "about", deed));
+			act(engine, campaign, Map.of("deed", "tell", "to", "reeve", "what", deed));
 			assertTrue(about(engine, campaign, Map.of("of", "person", "role", "reeve"), w.provinces[found.it()[1]].name)
-					// Knowledge.java:98 still names what was told by its month, not the deed's day.
-					.contains("told: " + month(engine, campaign, w.month) + deed.substring(deed.indexOf(':'))));
+					// A deed told is dated by its own day.
+					.contains("told: " + deed));
 			assertEquals(-10, view(engine, campaign, realm).get("standing"));
 			assertARebuildMatches(engine, campaign);
 		}
@@ -187,9 +187,9 @@ class LoreKnowTest {
 		World w = found.world();
 		String campaign = campaign(engine, found.seed(), w.provinces[found.it()[1]].name);
 		advanceMonths(engine, campaign, found.months());
-		act(engine, campaign, seen
-				? Map.of("deed", "slay", "person", w.person(found.it()[0]).name, "seen", true, "known_as", "company")
-				: Map.of("deed", "slay", "person", w.person(found.it()[0]).name, "seen", false));
+		act(engine, campaign,
+				seen ? Map.of("deed", "harm", "to", w.person(found.it()[0]).name, "seen", true, "known_as", "company")
+						: Map.of("deed", "harm", "to", w.person(found.it()[0]).name, "seen", false));
 		return campaign;
 	}
 

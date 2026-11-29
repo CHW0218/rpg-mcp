@@ -70,7 +70,7 @@ class LoreBridgeTest {
 
 			List<String> expected = new ArrayList<>();
 			for (Event e : w.log.events()) {
-				if (e.month() >= HISTORY_MONTHS && !e.minor()) {
+				if (e.month() >= HISTORY_MONTHS && !e.minor() && e.circle() != Event.Circle.CLOSED) {
 					expected.add(line(engine, campaign, w, e));
 				}
 			}

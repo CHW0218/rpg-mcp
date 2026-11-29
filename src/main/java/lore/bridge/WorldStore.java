@@ -11,6 +11,7 @@ import lore.strategic.kernel.Schedule;
 import lore.strategic.model.Event;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
+import se.hirt.mcp.rpg.ledger.LedgerService;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Json;
@@ -150,37 +151,43 @@ final class WorldStore {
 		return first;
 	}
 
-	/** As below, on the taking of its want that is open, if any. */
-	static void act(Tx tx, long cid, Deeds.Deed deed) {
-		act(tx, cid, deed, Binds.taking(tx, cid, deed.want()));
-	}
-
 	/**
 	 * Applies a deed to the world in its current month and writes its row (code design stage 3,
-	 * section 3), done on the taking {@code bind} of its want, or 0.
+	 * section 3); returns the event it logged, or NONE.
 	 */
-	static void act(Tx tx, long cid, Deeds.Deed deed, long bind) {
+	static int act(Tx tx, long cid, Deeds.Deed deed) {
 		Row row = row(tx, cid);
 		Cached c = cached(tx, cid, row);
 		CACHE.remove(cid);
-		c.ledger.deed(c.world, deed, Deeds.apply(c.world, deed));
-		write(tx, cid, deed, bind);
+		int event = Deeds.apply(c.world, deed);
+		c.ledger.deed(c.world, deed, event);
+		write(tx, cid, deed);
 		String hash = c.world.log.hash();
 		long revision = row.lng("revision") + 1;
 		tx.update("lore_world", row.id(), Map.of("log_hash", hash, "revision", revision));
 		CACHE.put(cid, c.with(c.months, hash, revision));
+		if (event != World.NONE) {
+			// The deed in the engine's own memory (code design kernel, A0), as its doer knows it.
+			long pc = Kernel.pc(tx, cid).id();
+			LedgerService.append(tx, cid,
+					new LedgerService.EventSpec("WORLD_DEED", Dates.line(c.world, c.world.log.events().get(event)),
+							List.of(pc), deed.band() ? "NOTABLE" : "MINOR", "PARTY_KNOWN", "MECHANICAL_CONSEQUENCE",
+							null, tx.get("character", pc).lng("location_id"), null, Map.of("world_event", event)));
+		}
+		return event;
 	}
 
 	/** A deed's row; Deeds.rows reads it back. */
-	private static void write(Tx tx, long cid, Deeds.Deed d, long bind) {
+	private static void write(Tx tx, long cid, Deeds.Deed d) {
 		long seq = tx.count("SELECT COUNT(*) FROM lore_deed WHERE campaign_id = ? AND month = ?", cid, d.month()) + 1;
-		var payload = new LinkedHashMap<String, Object>(Map.of("day", d.day(), "target", d.target(), "amount",
-				d.amount(), "realm", d.realm(), "standing", d.standing(), "who", d.who()));
-		payload.put("reason", d.reason());
-		payload.put("trouble", d.trouble() == null ? null : d.trouble().name());
-		payload.put("seen", d.seen().name());
-		payload.put("want", d.want());
-		payload.put("bind", bind);
+		var payload = new LinkedHashMap<String, Object>(
+				Map.of("day", d.day(), "coin", d.coin(), "amount", d.amount(), "place", d.place(), "realm", d.realm(),
+						"standing", d.standing(), "who", d.who(), "seen", d.seen().name()));
+		payload.put("doer", d.doer());
+		payload.put("to", d.to());
+		payload.put("what", d.what());
+		payload.put("how", d.how());
+		payload.put("text", d.text());
 		tx.insert("lore_deed", Map.of("campaign_id", cid, "month", d.month(), "seq", seq, "kind", d.kind().name(),
 				"payload_json", Json.write(payload)));
 	}
@@ -225,7 +232,8 @@ final class WorldStore {
 			}
 			for (; next < deeds.size() && deeds.get(next).month() == w.month; next++) {
 				try {
-					ledger.deed(w, deeds.get(next), Deeds.apply(w, deeds.get(next)));
+					int event = Deeds.apply(w, deeds.get(next));
+					ledger.deed(w, deeds.get(next), event);
 				} catch (RuntimeException e) {
 					unfit = true; // the rules changed under this campaign: the deed no longer fits its world
 				}

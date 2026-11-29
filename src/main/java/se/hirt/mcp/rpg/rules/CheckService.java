@@ -91,203 +91,208 @@ public final class CheckService {
 		args.put("reason", reason);
 		return db.mutate(Database.Mutation.of("resolve_check", campaignId, operationId, "GM", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "resolve_check");
-			Row actor = activeCharacter(tx, campaignId, actorRef);
-			String k = kind == null ? "ABILITY_CHECK" : kind.toUpperCase();
-			if (!k.equals("ABILITY_CHECK") && !k.equals("SKILL_CHECK") && !k.equals("SAVING_THROW")) {
-				throw RpgException.invalidArgument("kind must be ABILITY_CHECK, SKILL_CHECK or SAVING_THROW.");
-			}
-			if (difficulty != null && (difficulty < 1 || difficulty > 40)) {
-				throw RpgException.invalidArgument("difficulty (DC) must be between 1 and 40.");
-			}
-			String advantage = advantageText == null || advantageText.isBlank() ? "NONE" : advantageText.toUpperCase();
-			if (!advantage.equals("NONE") && !advantage.equals("ADVANTAGE") && !advantage.equals("DISADVANTAGE")) {
-				throw RpgException.invalidArgument("advantage must be NONE, ADVANTAGE or DISADVANTAGE.");
-			}
-
-			Ability ability;
-			RulesData.Definition skill = null;
-			boolean proficient;
-			int proficiencies = 1;
-			if (k.equals("SKILL_CHECK")) {
-				skill = rules.resolve("SKILL", skillText)
-						.orElseThrow(() -> RpgException
-								.invalidArgument(
-										"A known skill is required for a SKILL_CHECK; got '" + skillText + "'.")
-								.withDetail("did_you_mean", rules.near("SKILL", skillText)));
-				ability = abilityText == null || abilityText.isBlank()
-						? Ability.parse((String) skill.payload().get("ability")) : Ability.parse(abilityText);
-				proficiencies = se.hirt.mcp.rpg.character.Expertise.proficiencies(tx, actor.id(), skill.id());
-				proficient = proficiencies > 0;
-			} else {
-				ability = Ability.parse(abilityText);
-				proficient = k.equals("SAVING_THROW") && tx.count(
-						"SELECT COUNT(*) FROM character_trait WHERE character_id = ? AND kind = 'SAVE' AND content_ref = ?",
-						actor.id(), ability.name()) > 0;
-			}
-			RulesData.Definition tool = null;
-			boolean toolProficient = false;
-			// Engine-side sources of Advantage and Disadvantage; the GM's declaration and the actor's conditions join
-			// them in one decision below.
-			boolean toolAdvantage = false;
-			var engineSources = new ArrayList<String>();
-			if (toolText != null && !toolText.isBlank()) {
-				if (k.equals("SAVING_THROW")) {
-					throw RpgException.invalidArgument("A tool does not apply to a saving throw.");
-				}
-				tool = rules.resolve("ITEM", toolText)
-						.filter(d -> "TOOL".equals(String.valueOf(d.payload().get("type"))))
-						.orElseThrow(() -> RpgException.invalidArgument(
-								"Unknown tool '" + toolText + "'; see rules:DEFINITIONS item_type TOOL."));
-				toolProficient = tx.count(
-						"SELECT COUNT(*) FROM character_trait WHERE character_id = ? AND kind = 'PROFICIENCY' AND content_ref = ?",
-						actor.id(), tool.id()) > 0;
-				if (k.equals("SKILL_CHECK")) {
-					// SRD 5.2.1 "Tools and Skills Together": proficiency in both the skill and the tool gives
-					// advantage; the skill's proficiency bonus is already in the modifier.
-					if (proficient && toolProficient) {
-						toolAdvantage = true;
-						engineSources
-								.add("proficient in both " + skill.name() + " and " + tool.name() + " (Advantage)");
-					}
-				} else {
-					// An ability check made with a tool: the tool proficiency is the proficiency.
-					proficient = toolProficient;
-				}
-			}
-			Integer score = actor.integer(ability.column());
-			if (score == null) {
-				throw RpgException.invalidArgument(actor.str("name") + " has no " + ability.fullName() + " score.");
-			}
-			// Untrained armor: "Disadvantage on any D20 Test that involves Strength or Dexterity" (SRD 5.2.1
-			// "Armor Training").
-			boolean untrainedArmor = false;
-			if (ability == Ability.STR || ability == Ability.DEX) {
-				Optional<String> untrained = Training.untrainedArmor(tx, rules, actor);
-				if (untrained.isPresent()) {
-					untrainedArmor = true;
-					engineSources.add("wearing " + untrained.get() + " without armor training (Disadvantage)");
-				}
-			}
-			int level = tx.query("SELECT level FROM character_class WHERE character_id = ?", actor.id()).stream()
-					.mapToInt(r -> r.intOr("level", 1)).sum();
-			int abilityMod = Rules.modifier(score);
-			// A creature-backed character uses its stat block's listed total, which already contains proficiency and
-			// any expertise: the Scout's "Perception +5" is the whole bonus, not something to add a modifier to
-			// (SRD 5.2.1 "Statistics"; RULES_ENGINE.md §3.1). The moment that character takes a class it stops being
-			// a stat block and is built from its own abilities and proficiencies, which is the whole point of
-			// classing a companion — otherwise a rogue with Expertise would still roll the Scout's numbers.
-			Integer block = level > 0 ? null : k.equals("SKILL_CHECK") ? statBlockSkill(rules, actor, skill.name())
-					: k.equals("SAVING_THROW") ? statBlockSave(rules, actor, ability) : null;
-			int profBonus;
-			int modifier;
-			if (block != null) {
-				proficient = true;
-				profBonus = 0;
-				modifier = block;
-			} else {
-				// Jack of All Trades: half the Proficiency Bonus, rounded down, on a check with a skill the Bard
-				// lacks (SRD 5.2.1 "Bard").
-				boolean jack = !proficient && skill != null && se.hirt.mcp.rpg.progression.ClassFeatures
-						.mechanic(tx, rules, actor, "JACK_OF_ALL_TRADES").isPresent();
-				profBonus = proficient ? proficiencies * rules.proficiencyBonus(Math.max(1, level))
-						: jack ? rules.proficiencyBonus(Math.max(1, level)) / 2 : 0;
-				modifier = abilityMod + profBonus;
-			}
-			modifier -= Exhaustion.penalty(tx, actor.id());
-			// The actor's conditions (SRD 5.2.1 Rules Glossary): Poisoned and Frightened on ability checks,
-			// Restrained and Dodge on Dexterity saving throws.
-			Combat.D20Factors conditions = Combat.d20TestFactors(tx, rules, actor, k.equals("SAVING_THROW"),
-					ability.name(), false);
-			// One decision over every source, the GM's declaration included: "If circumstances cause a roll to have
-			// both Advantage and Disadvantage, the roll has neither of them ... This is true even if multiple
-			// circumstances impose Disadvantage and only one grants Advantage or vice versa" (SRD 5.2.1 "Advantage
-			// and Disadvantage").
-			boolean adv = advantage.equals("ADVANTAGE") || toolAdvantage || conditions.advantage();
-			boolean dis = advantage.equals("DISADVANTAGE") || untrainedArmor || conditions.disadvantage();
-			advantage = adv && !dis ? "ADVANTAGE" : dis && !adv ? "DISADVANTAGE" : "NONE";
-			String advantageSource = engineSources.isEmpty() ? null : String.join("; ", engineSources)
-					+ (adv && dis ? "; Advantage and Disadvantage cancel to a plain d20" : "");
-
-			String dice = switch (advantage) {
-			case "ADVANTAGE" -> "2d20kh1";
-			case "DISADVANTAGE" -> "2d20kl1";
-			default -> "1d20";
-			};
-			String expression = dice + (modifier >= 0 ? "+" + modifier : Integer.toString(modifier));
-			Roll roll = roller.roll(expression);
-			long rollId = recordRoll(tx, campaignId, k.toLowerCase() + (skill == null ? "" : " " + skill.name()), roll,
-					actor.id(), reason);
-			Effects.Modifiers mods = Effects.modifiers(tx, rules, actor.id());
-			int total = roll.total();
-			var bonusDice = new ArrayList<Map<String, Object>>();
-			for (String bd : k.equals("SAVING_THROW") ? mods.saveBonusDice : mods.checkBonusDice) {
-				Roll b = roller.roll(bd);
-				recordRoll(tx, campaignId, "bonus die", b, actor.id(), null);
-				total += b.total();
-				bonusDice.add(b.toMap());
-			}
-			if (k.equals("SAVING_THROW")) {
-				total += mods.saveBonus;
-			}
-
-			var result = new LinkedHashMap<String, Object>();
-			result.put("kind", k);
-			result.put("actor", Ref.of(Ref.CHARACTER, actor.id()));
-			result.put("actor_name", actor.str("name"));
-			result.put("ability", ability.name());
-			if (skill != null) {
-				result.put("skill", skill.name());
-			}
-			if (tool != null) {
-				result.put("tool", tool.name());
-				result.put("tool_proficient", toolProficient);
-			}
-			result.put("proficient", proficient);
-			result.put("ability_modifier", abilityMod);
-			result.put("proficiency_bonus", profBonus);
-			result.put("modifier", modifier);
-			if (block != null) {
-				result.put("modifier_source", "STAT_BLOCK");
-			}
-			result.put("advantage", advantage);
-			if (advantageSource != null) {
-				result.put("advantage_source", advantageSource);
-			}
-			if (!conditions.reasons().isEmpty()) {
-				result.put("advantage_reasons", conditions.reasons());
-			}
-			var rollMap = roll.toMap();
-			rollMap.put("roll_ref", Ref.of(Ref.ROLL, rollId));
-			result.put("roll", rollMap);
-			result.put("natural", roll.dice().get(0));
-			if (!bonusDice.isEmpty()) {
-				result.put("bonus_dice", bonusDice);
-			}
-			result.put("total", total);
-			result.put("difficulty", difficulty);
-			if (conditions.autoFail()) {
-				result.put("automatic_failure", conditions.reasons());
-			}
-			if (difficulty != null) {
-				result.put("success", !conditions.autoFail() && total >= difficulty);
-				result.put("margin", total - difficulty);
-				// Tactical Mind is the player's to call, so the engine does not spend it; but nothing is skipped in
-				// silence, whatever it costs in lines: a failed ability check says it is there while Second Wind is.
-				if (total < difficulty && !k.equals("SAVING_THROW") && tx.count(
-						"SELECT COUNT(*) FROM resource_state WHERE character_id = ? AND resource_ref = 'second_wind' AND current > 0",
-						actor.id()) > 0
-						&& se.hirt.mcp.rpg.progression.ClassFeatures.featuresOf(tx, rules, actor).stream()
-								.anyMatch(f -> "Tactical Mind".equals(f.get("name")))) {
-					result.put("unmodelled",
-							java.util.List.of("Tactical Mind: the player may expend a use of Second Wind"
-									+ " to add 1d10 to this check (character:RUNTIME_CHANGE {kind: USE_RESOURCE, resource:"
-									+ " second_wind, heal: false}, then roll_check:DICE 1d10); if it still fails, restore the use."));
-				}
-			}
-			result.put("reason", reason);
+			Map<String, Object> result = check(tx, rules, roller, campaignId, actorRef, kind, abilityText, skillText,
+					toolText, difficulty, advantageText, reason);
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
+	}
+
+	/** resolve_check in the caller's transaction. */
+	public static Map<String, Object> check(
+		Tx tx, RulesData rules, RollService roller, long campaignId, String actorRef, String kind, String abilityText,
+		String skillText, String toolText, Integer difficulty, String advantageText, String reason) {
+		Row actor = activeCharacter(tx, campaignId, actorRef);
+		String k = kind == null ? "ABILITY_CHECK" : kind.toUpperCase();
+		if (!k.equals("ABILITY_CHECK") && !k.equals("SKILL_CHECK") && !k.equals("SAVING_THROW")) {
+			throw RpgException.invalidArgument("kind must be ABILITY_CHECK, SKILL_CHECK or SAVING_THROW.");
+		}
+		if (difficulty != null && (difficulty < 1 || difficulty > 40)) {
+			throw RpgException.invalidArgument("difficulty (DC) must be between 1 and 40.");
+		}
+		String advantage = advantageText == null || advantageText.isBlank() ? "NONE" : advantageText.toUpperCase();
+		if (!advantage.equals("NONE") && !advantage.equals("ADVANTAGE") && !advantage.equals("DISADVANTAGE")) {
+			throw RpgException.invalidArgument("advantage must be NONE, ADVANTAGE or DISADVANTAGE.");
+		}
+
+		Ability ability;
+		RulesData.Definition skill = null;
+		boolean proficient;
+		int proficiencies = 1;
+		if (k.equals("SKILL_CHECK")) {
+			skill = rules.resolve("SKILL", skillText)
+					.orElseThrow(() -> RpgException
+							.invalidArgument("A known skill is required for a SKILL_CHECK; got '" + skillText + "'.")
+							.withDetail("did_you_mean", rules.near("SKILL", skillText)));
+			ability = abilityText == null || abilityText.isBlank()
+					? Ability.parse((String) skill.payload().get("ability")) : Ability.parse(abilityText);
+			proficiencies = se.hirt.mcp.rpg.character.Expertise.proficiencies(tx, actor.id(), skill.id());
+			proficient = proficiencies > 0;
+		} else {
+			ability = Ability.parse(abilityText);
+			proficient = k.equals("SAVING_THROW") && tx.count(
+					"SELECT COUNT(*) FROM character_trait WHERE character_id = ? AND kind = 'SAVE' AND content_ref = ?",
+					actor.id(), ability.name()) > 0;
+		}
+		RulesData.Definition tool = null;
+		boolean toolProficient = false;
+		// Engine-side sources of Advantage and Disadvantage; the GM's declaration and the actor's conditions join
+		// them in one decision below.
+		boolean toolAdvantage = false;
+		var engineSources = new ArrayList<String>();
+		if (toolText != null && !toolText.isBlank()) {
+			if (k.equals("SAVING_THROW")) {
+				throw RpgException.invalidArgument("A tool does not apply to a saving throw.");
+			}
+			tool = rules.resolve("ITEM", toolText).filter(d -> "TOOL".equals(String.valueOf(d.payload().get("type"))))
+					.orElseThrow(() -> RpgException
+							.invalidArgument("Unknown tool '" + toolText + "'; see rules:DEFINITIONS item_type TOOL."));
+			toolProficient = tx.count(
+					"SELECT COUNT(*) FROM character_trait WHERE character_id = ? AND kind = 'PROFICIENCY' AND content_ref = ?",
+					actor.id(), tool.id()) > 0;
+			if (k.equals("SKILL_CHECK")) {
+				// SRD 5.2.1 "Tools and Skills Together": proficiency in both the skill and the tool gives
+				// advantage; the skill's proficiency bonus is already in the modifier.
+				if (proficient && toolProficient) {
+					toolAdvantage = true;
+					engineSources.add("proficient in both " + skill.name() + " and " + tool.name() + " (Advantage)");
+				}
+			} else {
+				// An ability check made with a tool: the tool proficiency is the proficiency.
+				proficient = toolProficient;
+			}
+		}
+		Integer score = actor.integer(ability.column());
+		if (score == null) {
+			throw RpgException.invalidArgument(actor.str("name") + " has no " + ability.fullName() + " score.");
+		}
+		// Untrained armor: "Disadvantage on any D20 Test that involves Strength or Dexterity" (SRD 5.2.1
+		// "Armor Training").
+		boolean untrainedArmor = false;
+		if (ability == Ability.STR || ability == Ability.DEX) {
+			Optional<String> untrained = Training.untrainedArmor(tx, rules, actor);
+			if (untrained.isPresent()) {
+				untrainedArmor = true;
+				engineSources.add("wearing " + untrained.get() + " without armor training (Disadvantage)");
+			}
+		}
+		int level = tx.query("SELECT level FROM character_class WHERE character_id = ?", actor.id()).stream()
+				.mapToInt(r -> r.intOr("level", 1)).sum();
+		int abilityMod = Rules.modifier(score);
+		// A creature-backed character uses its stat block's listed total, which already contains proficiency and
+		// any expertise: the Scout's "Perception +5" is the whole bonus, not something to add a modifier to
+		// (SRD 5.2.1 "Statistics"; RULES_ENGINE.md §3.1). The moment that character takes a class it stops being
+		// a stat block and is built from its own abilities and proficiencies, which is the whole point of
+		// classing a companion — otherwise a rogue with Expertise would still roll the Scout's numbers.
+		Integer block = level > 0 ? null : k.equals("SKILL_CHECK") ? statBlockSkill(rules, actor, skill.name())
+				: k.equals("SAVING_THROW") ? statBlockSave(rules, actor, ability) : null;
+		int profBonus;
+		int modifier;
+		if (block != null) {
+			proficient = true;
+			profBonus = 0;
+			modifier = block;
+		} else {
+			// Jack of All Trades: half the Proficiency Bonus, rounded down, on a check with a skill the Bard
+			// lacks (SRD 5.2.1 "Bard").
+			boolean jack = !proficient && skill != null && se.hirt.mcp.rpg.progression.ClassFeatures
+					.mechanic(tx, rules, actor, "JACK_OF_ALL_TRADES").isPresent();
+			profBonus = proficient ? proficiencies * rules.proficiencyBonus(Math.max(1, level))
+					: jack ? rules.proficiencyBonus(Math.max(1, level)) / 2 : 0;
+			modifier = abilityMod + profBonus;
+		}
+		modifier -= Exhaustion.penalty(tx, actor.id());
+		// The actor's conditions (SRD 5.2.1 Rules Glossary): Poisoned and Frightened on ability checks,
+		// Restrained and Dodge on Dexterity saving throws.
+		Combat.D20Factors conditions = Combat.d20TestFactors(tx, rules, actor, k.equals("SAVING_THROW"), ability.name(),
+				false);
+		// One decision over every source, the GM's declaration included: "If circumstances cause a roll to have
+		// both Advantage and Disadvantage, the roll has neither of them ... This is true even if multiple
+		// circumstances impose Disadvantage and only one grants Advantage or vice versa" (SRD 5.2.1 "Advantage
+		// and Disadvantage").
+		boolean adv = advantage.equals("ADVANTAGE") || toolAdvantage || conditions.advantage();
+		boolean dis = advantage.equals("DISADVANTAGE") || untrainedArmor || conditions.disadvantage();
+		advantage = adv && !dis ? "ADVANTAGE" : dis && !adv ? "DISADVANTAGE" : "NONE";
+		String advantageSource = engineSources.isEmpty() ? null : String.join("; ", engineSources)
+				+ (adv && dis ? "; Advantage and Disadvantage cancel to a plain d20" : "");
+
+		String dice = switch (advantage) {
+		case "ADVANTAGE" -> "2d20kh1";
+		case "DISADVANTAGE" -> "2d20kl1";
+		default -> "1d20";
+		};
+		String expression = dice + (modifier >= 0 ? "+" + modifier : Integer.toString(modifier));
+		Roll roll = roller.roll(expression);
+		long rollId = recordRoll(tx, campaignId, k.toLowerCase() + (skill == null ? "" : " " + skill.name()), roll,
+				actor.id(), reason);
+		Effects.Modifiers mods = Effects.modifiers(tx, rules, actor.id());
+		int total = roll.total();
+		var bonusDice = new ArrayList<Map<String, Object>>();
+		for (String bd : k.equals("SAVING_THROW") ? mods.saveBonusDice : mods.checkBonusDice) {
+			Roll b = roller.roll(bd);
+			recordRoll(tx, campaignId, "bonus die", b, actor.id(), null);
+			total += b.total();
+			bonusDice.add(b.toMap());
+		}
+		if (k.equals("SAVING_THROW")) {
+			total += mods.saveBonus;
+		}
+
+		var result = new LinkedHashMap<String, Object>();
+		result.put("kind", k);
+		result.put("actor", Ref.of(Ref.CHARACTER, actor.id()));
+		result.put("actor_name", actor.str("name"));
+		result.put("ability", ability.name());
+		if (skill != null) {
+			result.put("skill", skill.name());
+		}
+		if (tool != null) {
+			result.put("tool", tool.name());
+			result.put("tool_proficient", toolProficient);
+		}
+		result.put("proficient", proficient);
+		result.put("ability_modifier", abilityMod);
+		result.put("proficiency_bonus", profBonus);
+		result.put("modifier", modifier);
+		if (block != null) {
+			result.put("modifier_source", "STAT_BLOCK");
+		}
+		result.put("advantage", advantage);
+		if (advantageSource != null) {
+			result.put("advantage_source", advantageSource);
+		}
+		if (!conditions.reasons().isEmpty()) {
+			result.put("advantage_reasons", conditions.reasons());
+		}
+		var rollMap = roll.toMap();
+		rollMap.put("roll_ref", Ref.of(Ref.ROLL, rollId));
+		result.put("roll", rollMap);
+		result.put("natural", roll.dice().get(0));
+		if (!bonusDice.isEmpty()) {
+			result.put("bonus_dice", bonusDice);
+		}
+		result.put("total", total);
+		result.put("difficulty", difficulty);
+		if (conditions.autoFail()) {
+			result.put("automatic_failure", conditions.reasons());
+		}
+		if (difficulty != null) {
+			result.put("success", !conditions.autoFail() && total >= difficulty);
+			result.put("margin", total - difficulty);
+			// Tactical Mind is the player's to call, so the engine does not spend it; but nothing is skipped in
+			// silence, whatever it costs in lines: a failed ability check says it is there while Second Wind is.
+			if (total < difficulty && !k.equals("SAVING_THROW") && tx.count(
+					"SELECT COUNT(*) FROM resource_state WHERE character_id = ? AND resource_ref = 'second_wind' AND current > 0",
+					actor.id()) > 0
+					&& se.hirt.mcp.rpg.progression.ClassFeatures.featuresOf(tx, rules, actor).stream()
+							.anyMatch(f -> "Tactical Mind".equals(f.get("name")))) {
+				result.put("unmodelled", java.util.List.of("Tactical Mind: the player may expend a use of Second Wind"
+						+ " to add 1d10 to this check (character:RUNTIME_CHANGE {kind: USE_RESOURCE, resource:"
+						+ " second_wind, heal: false}, then roll_check:DICE 1d10); if it still fails, restore the use."));
+			}
+		}
+		result.put("reason", reason);
+		return result;
 	}
 
 	/**

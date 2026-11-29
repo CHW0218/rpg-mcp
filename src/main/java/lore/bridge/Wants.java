@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Stream;
 import lore.ground.Ground;
 import lore.strategic.model.CompanyState;
@@ -13,7 +12,6 @@ import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.Season;
 import lore.strategic.model.RealmKind;
-import lore.strategic.model.Trait;
 import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
 import lore.strategic.shared.CompanyRoster;
@@ -58,35 +56,6 @@ final class Wants {
 	}
 
 	/**
-	 * An office of a town, a hand for hire by its number in {@code person}, or a person of the
-	 * world. A merchant or a hand deals on their own account, not their town's owner's.
-	 */
-	record Holder(Locals.Role role, int person, int province) {
-		static Holder of(Locals.Local l) {
-			return new Holder(l.role(), l.role() == Locals.Role.SELLSWORD ? l.index() : World.NONE, l.province());
-		}
-
-		String words(World w) {
-			return role != null ? local(w).byname(w) + ", " + local(w).office(w)
-					: w.person(person).name + ", " + People.office(w, w.person(person));
-		}
-
-		Realm realm(World w) {
-			return role == null ? People.serving(w, w.person(person))
-					: role.ordinal() < Locals.Role.MERCHANT.ordinal() ? w.realm(w.provinces[province].owner) : null;
-		}
-
-		Set<Trait> temper(World w) {
-			return role != null ? local(w).temper() : w.person(person).temper;
-		}
-
-		private Locals.Local local(World w) {
-			return role == Locals.Role.SELLSWORD ? Locals.hands(w, w.provinces[province]).get(person - 1)
-					: Locals.of(w, province, role.name());
-		}
-	}
-
-	/**
 	 * One want (section 1): {@code where} it is done; {@code gp} what it gives (by the day, a
 	 * sword, if its end is), from {@code payer}'s treasury or, with none, from {@code from}.
 	 */
@@ -101,7 +70,7 @@ final class Wants {
 			m.put("weight", weight);
 			m.put("cause", cause);
 			m.put("ends_by",
-					end == End.BARGAIN ? "propose service or leave to " + holder.words(w) + ", naming this lead"
+					end == End.BARGAIN ? "promise service or leave to " + holder.words(w) + ", naming this want"
 							: end.name().toLowerCase());
 			m.put("pay", gp == 0 ? null : gp);
 			m.put("paid", gp == 0 ? null : end.daily()
@@ -201,10 +170,11 @@ final class Wants {
 							at.p.id, 0, "pretenders");
 				}
 			},
-			at -> Relics.sought(at.w, at.k.ledger()).stream()
-					.filter(f -> People.where(at.w, at.w.person(f.claimant())) == at.p.id)
-					.forEach(f -> at.want(Kind.STANDING, End.BRING, new Holder(null, f.claimant(), at.p.id), f.id(), 2,
-							f.what(), f.lies(), at.p.id, f.owed(), "it stays where it is")),
+			at -> Things.sought(at.things, at.w).stream()
+					.filter(f -> People.where(at.w, at.w.person(Noun.id(f.owner()))) == at.p.id)
+					.forEach(f -> at.want(Kind.STANDING, End.BRING, new Holder(null, Noun.id(f.owner()), at.p.id),
+							f.id(), 2, f.what(), Things.name(f) + " " + f.lies() + ".", at.p.id, f.owed(),
+							"it stays where it is")),
 			at -> at.w.living(RealmKind.COMPANY).stream()
 					.filter(c -> c.company.state == CompanyState.IDLE && CompanyRoster.army(at.w, c) != null
 							&& CompanyRoster.army(at.w, c).province == at.p.id)
@@ -216,8 +186,15 @@ final class Wants {
 
 	/** The wants held in a town, in the order of the rows. */
 	static List<Want> of(Knowledge k, int town) {
+		return of(k, town, List.of());
+	}
+
+	/** The same, with the things the band's inventories hold, which their owners may want back. */
+	static List<Want> of(Knowledge k, int town, List<Things.Thing> held) {
 		Province p = k.w().provinces[town];
-		At at = new At(k.w(), k, p, k.w().realm(p.owner), new ArrayList<>());
+		List<Things.Thing> things = new ArrayList<>(held);
+		things.addAll(Things.lying(k.w(), k.ledger()));
+		At at = new At(k.w(), k, p, k.w().realm(p.owner), things, new ArrayList<>());
 		if (!p.wild()) {
 			ROWS.forEach(r -> r.add(at));
 			at.out.addAll(Hands.wants(k.w(), p));
@@ -231,7 +208,7 @@ final class Wants {
 	}
 
 	/** A town and the wants found in it. */
-	private record At(World w, Knowledge k, Province p, Realm owner, List<Want> out) {
+	private record At(World w, Knowledge k, Province p, Realm owner, List<Things.Thing> things, List<Want> out) {
 		Holder reeve() {
 			return new Holder(Locals.Role.REEVE, World.NONE, p.id);
 		}
@@ -283,7 +260,7 @@ final class Wants {
 			}
 			double x = Nature.dealing(holder.temper(w));
 			Knowledge here = new Knowledge(w, k.ledger(), k.days(), p.id, k.minute(), World.NONE, null, false);
-			x *= 1 + KNOWN_STEP * Math.min(MOST_KNOWN, Bargain.known(here, kind));
+			x *= 1 + KNOWN_STEP * Math.min(MOST_KNOWN, Name.known(here, kind));
 			int[][] roads = Seasons.roads(w, k.days());
 			List<String> others = end != End.SETTLE && end != End.CLEAR ? List.of() : w.living(RealmKind.COMPANY)
 					.stream()

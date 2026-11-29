@@ -30,6 +30,18 @@ final class Refs {
 						+ (nearest.isEmpty() ? "." : ". Nearest: " + String.join(", ", nearest) + "."));
 	}
 
+	/**
+	 * How a name answers to what was asked (the long-campaign fixes): 2 whole, 1 by the start of a
+	 * word, else 0; never inside a word.
+	 */
+	static int match(String name, String asked) {
+		if (asked == null || asked.isBlank()) {
+			return 0;
+		}
+		String n = name.toLowerCase(), a = asked.toLowerCase();
+		return n.equals(a) ? 2 : n.startsWith(a) || n.contains(" " + a) ? 1 : 0;
+	}
+
 	private static int nearness(String asked, String name) {
 		int same = 0;
 		while (same < Math.min(asked.length(), name.length()) && asked.charAt(same) == name.charAt(same)) {

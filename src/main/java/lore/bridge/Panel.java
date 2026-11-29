@@ -56,7 +56,7 @@ final class Panel {
 		}
 		int at = People.where(w, p);
 		Map<String, Object> m = panel(tx, cid, w, who, Nature.of(w, p).view(), new Mind(at,
-				r == null ? World.NONE : r.id, "person:" + p.id, p.people, closed, new Wants.Holder(null, p.id, at)), r,
+				r == null ? World.NONE : r.id, "person:" + p.id, p.people, closed, new Holder(null, p.id, at)), r,
 				about, since);
 		if (about == null && r != null && r.kind == RealmKind.COMPANY && r.ruler == p.id) {
 			m.put("between_us", Rivals.between(tx, cid, w, r));
@@ -80,8 +80,9 @@ final class Panel {
 		if (officer) {
 			closed.addAll(Places.troubles(w, WorldSync.bound(tx, cid), p));
 		}
-		return panel(tx, cid, w, who, nature.view(), new Mind(l.province(), officer ? owner.id : World.NONE,
-				l.worldRef(), l.people(), closed, Wants.Holder.of(l)), owner, about, since);
+		return panel(tx, cid, w, who, nature.view(),
+				new Mind(l.province(), officer ? owner.id : World.NONE, l.worldRef(), l.people(), closed, Holder.of(l)),
+				owner, about, since);
 	}
 
 	/**
@@ -89,7 +90,7 @@ final class Panel {
 	 * written of them, their people, what is closed to all but them and their court, and the holder
 	 * of wants they are.
 	 */
-	private record Mind(int place, int court, String key, int people, List<String> closed, Wants.Holder holder) {
+	private record Mind(int place, int court, String key, int people, List<String> closed, Holder holder) {
 	}
 
 	/** What is closed to a realm's court: the number of its men. */
@@ -121,8 +122,12 @@ final class Panel {
 		m.put("nature", nature);
 		m.put("written", Flesh.written(tx, cid, mind.key, mind.people));
 		m.put("wants",
-				k == null ? List.of()
-						: Stream.of(Wants.of(k, mind.place), Owing.debts(tx, cid, w), Hire.owed(tx, cid, w))
+				k == null
+						? List.of() : Stream
+								.of(Wants.of(k, mind.place,
+										Things.of(tx, cid, w).stream().filter(t -> t.holder().equals(Things.BAND))
+												.toList()),
+										Promises.debts(tx, cid, w), Hire.owed(tx, cid, w))
 								.flatMap(List::stream).filter(x -> x.holder().equals(mind.holder))
 								.sorted(Comparator.comparingInt(Wants.Want::weight).reversed())
 								.map(x -> x.view(w, Work.swords(tx, cid))).toList());
@@ -173,14 +178,16 @@ final class Panel {
 	private static Map<String, Object> about(
 		Tx tx, long cid, World w, Knowledge k, Mind mind, String about, Integer since) {
 		var m = new LinkedHashMap<String, Object>();
-		Finds.Find find = Finds.held(w, WorldStore.ledger(tx, cid)).stream().filter(f -> f.id().equalsIgnoreCase(about))
-				.findFirst().orElse(null);
+		Things.Thing find = Things.of(tx, cid, w).stream().filter(t -> t.holder().equals(Things.BAND))
+				.filter(f -> f.id().equalsIgnoreCase(about)).findFirst().orElse(null);
 		if (find != null) {
 			boolean buys = mind.holder.role() != null && mind.holder.role().name().equalsIgnoreCase(find.buyer());
 			m.put("of", find.what());
-			m.put("knows", buys ? List
-					.of("would give " + Math.round(find.worth() * Nature.dealing(mind.holder.temper(w))) + " gp for it")
-					: List.of());
+			m.put("knows",
+					buys ? List.of("would give " + se.hirt.mcp.rpg.rules.Money.format(Math.round(find.worth()
+							* (double) se.hirt.mcp.rpg.rules.Money.GP * Bridge.price(tx, cid, "VALUABLE").orElse(1)
+							/ (Things.known(tx, cid, mind.place, mind.key, find) ? Dealing.KNOWN_STOLEN_SHARE : 1)))
+							+ " for it") : List.of());
 			m.put("answer", buys ? null : Answer.find(w, mind.place, find));
 			m.values().removeIf(v -> v == null);
 			return m;
@@ -226,9 +233,8 @@ final class Panel {
 	private static Map<String, Object> regard(Tx tx, long cid, World w, Realm r) {
 		List<Deeds.Deed> deeds = Knowledge.learned(tx, cid);
 		List<String> moved = deeds.stream().filter(d -> d.realm() == r.id && d.standing() != 0)
-				.map(d -> Dates.month(w, d.month()) + " " + d.kind().name().toLowerCase()
-						+ (d.reason() == null ? "" : " (" + d.reason() + ")") + ": " + (d.standing() > 0 ? "+" : "")
-						+ d.standing())
+				.map(d -> Dates.day(w, d.month(), d.day()) + ":" + (d.band() ? " the band" : "") + d.text() + " "
+						+ (d.standing() > 0 ? "+" : "") + d.standing())
 				.toList();
 		var m = new LinkedHashMap<String, Object>();
 		m.put("of", r.name);

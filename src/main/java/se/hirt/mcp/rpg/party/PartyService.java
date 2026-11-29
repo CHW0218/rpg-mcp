@@ -87,150 +87,156 @@ public final class PartyService {
 		args.put("reason", reason);
 		return db.mutate(Database.Mutation.of("update_party_membership", campaignId, operationId, "GM", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "update_party_membership");
-			String k = change == null ? "" : change.toUpperCase();
-			if (!CHANGES.contains(k)) {
-				throw RpgException.invalidArgument("change must be one of " + CHANGES.stream().sorted().toList() + ".");
-			}
-			Row c = CharacterService.character(tx, campaignId, characterRef);
-			if (!"ACTIVE".equals(c.str("lifecycle"))) {
-				throw RpgException.notAllowed(characterRef + " is not an active character.");
-			}
-			boolean playerControlled = tx.count(
-					"SELECT COUNT(*) FROM player_control_assignment WHERE campaign_id = ? AND character_id = ? AND active = 1",
-					campaignId, c.id()) > 0;
-			if (playerControlled && !k.equals("JOIN") && !k.equals("REJOIN")) {
-				throw RpgException
-						.notAllowed("The player character cannot leave the party; character:TRANSFER_CONTROL first.");
-			}
-			Optional<Row> open = tx.queryOne(
-					"SELECT * FROM party_membership WHERE campaign_id = ? AND character_id = ? AND state IN ('ACTIVE','SEPARATED','GUEST')",
-					campaignId, c.id());
-			String openState = open.map(r -> r.str("state")).orElse(null);
-			long seq = GameTime.currentSeq(tx, campaignId);
-			String eventType;
-			String newState;
-			boolean newRow = false;
-			switch (k) {
-			case "JOIN" -> {
-				if (open.isPresent()) {
-					throw transition(k, openState, "the character already has an open membership");
-				}
-				if ("DEAD".equals(c.str("life_state"))) {
-					throw RpgException.notAllowed(c.str("name") + " is dead.");
-				}
-				eventType = "PARTY_MEMBER_JOINED";
-				newState = "ACTIVE";
-				newRow = true;
-			}
-			case "REJOIN" -> {
-				if ("SEPARATED".equals(openState)) {
-					newState = "ACTIVE";
-					newRow = false;
-				} else if (open.isEmpty()) {
-					if ("DEAD".equals(c.str("life_state"))) {
-						throw RpgException.notAllowed(c.str("name") + " is dead.");
-					}
-					newState = "ACTIVE";
-					newRow = true;
-				} else {
-					throw transition(k, openState, "only separated or former members rejoin");
-				}
-				eventType = "PARTY_MEMBER_REJOINED";
-			}
-			case "SEPARATE" -> {
-				if (!"ACTIVE".equals(openState)) {
-					throw transition(k, openState, "only active members separate");
-				}
-				eventType = "PARTY_MEMBER_SEPARATED";
-				newState = "SEPARATED";
-			}
-			case "LEAVE", "DISMISS" -> {
-				if (!"ACTIVE".equals(openState) && !"SEPARATED".equals(openState)) {
-					throw transition(k, openState, "the character is not a member");
-				}
-				eventType = k.equals("LEAVE") ? "PARTY_MEMBER_LEFT" : "PARTY_MEMBER_DISMISSED";
-				newState = k.equals("LEAVE") ? "LEFT" : "DISMISSED";
-			}
-			case "GUEST_ADD" -> {
-				if (open.isPresent()) {
-					throw transition(k, openState, "the character already has an open membership");
-				}
-				eventType = "GUEST_JOINED";
-				newState = "GUEST";
-				newRow = true;
-			}
-			case "GUEST_REMOVE" -> {
-				if (!"GUEST".equals(openState)) {
-					throw transition(k, openState, "the character is not a guest");
-				}
-				eventType = "GUEST_LEFT";
-				newState = "ENDED";
-			}
-			default -> throw RpgException.invalidArgument("Unhandled change " + k);
-			}
-			boolean major = Set.of("PARTY_MEMBER_JOINED", "PARTY_MEMBER_LEFT", "PARTY_MEMBER_DISMISSED")
-					.contains(eventType);
-			long eventId = LedgerService.append(tx, campaignId,
-					new LedgerService.EventSpec(eventType,
-							c.str("name") + " " + describe(k)
-									+ (reason == null || reason.isBlank() ? "." : ": " + reason),
-							List.of(c.id()), major ? "MAJOR" : "NOTABLE", "PARTY_KNOWN", "GM", null,
-							c.lng("location_id"), null, Map.of("change", k)));
-			long membershipId;
-			if (newRow) {
-				var cols = new LinkedHashMap<String, Object>();
-				cols.put("campaign_id", campaignId);
-				cols.put("character_id", c.id());
-				cols.put("state", newState);
-				cols.put("joined_time", GameTime.render(seq));
-				cols.put("joined_seq", seq);
-				cols.put("cause_event_id", eventId);
-				cols.put("notes", reason);
-				membershipId = tx.insert("party_membership", cols);
-			} else {
-				var cols = new LinkedHashMap<String, Object>();
-				cols.put("state", newState);
-				cols.put("cause_event_id", eventId);
-				if (Set.of("LEFT", "DISMISSED", "ENDED").contains(newState)) {
-					cols.put("left_time", GameTime.render(seq));
-					cols.put("left_seq", seq);
-				}
-				tx.update("party_membership", open.get().id(), cols);
-				membershipId = open.get().id();
-			}
-			if (Set.of("LEFT", "DISMISSED", "ENDED").contains(newState)) {
-				tx.update("character", c.id(), Map.of("revision", c.lng("revision") + 1));
-			}
-			// A recruit joins at the party's current experience rather than at zero, under every xp_policy: what the
-			// policy governs is what a companion earns from here on, not what they arrive with (RULES_ENGINE.md §6).
-			Map<String, Object> joined = null;
-			if ("ACTIVE".equals(newState) && !PartyXp.playerControlled(tx, campaignId, c.id())) {
-				Row live = tx.get("character", c.id());
-				long target = PartyXp.joiningXp(tx, campaign);
-				if (target > live.lng("xp")) {
-					joined = se.hirt.mcp.rpg.character.RuntimeService.grantXp(tx, rules, live, target - live.lng("xp"));
-					LedgerService.append(tx, campaignId,
-							new LedgerService.EventSpec("XP_AWARDED",
-									live.str("name") + " joined the party at its current experience (" + target
-											+ " XP).",
-									List.of(live.id()), "MINOR", "GM_ONLY", "GM", null, live.lng("location_id"), null,
-									Map.of("amount", target - live.lng("xp"), "source", "PARTY_JOIN")));
-				}
-			}
-			var result = new LinkedHashMap<String, Object>();
-			result.put("character", Ref.of(Ref.CHARACTER, c.id()));
-			result.put("name", c.str("name"));
-			result.put("change", k);
-			result.put("membership_state", newState);
-			result.put("membership", membershipId);
-			result.put("event", Ref.of(Ref.EVENT, eventId));
-			if (joined != null) {
-				result.put("joined_at_party_experience", joined);
-			}
+			Map<String, Object> result = membership(tx, rules, campaign, campaignId, characterRef, change, reason);
 			result.put("party", sessions.partyMembers(tx, campaignId, "SUMMARY"));
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
+	}
+
+	/** update_party_membership in the caller's transaction. */
+	public static Map<String, Object> membership(
+		Tx tx, se.hirt.mcp.rpg.content.RulesData rules, Row campaign, long campaignId, String characterRef,
+		String change, String reason) {
+		String k = change == null ? "" : change.toUpperCase();
+		if (!CHANGES.contains(k)) {
+			throw RpgException.invalidArgument("change must be one of " + CHANGES.stream().sorted().toList() + ".");
+		}
+		Row c = CharacterService.character(tx, campaignId, characterRef);
+		if (!"ACTIVE".equals(c.str("lifecycle"))) {
+			throw RpgException.notAllowed(characterRef + " is not an active character.");
+		}
+		boolean playerControlled = tx.count(
+				"SELECT COUNT(*) FROM player_control_assignment WHERE campaign_id = ? AND character_id = ? AND active = 1",
+				campaignId, c.id()) > 0;
+		if (playerControlled && !k.equals("JOIN") && !k.equals("REJOIN")) {
+			throw RpgException
+					.notAllowed("The player character cannot leave the party; character:TRANSFER_CONTROL first.");
+		}
+		Optional<Row> open = tx.queryOne(
+				"SELECT * FROM party_membership WHERE campaign_id = ? AND character_id = ? AND state IN ('ACTIVE','SEPARATED','GUEST')",
+				campaignId, c.id());
+		String openState = open.map(r -> r.str("state")).orElse(null);
+		long seq = GameTime.currentSeq(tx, campaignId);
+		String eventType;
+		String newState;
+		boolean newRow = false;
+		switch (k) {
+		case "JOIN" -> {
+			if (open.isPresent()) {
+				throw transition(k, openState, "the character already has an open membership");
+			}
+			if ("DEAD".equals(c.str("life_state"))) {
+				throw RpgException.notAllowed(c.str("name") + " is dead.");
+			}
+			eventType = "PARTY_MEMBER_JOINED";
+			newState = "ACTIVE";
+			newRow = true;
+		}
+		case "REJOIN" -> {
+			if ("SEPARATED".equals(openState)) {
+				newState = "ACTIVE";
+				newRow = false;
+			} else if (open.isEmpty()) {
+				if ("DEAD".equals(c.str("life_state"))) {
+					throw RpgException.notAllowed(c.str("name") + " is dead.");
+				}
+				newState = "ACTIVE";
+				newRow = true;
+			} else {
+				throw transition(k, openState, "only separated or former members rejoin");
+			}
+			eventType = "PARTY_MEMBER_REJOINED";
+		}
+		case "SEPARATE" -> {
+			if (!"ACTIVE".equals(openState)) {
+				throw transition(k, openState, "only active members separate");
+			}
+			eventType = "PARTY_MEMBER_SEPARATED";
+			newState = "SEPARATED";
+		}
+		case "LEAVE", "DISMISS" -> {
+			if (!"ACTIVE".equals(openState) && !"SEPARATED".equals(openState)) {
+				throw transition(k, openState, "the character is not a member");
+			}
+			eventType = k.equals("LEAVE") ? "PARTY_MEMBER_LEFT" : "PARTY_MEMBER_DISMISSED";
+			newState = k.equals("LEAVE") ? "LEFT" : "DISMISSED";
+		}
+		case "GUEST_ADD" -> {
+			if (open.isPresent()) {
+				throw transition(k, openState, "the character already has an open membership");
+			}
+			eventType = "GUEST_JOINED";
+			newState = "GUEST";
+			newRow = true;
+		}
+		case "GUEST_REMOVE" -> {
+			if (!"GUEST".equals(openState)) {
+				throw transition(k, openState, "the character is not a guest");
+			}
+			eventType = "GUEST_LEFT";
+			newState = "ENDED";
+		}
+		default -> throw RpgException.invalidArgument("Unhandled change " + k);
+		}
+		boolean major = Set.of("PARTY_MEMBER_JOINED", "PARTY_MEMBER_LEFT", "PARTY_MEMBER_DISMISSED")
+				.contains(eventType);
+		long eventId = LedgerService.append(tx, campaignId,
+				new LedgerService.EventSpec(eventType,
+						c.str("name") + " " + describe(k) + (reason == null || reason.isBlank() ? "." : ": " + reason),
+						List.of(c.id()), major ? "MAJOR" : "NOTABLE", "PARTY_KNOWN", "GM", null, c.lng("location_id"),
+						null, Map.of("change", k)));
+		long membershipId;
+		if (newRow) {
+			var cols = new LinkedHashMap<String, Object>();
+			cols.put("campaign_id", campaignId);
+			cols.put("character_id", c.id());
+			cols.put("state", newState);
+			cols.put("joined_time", GameTime.render(seq));
+			cols.put("joined_seq", seq);
+			cols.put("cause_event_id", eventId);
+			cols.put("notes", reason);
+			membershipId = tx.insert("party_membership", cols);
+		} else {
+			var cols = new LinkedHashMap<String, Object>();
+			cols.put("state", newState);
+			cols.put("cause_event_id", eventId);
+			if (Set.of("LEFT", "DISMISSED", "ENDED").contains(newState)) {
+				cols.put("left_time", GameTime.render(seq));
+				cols.put("left_seq", seq);
+			}
+			tx.update("party_membership", open.get().id(), cols);
+			membershipId = open.get().id();
+		}
+		if (Set.of("LEFT", "DISMISSED", "ENDED").contains(newState)) {
+			tx.update("character", c.id(), Map.of("revision", c.lng("revision") + 1));
+		}
+		// A recruit joins at the party's current experience rather than at zero, under every xp_policy: what the
+		// policy governs is what a companion earns from here on, not what they arrive with (RULES_ENGINE.md §6).
+		Map<String, Object> joined = null;
+		if ("ACTIVE".equals(newState) && !PartyXp.playerControlled(tx, campaignId, c.id())) {
+			Row live = tx.get("character", c.id());
+			long target = PartyXp.joiningXp(tx, campaign);
+			if (target > live.lng("xp")) {
+				joined = se.hirt.mcp.rpg.character.RuntimeService.grantXp(tx, rules, live, target - live.lng("xp"));
+				LedgerService.append(tx, campaignId,
+						new LedgerService.EventSpec("XP_AWARDED",
+								live.str("name") + " joined the party at its current experience (" + target + " XP).",
+								List.of(live.id()), "MINOR", "GM_ONLY", "GM", null, live.lng("location_id"), null,
+								Map.of("amount", target - live.lng("xp"), "source", "PARTY_JOIN")));
+			}
+		}
+		var result = new LinkedHashMap<String, Object>();
+		result.put("character", Ref.of(Ref.CHARACTER, c.id()));
+		result.put("name", c.str("name"));
+		result.put("change", k);
+		result.put("membership_state", newState);
+		result.put("membership", membershipId);
+		result.put("event", Ref.of(Ref.EVENT, eventId));
+		if (joined != null) {
+			result.put("joined_at_party_experience", joined);
+		}
+		return result;
 	}
 
 	private static String describe(String change) {

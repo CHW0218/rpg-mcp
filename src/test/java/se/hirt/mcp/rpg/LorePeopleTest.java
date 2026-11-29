@@ -3,7 +3,6 @@ package se.hirt.mcp.rpg;
 import static org.junit.jupiter.api.Assertions.*;
 import static se.hirt.mcp.rpg.LoreBridgeTest.*;
 import static se.hirt.mcp.rpg.LoreDeedTest.*;
-import static se.hirt.mcp.rpg.LoreWantsTest.map;
 import static se.hirt.mcp.rpg.TestCampaigns.*;
 
 import java.util.ArrayList;
@@ -96,18 +95,15 @@ class LorePeopleTest {
 		try (Engine engine = engine(tempDb("lore-people-hire"))) {
 			String campaign = campaign(engine, found.seed(), found.it().name);
 			advanceMonths(engine, campaign, found.months());
-			Map<String, Object> asked = act(engine, campaign,
-					Map.of("deed", "propose", "to", hand.name(), "terms", "hire", "days", 1));
-			assertEquals(
-					List.of("no", List.of("+2 needs the work", "-2 " + LoreWantsTest.SUSPICIOUS),
-							"7 days' wage in hand (" + Money.format(7 * hand.asks()) + ") at " + wage
-									+ " a day instead"),
-					List.of(asked.get("answer"), asked.get("reasons"), asked.get("turn")));
+			Map<?, ?> asked = (Map<?, ?>) act(engine, campaign, Map.of("deed", "promise", "to", hand.name(), "days", 1))
+					.get("consent");
+			assertEquals(List.of(List.of(LoreWantsTest.SUSPICIOUS + ", and the band is strangers here"), "hesitant"),
+					List.of(asked.get("worsens"), asked.get("leans")));
 			long purse = LoreBindTest.purse(engine, campaign);
-			Map<String, Object> hired = act(engine, campaign, Map.of("deed", "hire", "person", hand.name(), "days", 7));
-			assertEquals(List.of("yes", purse - 7 * hand.asks(), true),
-					List.of(hired.get("answer"), LoreBindTest.purse(engine, campaign),
-							lines(hired.get("party")).stream().anyMatch(n -> n.startsWith(hand.name()))));
+			Map<String, Object> hired = act(engine, campaign,
+					Map.of("deed", "promise", "to", hand.name(), "days", 7, "judged", "willing"));
+			assertEquals(List.of("yes", purse - 7 * hand.asks()),
+					List.of(((Map<?, ?>) hired.get("consent")).get("answer"), LoreBindTest.purse(engine, campaign)));
 			String flow = engine.db()
 					.read(tx -> tx
 							.queryOne("SELECT schedule_json, amount_json FROM cash_flow WHERE "
@@ -160,7 +156,7 @@ class LorePeopleTest {
 					.findFirst().orElseThrow();
 			for (String head : ((String) feud.get("cause")).split(" between ")[1].split(": ")[0].split(", and ")) {
 				String name = head.substring(0, head.indexOf(','));
-				act(engine, campaign, Map.of("deed", "meet", "person", name));
+				act(engine, campaign, Map.of("deed", "meet", "to", name));
 				assertEquals(head.substring(name.length() + 2) + " of " + p.name,
 						((Map<?, ?>) view(engine, campaign, Map.of("of", "person", "who", name)).get("who"))
 								.get("office"));
@@ -251,13 +247,13 @@ class LorePeopleTest {
 			String campaign = campaign(engine, found.seed(), found.world().provinces[r.capital].name);
 			advanceMonths(engine, campaign, found.months());
 			String line = lines(act(engine, campaign,
-					Map.of("deed", "stir", "province", found.world().provinces[q].name, "amount", 5, "seen", false))
+					Map.of("deed", "harm", "to", found.world().provinces[q].name, "amount", 5, "seen", false))
 					.get("events")).getFirst();
-			Map<String, Object> tell = Map.of("deed", "tell", "to", "person:" + r.ruler, "about", line);
+			Map<String, Object> tell = Map.of("deed", "tell", "to", "person:" + r.ruler, "what", line);
 			long purse = LoreBindTest.purse(engine, campaign);
-			Map<?, ?> worth = (Map<?, ?>) act(engine, campaign, tell).get("worth");
-			assertEquals(purse + ((Integer) worth.get("gp")) * GP, LoreBindTest.purse(engine, campaign));
-			assertNull(act(engine, campaign, tell).get("worth"));
+			assertTrue(lines(act(engine, campaign, tell).get("then")).getFirst().endsWith(" for news."));
+			assertTrue(LoreBindTest.purse(engine, campaign) > purse);
+			assertNull(act(engine, campaign, tell).get("then"));
 		}
 	}
 
@@ -286,9 +282,10 @@ class LorePeopleTest {
 			Map<String, Object> near = view(engine, campaign, Map.of("of", "place", "ref", ref));
 			assertTrue(near.containsKey("holds") && near.containsKey("nature")
 					&& "the party has not found this out".equals(((Map<?, ?>) near.get("unseen")).get("note")));
-			act(engine, campaign, Map.of("deed", "resolve", "lead", delve, "how", "searched"));
+			act(engine, campaign, Map.of("deed", "take", "to", ref, "how", "searched"));
+			go(engine, campaign, ref(engine, campaign, "p" + site.province() + "/town"));
 			assertTrue(lines(LoreAnswerTest.now(tools(engine).world("VIEW", campaign, null, Map.of())).get("open"))
-					.stream().anyMatch(l -> l.endsWith(find + "); the " + thing.buyer() + " buys such things")));
+					.stream().anyMatch(l -> l.contains(find + "); the " + thing.buyer() + " buys such things")));
 			String other = thing.buyer().equals("innkeeper") ? "smith" : "innkeeper";
 			Map<?, ?> ask = (Map<?, ?>) ((Map<?, ?>) view(engine, campaign,
 					Map.of("of", "person", "role", other, "about", find)).get("about")).get("answer");
@@ -297,9 +294,9 @@ class LorePeopleTest {
 					.endsWith(", " + thing.buyer() + " of " + found.world().provinces[site.province()].name));
 			Object says = ((Map<?, ?>) view(engine, campaign,
 					Map.of("of", "person", "role", thing.buyer(), "about", find)).get("about")).get("knows");
-			Map<?, ?> pay = (Map<?, ?>) ok(tools(engine).world("ACT", campaign, op(),
-					Map.of("deed", "sell", "find", find, "to", thing.buyer(), "preview", true))).get("pay");
-			assertEquals(List.of("would give " + pay.get("gp") + " gp for it"), says);
+			Map<String, Object> sold = ok(tools(engine).world("ACT", campaign, op(),
+					Map.of("deed", "give", "to", thing.buyer(), "what", find, "judged", "willing", "preview", true)));
+			assertEquals(List.of("would give " + sold.get("paid") + " for it"), says, sold.toString());
 		}
 	}
 
@@ -328,15 +325,7 @@ class LorePeopleTest {
 					.contains(p.name + " is held by " + owner));
 			assertFalse(Json.write(List.of(here.get("prosperity"), here.get("devastation"), here.get("unrest")))
 					.matches(".*\\d.*"));
-			act(engine, campaign, Map.of("deed", "propose", "to", "reeve", "terms", "leave"));
-			Map<?, ?> cost = (Map<?, ?>) ok(tools(engine).world("ACT", campaign, op(),
-					Map.of("deed", "propose", "to", "reeve", "terms", "leave", "preview", true))).get("cost");
-			assertTrue(((Map<?, ?>) cost.get("standing")).containsKey(owner), cost.toString());
-			String hand = Worlds.hands(w, p.id).getFirst().name();
-			String no = refused(engine, campaign, Map.of("deed", "propose", "to", hand, "terms", "leave"));
-			assertTrue(no.startsWith("A hand is hired: terms hire. Here: ") && no.contains(hand), no);
-			act(engine, campaign,
-					Map.of("deed", "stir", "province", p.name, "amount", 0, "seen", true, "known_as", "company"));
+			act(engine, campaign, Map.of("deed", "harm", "to", p.name, "amount", 1));
 			// Only what is on the road stops a journey, never the band's own deeds (fault 6).
 			assertTrue(Worlds.hooks(Worlds.world(engine.db(), Ref.id(campaign, Ref.CAMPAIGN)), p.id).stream()
 					.noneMatch(l -> l.contains("Solo")));
@@ -375,11 +364,10 @@ class LorePeopleTest {
 			Map<?, ?> want = ((List<?>) view(engine, campaign, Map.of("of", "person", "who", ruler)).get("wants"))
 					.stream().map(x -> (Map<?, ?>) x).filter(x -> ((String) x.get("id")).endsWith(":bargain"))
 					.findFirst().orElseThrow();
-			assertTrue(((String) want.get("ends_by")).startsWith("propose service or leave to "), want.toString());
-			Map<String, Object> asked = act(engine, campaign,
-					map(Map.of("deed", "propose", "to", ruler, "terms", "service"), "lead", want.get("id")));
-			assertEquals(List.of(want.get("id"), "+3 needs it"),
-					List.of(asked.get("lead"), ((List<?>) asked.get("reasons")).getFirst()));
+			assertTrue(((String) want.get("ends_by")).startsWith("promise service or leave to "), want.toString());
+			Map<?, ?> asked = (Map<?, ?>) act(engine, campaign,
+					Map.of("deed", "promise", "to", ruler, "terms", "service", "what", want.get("id"))).get("consent");
+			assertEquals(List.of(want.get("cause") + " (weighs 3)"), asked.get("serves"));
 		}
 	}
 }

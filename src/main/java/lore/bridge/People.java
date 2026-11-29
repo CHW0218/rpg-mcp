@@ -37,15 +37,23 @@ final class People {
 	}
 
 	/** meet: the person or office named, made a character once and bound, with their panel. */
-	static Map<String, Object> meet(Tx tx, long cid, World w, RulesData rules, Bridge.Act act) {
-		Who who = who(tx, cid, w, "person", act.person(), act.role(), act.place());
-		return who.local() == null ? meet(tx, cid, w, rules, who.person())
-				: Locals.meet(tx, cid, w, rules, who.local());
+	static Map<String, Object> meet(Kernel.Call c) {
+		Bridge.Act a = c.a();
+		Noun n = a.role() != null ? new Noun.Someone(who(c.tx(), c.cid(), c.w(), "to", a.to(), a.role(), a.place()))
+				: c.to();
+		n = n instanceof Noun.Site s ? Noun.den(c.w(), s.place()).orElse(n) : n;
+		return switch (n) {
+		case Noun.Someone s when s.who().local() != null ->
+			Locals.meet(c.tx(), c.cid(), c.w(), c.rules(), s.who().local());
+		case Noun.Someone s -> meet(c.tx(), c.cid(), c.w(), c.rules(), s.who().person());
+		case Noun.Den d -> Foes.meet(c, d);
+		default -> Kernel.nothing(n.name(c.w()) + " is not someone to meet: world:VIEW shows it");
+		};
 	}
 
 	/** meet: the person's engine character, made once and bound, and the person's panel. */
 	static Map<String, Object> meet(Tx tx, long cid, World w, RulesData rules, Person p) {
-		Binds.Bind b = bound(tx, cid, Binds.Kind.PERSON, "person:" + p.id);
+		Binds.Bind b = Binds.of(tx, cid, "person:" + p.id);
 		String office = b != null ? b.state() : office(w, p);
 		if (office == null) {
 			throw RpgException.notAllowed(p.name + " holds no office in a living realm.");
@@ -58,13 +66,12 @@ final class People {
 	}
 
 	/**
-	 * The engine character bound to {@code worldRef}, made once from the stat block at the town of
-	 * {@code where}.
+	 * The engine character bound to {@code worldRef}, made once from the block at {@code where}.
 	 */
 	static String character(
 		Tx tx, long cid, RulesData rules, Binds.Kind kind, String worldRef, String block, String name, String office,
 		int age, int where) {
-		Binds.Bind b = bound(tx, cid, kind, worldRef);
+		Binds.Bind b = Binds.of(tx, cid, worldRef);
 		if (b != null) {
 			return b.engineRef();
 		}
@@ -82,21 +89,31 @@ final class People {
 	 */
 	static void onDeath(Tx tx, long cid, long characterId, Long by, String cause) {
 		Binds.Bind b = Binds.byEngine(tx, cid, Ref.of(Ref.CHARACTER, characterId));
-		World w = b == null || b.kind() != Binds.Kind.PERSON ? null : WorldStore.world(tx, cid);
-		Person p = w == null ? null : w.person(Integer.parseInt(b.worldRef().substring("person:".length())));
+		World w = b == null ? null : WorldStore.world(tx, cid);
+		if (b != null && b.kind() == Binds.Kind.FOE) {
+			Foes.onDeath(tx, cid, w, b, party(tx, cid, characterId, by));
+		}
+		Person p = b == null || b.kind() != Binds.Kind.PERSON ? null : w.person(Noun.id(b.worldRef()));
 		if (p != null && p.alive) {
-			boolean party = by != null && RuntimeService.isPartyMember(tx, cid, by) || tx.query(
-					"SELECT p.character_id FROM encounter_participant p JOIN encounter e ON e.id = p.encounter_id "
-							+ "WHERE e.status IN ('RUNNING','WAITING_CHOICE') AND p.character_id <> ? AND p.encounter_id IN "
-							+ "(SELECT encounter_id FROM encounter_participant WHERE character_id = ?)",
-					characterId, characterId).stream()
-					.anyMatch(r -> RuntimeService.isPartyMember(tx, cid, r.lng("character_id")));
+			boolean party = party(tx, cid, characterId, by);
 			int first = w.log.size();
 			Realm r = party ? serving(w, p) : null;
-			WorldStore.act(tx, cid, Deeds.made(tx, cid, w, Deeds.Kind.SLAY, p.id, 0, r == null ? World.NONE : r.id,
-					r == null ? 0 : Deeds.SLAY_STANDING, party ? null : cause, null));
+			WorldStore.act(tx, cid,
+					Deeds.of(tx, cid, w, Deeds.Kind.HARM, party ? null : Deeds.FATE, Noun.PERSON + ":" + p.id, null, 0,
+							0, r == null ? World.NONE : r.id, r == null ? 0 : Follow.wronged(w.person(r.ruler).temper),
+							cause, party ? " slew " + p.name + "." : p.name + " " + cause + ".", Deeds.Seen.NAMED));
 			WorldSync.months(tx, cid, w, first);
 		}
+	}
+
+	/** Whether a party member did it, or fought in the same encounter. */
+	private static boolean party(Tx tx, long cid, long characterId, Long by) {
+		return by != null && RuntimeService.isPartyMember(tx, cid, by) || tx.query(
+				"SELECT p.character_id FROM encounter_participant p JOIN encounter e ON e.id = p.encounter_id "
+						+ "WHERE e.status IN ('RUNNING','WAITING_CHOICE') AND p.character_id <> ? AND p.encounter_id IN "
+						+ "(SELECT encounter_id FROM encounter_participant WHERE character_id = ?)",
+				characterId, characterId).stream()
+				.anyMatch(r -> RuntimeService.isPartyMember(tx, cid, r.lng("character_id")));
 	}
 
 	/**
@@ -128,20 +145,23 @@ final class People {
 	static void factions(Tx tx, long cid, World w) {
 		Map<String, Binds.Bind> bound = new java.util.HashMap<>();
 		Binds.all(tx, cid, Binds.Kind.REALM).forEach(b -> bound.put(b.worldRef(), b));
+		Map<Integer, Integer> regard = Knowledge.regard(Knowledge.learned(tx, cid));
 		for (Realm r : w.realms) {
-			String line = r.alive ? WorldView.realmLine(w, r) : WorldView.realmName(r) + ", fallen";
+			// The realm's regard for the band is the faction's standing toward the player (code design kernel, A0).
+			String standing = Json.write(Map.of("player", regard.getOrDefault(r.id, 0)));
+			String line = (r.alive ? WorldView.realmLine(w, r) : WorldView.realmName(r) + ", fallen") + " " + standing;
 			Binds.Bind b = bound.get("realm:" + r.id);
 			if (b == null && r.alive) {
 				long seq = GameTime.currentSeq(tx, cid);
 				long id = tx.insert("faction",
 						Map.of("campaign_id", cid, "visibility", "GM_ONLY", "provenance", BY_RULE, "payload_json",
 								Json.write(Map.of("state", line)), "created_at", Instant.now().toString(), "game_time",
-								GameTime.render(seq), "game_seq", seq, "name", r.name));
+								GameTime.render(seq), "game_seq", seq, "name", r.name, "standing_json", standing));
 				Binds.insert(tx, cid, Binds.Kind.REALM, Ref.of("faction", id), "realm:" + r.id, line);
 			} else if (b != null && !line.equals(b.state())) {
 				Row f = tx.get("faction", Ref.id(b.engineRef(), "faction"));
 				tx.update("faction", f.id(), Map.of("name", r.name, "payload_json", Json.write(Map.of("state", line)),
-						"revision", f.lng("revision") + 1));
+						"standing_json", standing, "revision", f.lng("revision") + 1));
 				Binds.state(tx, b, line);
 			}
 		}
@@ -170,10 +190,6 @@ final class People {
 		String office = r.ruler == p.id ? (r.kind == RealmKind.COMPANY ? "captain" : "ruler")
 				: r.generals.contains(p.id) ? "general" : "kin";
 		return office + " of " + WorldView.realmName(r);
-	}
-
-	private static Binds.Bind bound(Tx tx, long cid, Binds.Kind kind, String worldRef) {
-		return Binds.all(tx, cid, kind).stream().filter(b -> b.worldRef().equals(worldRef)).findFirst().orElse(null);
 	}
 
 	/** Where a person stands: with the army they lead, else at the capital of their realm. */
@@ -216,11 +232,8 @@ final class People {
 			return new Who(null, person(w, who));
 		}
 		int at = WorldSync.here(tx, cid);
-		List<Who> named = Stream.concat(
-				Locals.all(w).stream().filter(l -> l.name().equalsIgnoreCase(who) || l.byname(w).equalsIgnoreCase(who))
-						.map(l -> new Who(l, null)),
-				w.persons.stream().filter(p -> p.alive && p.name.equalsIgnoreCase(who)).map(p -> new Who(null, p)))
-				.toList();
+		List<Who> named = named(w, who, 2);
+		named = named.isEmpty() ? named(w, who, 1) : named;
 		List<Who> here = named.stream().filter(n -> n.place(w) == at).toList();
 		List<Who> pick = here.isEmpty() ? named : here;
 		if (pick.size() > 1) {
@@ -242,6 +255,23 @@ final class People {
 												w.persons.stream().filter(p -> p.alive).map(p -> p.name)).toList()));
 	}
 
+	/** The people a name answers to by {@code how} (Refs.match): locals, then the living. */
+	private static List<Who> named(World w, String who, int how) {
+		return Stream
+				.concat(Locals.all(w).stream()
+						.filter(l -> Refs.match(l.name(), who) == how || Refs.match(l.byname(w), who) == how)
+						.map(l -> new Who(l, null)),
+						w.persons.stream().filter(p -> p.alive && Refs.match(p.name, who) == how)
+								.map(p -> new Who(null, p)))
+				.toList();
+	}
+
+	/** The stat block of a person of the world, by office. */
+	static String block(World w, Person p) {
+		String office = office(w, p);
+		return STAT_BLOCK.get(office == null ? "kin" : office.substring(0, office.indexOf(' ')));
+	}
+
 	/** By name or `person:{id}`; living; else refused with the nearest names. */
 	static Person person(World w, String ref) {
 		Person p = ref != null && ref.matches("person:\\d+")
@@ -254,14 +284,17 @@ final class People {
 		return p;
 	}
 
-	/** By name, `realm:{id}`, or a part of the name that only one realm has (stage 7, A1.1). */
+	/**
+	 * By its whole name, `realm:{id}`, or the start of a word of the name that only one living
+	 * realm has (stage 7, A1.1): a fallen realm only by its whole name.
+	 */
 	static Optional<Realm> realm(World w, String ref) {
 		if (ref != null && ref.matches("realm:\\d+")) {
 			return Optional.ofNullable(w.realm(Integer.parseInt(ref.substring("realm:".length()))));
 		}
-		Optional<Realm> named = w.realms.stream().filter(r -> r.name.equalsIgnoreCase(ref)).findFirst();
-		List<Realm> part = ref == null || named.isPresent() ? List.of()
-				: w.realms.stream().filter(r -> r.name.toLowerCase().contains(ref.toLowerCase())).toList();
+		Optional<Realm> named = w.realms.stream().filter(r -> Refs.match(r.name, ref) == 2).findFirst();
+		List<Realm> part = named.isPresent() ? List.of()
+				: w.living().stream().filter(r -> Refs.match(r.name, ref) == 1).toList();
 		return part.size() == 1 ? Optional.of(part.getFirst()) : named;
 	}
 }

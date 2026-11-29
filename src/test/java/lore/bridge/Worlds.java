@@ -103,15 +103,15 @@ public final class Worlds {
 	}
 
 	/**
-	 * Whether strangers led by a captain of level 1 with {@code cp} can hire the hand: paying them
-	 * the days in hand they can afford, at most a month, at what they ask.
+	 * Whether strangers led by a captain of level 1 with {@code cp} could hire the hand: what they
+	 * ask for the days they can afford, at most a month, does not lean unwilling.
 	 */
 	public static boolean hireable(World w, int province, int index, long cp) {
 		Locals.Local h = Locals.hands(w, w.provinces[province]).get(index);
-		int days = (int) Math.min(Hire.MONTH, cp / Hands.asks(w, h));
+		int days = (int) Math.min(30, cp / Hands.asks(w, h));
 		boolean abler = List.of("scout", "tough").contains(h.block().substring(Locals.BLOCKS.length()));
-		return days > 0 && new Hire.Stand(h, Nature.rules(h.temper()), false, abler, null).sum(w,
-				new Hire.Offer(h, Hands.asks(w, h), days)) > 0;
+		return days > 0 && Hire.grounds(Consent.Grounds.of(Consent.Attitude.INDIFFERENT), w, h, Hands.asks(w, h), days,
+				abler, null, cp).leans() != Consent.Lean.UNWILLING;
 	}
 
 	/** Road days between every two provinces this month, as leads and views give them. */
@@ -144,5 +144,10 @@ public final class Worlds {
 	public static List<Map<String, Object>> leads(Database db, long cid, int town, int days) {
 		return db.read(tx -> Leads.of(Knowledge.of(tx, cid, town, World.NONE, null, true), WorldSync.bound(tx, cid),
 				days, Work.swords(tx, cid)));
+	}
+
+	/** Whether the realm's treasury is thin, as what a want gives reads it. */
+	public static boolean thin(World w, int realm) {
+		return Far.thin(w.realm(realm));
 	}
 }

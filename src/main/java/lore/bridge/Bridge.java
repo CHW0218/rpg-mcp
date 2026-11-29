@@ -9,6 +9,7 @@ import lore.ground.Place;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import se.hirt.mcp.rpg.content.RulesData;
+import se.hirt.mcp.rpg.dice.RollService;
 import se.hirt.mcp.rpg.harness.Harness;
 import se.hirt.mcp.rpg.maps.WorldMapPreparation;
 import se.hirt.mcp.rpg.persistence.Database;
@@ -28,13 +29,18 @@ public final class Bridge {
 			.of("The world was saved under other rules and no longer matches its log hash.");
 
 	/**
-	 * The params of world:ACT; the deed says which are read (code design stage 3, section 3; stage
-	 * 5a, sections 2 and 3; stage 6, section 2; wants, sections 4 and 7).
+	 * The params of world:ACT (code design kernel, A2 and B3): one shape for every deed, who does
+	 * what to whom or what, with what, openly or by stealth or by force, with a stated roll, and
+	 * for a deed that needs consent the game master's judgment and the skill urged with;
+	 * {@code role}, {@code place}, {@code of} and {@code written} are read by meet and describe.
 	 */
-	public record Act(String deed, String province, String person, String realm, Integer coin, Integer amount,
-			Integer months, String how, String lead, String quest, String role, String place, Boolean seen,
-			String knownAs, String to, String about, String of, Written written, String terms, Integer share,
-			Integer weeks, String check, String find, Integer days) {
+	public record Act(String deed, String to, String what, Integer coin, Integer amount, String terms, Integer share,
+			Integer weeks, Integer days, String by, String roll, Boolean seen, String knownAs, String how,
+			Boolean truth, String judged, String skill, String role, String place, String of, Written written) {
+		static Act of(String deed, String to, String how) {
+			return new Act(deed, to, null, null, null, null, null, null, null, null, null, null, null, how, null, null,
+					null, null, null, null, null);
+		}
 	}
 
 	private Bridge() {
@@ -120,7 +126,7 @@ public final class Bridge {
 
 	/** The engine changed a quest's status (code design stage 5a, section 2). */
 	public static void onQuest(Tx tx, long cid, long questId, String status) {
-		Work.onQuest(tx, cid, questId, status);
+		Promising.onQuest(tx, cid, questId, status);
 	}
 
 	/** A character's life state became dead in the engine (code design stage 5a, section 3). */
@@ -192,33 +198,20 @@ public final class Bridge {
 	}
 
 	/**
-	 * Applies a deed and stores it in one transaction; a replayed operation is not applied again.
+	 * A deed through the kernel's pipeline, in one transaction; a replayed operation is not applied
+	 * again.
 	 */
-	public static Map<String, Object> act(Database db, RulesData rules, String op, String campaignRef, Act act) {
+	public static Map<String, Object> act(
+		Database db, RulesData rules, RollService roller, String op, String campaignRef, Act act) {
 		long cid = Ref.id(campaignRef, Ref.CAMPAIGN);
 		// The record's text is its canonical form: the journal only hashes it.
 		return db.mutate(Database.Mutation.of("act_world", cid, op, "GM", act.toString()), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "act_world");
 			World w = WorldStore.require(tx, cid);
-			Map<String, Object> result = switch (String.valueOf(act.deed()).toLowerCase()) {
-			case "take" -> Work.take(tx, cid, w, act.lead());
-			case "resolve" -> Work.resolve(tx, cid, w, act.quest(), act.lead(), act.how());
-			case "claim" -> Work.claim(tx, cid, w, WorldSync.here(tx, cid), act.quest(), act.lead());
-			case "describe" -> Flesh.describe(tx, cid, w, act);
-			case "propose" -> "hire".equalsIgnoreCase(act.terms()) ? Hire.answer(tx, cid, w, rules, act, false)
-					: Bargain.propose(tx, cid, w, WorldSync.here(tx, cid), act);
-			case "hire" -> Hire.answer(tx, cid, w, rules, act, true);
-			case "tell" -> Tell.tell(tx, cid, w, act);
-			case "sell" -> Finds.sell(tx, cid, w, WorldSync.here(tx, cid), act);
-			case "meet" -> People.meet(tx, cid, w, rules, act);
-			default -> {
-				Deeds.Deed deed = Deeds.resolve(tx, cid, w, WorldSync.here(tx, cid), act);
-				int first = w.log.size();
-				WorldStore.act(tx, cid, deed);
-				WorldSync.months(tx, cid, w, first);
-				yield Traces.changed(w, deed, first, Knowledge.regard(Knowledge.learned(tx, cid)));
+			Map<String, Object> result = Kernel.act(new Kernel.Call(tx, cid, w, rules, roller, act));
+			if (Binds.decides(tx, cid)) {
+				People.factions(tx, cid, w);
 			}
-			};
 			result.put("meta", Harness.meta(campaign, WorldStore.drifted(tx, cid) ? DRIFT : null));
 			return result;
 		});
@@ -270,7 +263,7 @@ public final class Bridge {
 				int p = WorldSync.province(tx, cid, w, ref);
 				yield Far.history(Far.known(tx, cid, p), Answer.Of.province(w, p));
 			}
-			case "WHO" -> Locals.view(w, Locals.province(tx, cid, w, place), role);
+			case "WHO" -> Locals.view(w, Locals.province(tx, cid, w, place), role, Hire.gone(tx, cid).keySet());
 			case "MARKET" -> Market.of(w, Locals.province(tx, cid, w, place));
 			case "PERSON" -> Panel.of(tx, cid, w, who, role, place, about, since);
 			default -> throw RpgException.invalidArgument(

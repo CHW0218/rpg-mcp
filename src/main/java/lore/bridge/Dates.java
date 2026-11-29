@@ -39,7 +39,7 @@ final class Dates {
 	}
 
 	/** A day of a world month, named so. */
-	private static String day(World w, int month, int day) {
+	static String day(World w, int month, int day) {
 		Calendar calendar = CALENDARS.get(w);
 		if (calendar == null || month < WorldStore.month(0)) {
 			return Chronicle.date(month);
@@ -55,6 +55,11 @@ final class Dates {
 	 * of 30 days can begin in the calendar month before (a deed of 22 June read "late May").
 	 */
 	static String line(World w, Event e) {
-		return day(w, e.month(), e instanceof Event.Deed d ? d.day() : MIDDLE) + ": " + ChronicleText.of(w, e);
+		return when(w, e) + ": " + ChronicleText.of(w, e);
+	}
+
+	/** An event's date: a deed's own day, else its month. */
+	static String when(World w, Event e) {
+		return day(w, e.month(), e instanceof Event.Deed d ? d.day() : MIDDLE);
 	}
 }

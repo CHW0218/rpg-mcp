@@ -187,9 +187,9 @@ class PreviewTest {
 		String campaign = LoreBridgeTest.campaign(engine, 1, null);
 		ok(rpgWorld(engine).worldTravel("DEFINE_TRAVEL_RISK", campaign, op(), Map.of("scope", "DEFAULT", "policy",
 				Map.of("frequency_seconds", 14400, "chance_percent", 0, "authored_at_fraction", .5))));
-		List<?> can = (List<?>) LoreAnswerTest.now(LoreBridgeTest.tools(engine).world("VIEW", campaign, null, Map.of()))
-				.get("can");
-		String go = (String) can.getLast();
+		List<?> roads = (List<?>) LoreAnswerTest
+				.now(LoreBridgeTest.tools(engine).world("VIEW", campaign, null, Map.of())).get("roads");
+		String go = (String) roads.getFirst();
 		String to = go.substring(go.indexOf('(') + 1, go.indexOf(')'));
 		return new String[] {campaign, to,
 				engine.db().read(tx -> tx.get("location", Ref.id(to, Ref.LOCATION))).str("name")};

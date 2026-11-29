@@ -72,22 +72,23 @@ record Knowledge(World w, Ledger ledger, int[][] days, int place, long minute, i
 	Known known(int id) {
 		Event e = w.log.events().get(id);
 		Ledger.Done done = done(id);
+		Deeds.Deed deed = done == null ? null
+				: Promises.silenced(ledger, done.event()) ? done.deed().hushed() : done.deed();
 		boolean closed = e.circle() == Event.Circle.CLOSED, own = party && done != null;
 		if (closed && !courts(e).contains(court)) {
 			return null;
 		}
 		int from = source(e);
 		int road = from == World.NONE ? 0 : days[from][place];
-		long at = done == null ? WorldStore.eventMinute(e, id)
-				: own ? WorldStore.minute(done.deed().month(), done.deed().day())
-						: Traces.found(w, done.deed(), (Event.Deed) w.log.events().get(done.event()));
+		long at = done == null ? WorldStore.eventMinute(e, id) : own ? WorldStore.minute(deed.month(), deed.day())
+				: Traces.found(w, deed, (Event.Deed) w.log.events().get(done.event()));
 		long arrival = !closed && road > e.reach() ? Long.MAX_VALUE : at + road * (long) WorldStore.MINUTES_PER_DAY;
 		How how = closed ? How.TOLD : from == place ? How.SAW : How.HEARD;
 		for (Ledger.Done t : ledger.done) {
 			Deeds.Deed d = t.deed();
-			if (d.kind() == Deeds.Kind.TELL && d.target() == id && d.amount() == place) {
+			if (d.kind() == Deeds.Kind.TELL && (Noun.EVENT + id).equals(d.what()) && d.place() == place) {
 				long told = WorldStore.minute(d.month(), d.day());
-				how = told < arrival && person != null && person.equals(d.reason()) ? How.TOLD : how;
+				how = told < arrival && person != null && person.equals(d.to()) ? How.TOLD : how;
 				arrival = Math.min(arrival, told);
 			}
 		}
@@ -95,7 +96,7 @@ record Knowledge(World w, Ledger ledger, int[][] days, int place, long minute, i
 			return null;
 		}
 		String line = done == null || own || done.event() != id ? Dates.line(w, e)
-				: Dates.month(w, e.month()) + ": " + Traces.told(w, done.deed(), (Event.Deed) e);
+				: Dates.when(w, e) + ": " + Traces.told(w, deed, (Event.Deed) e);
 		return new Known(id, how, line, arrival, road);
 	}
 
@@ -241,7 +242,7 @@ record Knowledge(World w, Ledger ledger, int[][] days, int place, long minute, i
 		return k.ledger.done.stream().filter(d -> {
 			Realm r = Deeds.counts(d.deed()) ? k.w.realm(d.deed().realm()) : null;
 			return r != null
-					&& learned(new Knowledge(k.w, k.ledger, k.days, r.capital, k.minute, World.NONE, null, false), d);
+					&& knows(new Knowledge(k.w, k.ledger, k.days, r.capital, k.minute, World.NONE, null, false), d);
 		}).map(Ledger.Done::deed).toList();
 	}
 
@@ -257,43 +258,19 @@ record Knowledge(World w, Ledger ledger, int[][] days, int place, long minute, i
 		return out;
 	}
 
-	private static boolean learned(Knowledge court, Ledger.Done d) {
-		if (d.event() == World.NONE || d.deed().kind() == Deeds.Kind.CLAIM || court.place == World.NONE) {
+	/**
+	 * Whether the band's deed is known at the place as the band's: done there, or arrived seen and
+	 * named, or told there (stage 8, section 5); one made by another, such as a payment, is known
+	 * where it was made.
+	 */
+	static boolean knows(Knowledge court, Ledger.Done d) {
+		if (d.event() == World.NONE || !d.deed().band() || court.place == World.NONE) {
 			return true;
 		}
 		Known k = court.known(d.event());
 		boolean told = court.ledger.done.stream().anyMatch(t -> t.deed().kind() == Deeds.Kind.TELL
-				&& t.deed().target() == d.event() && t.deed().amount() == court.place);
-		return k != null && k.arrival <= court.minute && (told || d.deed().seen() == Deeds.Seen.NAMED);
-	}
-
-	/**
-	 * tell: an event the party knows or a deed it did (its line or a part only it has) arrives now
-	 * where the party is, told to a person there or to the place (code design stage 8, section 3).
-	 */
-	static Deeds.Deed tell(Tx tx, long cid, World w, int here, Bridge.Act a) {
-		Deeds.check(a.to() != null && here != World.NONE, "to",
-				"Tell it to a person here (name, role or person:N) or to this town by name.");
-		String key = null;
-		int at = WorldSync.provinceNamed(w, a.to());
-		if (at == World.NONE) {
-			People.Who who = People.who(tx, cid, w, "to", a.to(), null, null);
-			key = who.local() != null ? who.local().worldRef() : "person:" + who.person().id;
-			at = who.place(w);
-		}
-		Deeds.check(at == here, "to", "The party tells only where it is.");
-		// The party knows what it did wherever it is.
-		Knowledge party = party(tx, cid);
-		List<Known> known = new ArrayList<>(party.events());
-		party.ledger.done.stream().filter(d -> d.event() != World.NONE && !party.has(d.event())).forEach(
-				d -> known.add(new Known(d.event(), How.SAW, Dates.line(w, w.log.events().get(d.event())), 0, 0)));
-		String about = String.valueOf(a.about()).toLowerCase();
-		List<Known> match = known.stream().filter(k -> k.line.toLowerCase().equals(about)).toList();
-		match = match.isEmpty() ? known.stream().filter(k -> k.line.toLowerCase().contains(about)).toList() : match;
-		if (match.size() != 1) {
-			throw Refs.refused("about", "the line of an event the party knows, or a part of it only one has", a.about(),
-					(match.isEmpty() ? known : match).reversed().stream().map(Known::line).toList());
-		}
-		return Deeds.made(tx, cid, w, Deeds.Kind.TELL, match.getFirst().event, at, World.NONE, 0, key, null);
+				&& (Noun.EVENT + d.event()).equals(t.deed().what()) && t.deed().place() == court.place);
+		boolean named = d.deed().seen() == Deeds.Seen.NAMED && !Promises.silenced(court.ledger, d.event());
+		return k != null && k.arrival <= court.minute && (told || named);
 	}
 }

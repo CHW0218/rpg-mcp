@@ -67,7 +67,9 @@ final class WorldSync {
 		places(tx, cid, w, bound, null);
 		List<Event> events = w.log.events();
 		for (int id = firstEvent; id < events.size(); id++) {
-			if (!events.get(id).minor()) {
+			// What is closed, and the band's own deeds (each its engine event), are not the engine's rumours.
+			if (!events.get(id).minor() && events.get(id).circle() != Event.Circle.CLOSED
+					&& !(events.get(id) instanceof Event.Deed)) {
 				event(tx, cid, w, bound, events.get(id), id);
 			}
 		}

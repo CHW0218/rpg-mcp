@@ -71,29 +71,18 @@ class LoreWorkTest {
 				assertTrue(leads.stream().anyMatch(l -> l.entrySet().containsAll(lead.entrySet())), lead::toString);
 			}
 
+			// Ending it is done where it is: there, the trouble ends, its trace is the band's, and nothing is paid.
+			go(engine, campaign, ref(engine, campaign, "p" + k.paid().id + "/town"));
 			int treasury = treasury(engine, campaign, owner.name);
-			Map<String, Object> settled = act(engine, campaign, Map.of("deed", "resolve", "lead", id, "how", "fought"));
+			go(engine, campaign, LoreBindTest.outside(engine, campaign, w, k.paid()));
+			Map<String, Object> settled = act(engine, campaign, Map.of("deed", "harm", "to", id, "how", "fought"));
 			assertEquals(owner.name + ": 0", settled.get("standing"));
 			assertEquals(treasury, treasury(engine, campaign, owner.name));
 			List<String> events = lines(settled.get("events"));
-			String trace = events.getFirst();
 			assertEquals(1, events.size(), events.toString());
-			assertTrue(trace.contains(": A band led by Solo ") && trace.endsWith(" (fought)."), trace);
+			assertTrue(events.getFirst().contains(": A band led by Solo ") && events.getFirst().endsWith(" (fought)."));
 			assertFalse(leads(engine, campaign, RANGE).stream()
 					.anyMatch(l -> l.get("cause").equals(what(w, k.paid(), paid))));
-
-			long cid = Ref.id(campaign, Ref.CAMPAIGN);
-			long clock = engine.db().read(tx -> GameTime.currentSeq(tx, cid));
-			// News arrives by the roads without the season.
-			long arrival = clock - clock % MINUTES_PER_DAY
-					+ Ground.days(w)[k.town().id][k.paid().id] * (long) MINUTES_PER_DAY;
-			engine.sessions().advanceTime(op(), campaign, (int) (arrival - clock - 1), "almost");
-			assertFalse(news(engine, campaign).contains(trace));
-			engine.sessions().advanceTime(op(), campaign, 1, "arrived");
-			assertTrue(news(engine, campaign).contains(trace));
-			// A far province's events are what has reached the party (code design stage 8, section 6).
-			assertTrue(lines(view(engine, campaign, Map.of("of", "province", "ref", k.paid().name)).get("events"))
-					.containsAll(events));
 			assertARebuildMatches(engine, campaign);
 		}
 	}
@@ -110,8 +99,7 @@ class LoreWorkTest {
 			Map<String, Object> place = view(engine, campaign, Map.of("of", "place", "ref", ruin));
 			assertEquals(List.of("no one", LoreNatureTest.coin(w, k.ruin()) + " gp"),
 					List.of(place.get("in_it"), ((Map<?, ?>) place.get("holds")).get("coin")));
-			act(engine, campaign, Map.of("deed", "resolve", "lead",
-					"delve:p" + k.ruin().province() + ":e" + k.ruin().cause(), "how", "searched"));
+			act(engine, campaign, Map.of("deed", "take", "to", ruin, "how", "searched"));
 			place = view(engine, campaign, Map.of("of", "place", "ref", ruin));
 			assertEquals(Map.of("coin", "none", "things", List.of()), place.get("holds"));
 			assertTrue(

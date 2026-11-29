@@ -93,15 +93,12 @@ final class Now {
 		m.put("here", journey != null ? leg(tx, cid, journey) : present);
 		m.put("open", open(tx, cid, w));
 		m.put("changed", changed(tx, cid, w, days, here, key.clock));
-		m.put("can", journey != null ? List.of() : can(tx, cid, w, days, here, people));
-		// What can be done goes first, the farthest work first and the ways out kept; then what changed.
-		// The people here and the open work are kept.
-		for (String list : List.of("can", "changed")) {
+		m.put("roads", journey != null ? List.of() : roads(tx, cid, w, here));
+		// What changed is cut first, then the roads; the people here and what binds the band are kept.
+		for (String list : List.of("changed", "roads")) {
 			List<String> lines = new ArrayList<>(((List<?>) m.get(list)).stream().map(String::valueOf).toList());
-			boolean can = list.equals("can");
-			while (Json.write(m).length() > MAX_CHARS && lines.size() > (can ? 1 : 0)) {
-				lines.remove(can ? Math.max(0, (int) lines.stream().filter(l -> l.startsWith("take: ")).count() - 1)
-						: lines.size() - 1);
+			while (Json.write(m).length() > MAX_CHARS && !lines.isEmpty()) {
+				lines.removeLast();
 				m.put(list, new ArrayList<>(lines));
 			}
 		}
@@ -125,10 +122,9 @@ final class Now {
 			first--;
 		}
 		List<String> lines = new ArrayList<>(News.heard(tx, cid, since, clock));
-		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
-			int province = Leads.Id.parse(b.worldRef()).place();
-			if (b.state().equals(Work.State.OVERTAKEN.name()) && province != here) {
-				News.overtaking(w, province, first).ifPresent(lines::add);
+		for (Promises.Work x : Promises.of(tx, cid)) {
+			if (x.open() && x.id().place() != here) {
+				News.overtaking(w, x.id().place(), first).ifPresent(lines::add);
 			}
 		}
 		tx.query("SELECT summary FROM event WHERE campaign_id = ? AND type IN ('MONEY_FLOW', 'PARTY_MEMBER_LEFT') "
@@ -218,68 +214,47 @@ final class Now {
 	}
 
 	/**
-	 * Work taken and not resolved, with any advance; then work resolved and not reported, or what
-	 * its payer still owes; then the finds the band carries.
+	 * What binds the band and what it holds (code design kernel, A1): work promised, with what was
+	 * paid ahead; work done and still owed for, or a crown that is no more; coin the band owes;
+	 * terms that hold; the things it carries and whose they are.
 	 */
 	private static List<String> open(Tx tx, long cid, World w) {
 		List<String> out = new ArrayList<>();
-		List<Deeds.Deed> deeds = Deeds.rows(tx, cid);
-		List<Wants.Want> debts = Owing.debts(tx, cid, w);
-		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
-			boolean taken = b.state().equals(Work.State.TAKEN.name());
-			Wants.Want debt = debts.stream().filter(d -> d.id().equals(b.worldRef())).findFirst().orElse(null);
-			if (b.state().equals(Work.State.OWED.name())) {
-				out.add("the band owes " + debt.from() + " " + debt.gp()
-						+ " gp advanced for work it dropped: pay it back at "
-						+ w.provinces[debt.holder().province()].name + " (world:ACT claim " + b.engineRef() + ")");
+		Ledger ledger = WorldStore.ledger(tx, cid);
+		int swords = Work.swords(tx, cid);
+		Knowledge k = Knowledge.party(tx, cid);
+		for (Promises.Work x : Promises.of(tx, cid)) {
+			Realm payer = w.realm(x.payer());
+			String holder = x.holder().words(w);
+			String line = !x.status().equals("ACCEPTED") ? null
+					: x.open()
+							? Wants.find(k, x.want()) == null && !x.id().end().daily()
+									? x.want() + ": done by others; nothing is owed"
+									: holder + " is promised " + x.want() + " (" + x.quest() + "), " + x.gp() + " gp"
+											+ (x.id().end().daily() ? " a sword a day" : "")
+											+ (x.paid() > 0 ? "; " + x.paid() + " gp of it paid ahead" : "")
+							: payer != null && !payer.alive ? x.want() + ": the crown that posted it is no more"
+									: x.from() + " owes the band " + x.due() + " gp for " + x.want() + ", paid where "
+											+ holder + " knows it done";
+			if (line != null) {
+				out.add(line);
 			}
-			if (!taken && !b.state().equals(Work.State.RESOLVED.name())) {
-				continue;
-			}
-			if (b.engineRef() == null || b.worldRef().startsWith("delve:")) {
-				out.add(b.engineRef() == null ? b.worldRef() + ": done, to be reported"
-						: Traces.site(w, Integer.parseInt(Leads.Id.parse(b.worldRef()).about().substring(1))).name()
-								+ ": go in and take what it holds (" + b.engineRef() + ")");
-				continue;
-			}
-			Row q = tx.get("quest", Ref.id(b.engineRef(), "quest"));
-			Map<String, Object> quest = q.map("payload_json");
-			Object notes = quest.get("notes");
-			int paid = Bargain.paid(deeds, b.worldRef());
-			out.add(sentence(q.str("title")) + ": " + (debt != null
-					? debt.from() + " still owes the band " + debt.gp() + " gp"
-					: (taken ? "to be dealt with" + (notes == null ? "" : ", then " + notes) : quest.get("objective")
-							+ (quest.get("rewards") instanceof Map<?, ?> r ? ", pay " + r.get("gp") + " gp" : ""))
-							+ (paid > 0 ? "; " + paid + " gp of it paid in advance" : ""))
-					+ " (" + b.engineRef() + ")");
 		}
-		out.addAll(Owing.held(tx, cid, w));
-		Finds.held(w, WorldStore.ledger(tx, cid)).forEach(f -> out.add("carries " + Finds.said(f)));
+		Hire.owed(tx, cid, w)
+				.forEach(x -> out.add("the band owes " + x.holder().words(w) + " " + x.gp() + " gp of wages"));
+		Things.of(tx, cid, w).stream().filter(t -> t.holder().equals(Things.BAND))
+				.forEach(t -> out.add("carries " + Things.said(w, t)));
 		return out.subList(0, Math.min(OPEN, out.size()));
 	}
 
-	/**
-	 * The nearest work not yet taken of each kind (code design stage 7, A1.5), who can be met here,
-	 * and the roads out with their days.
-	 */
-	private static List<String> can(Tx tx, long cid, World w, int[][] days, int here, List<Person> people) {
+	/** The roads out, with their days. */
+	private static List<String> roads(Tx tx, long cid, World w, int here) {
 		Map<String, Long> bound = WorldSync.bound(tx, cid);
-		List<String> out = new ArrayList<>(), kinds = new ArrayList<>();
-		for (Map<String, Object> l : Leads.of(Knowledge.party(tx, cid), bound, Leads.DEFAULT_DAYS, 1)) {
-			if (Work.takeable(tx, cid, (String) l.get("id")) && !kinds.contains((String) l.get("ends_by"))) {
-				kinds.add((String) l.get("ends_by"));
-				out.add("take: " + sentence((String) l.get("cause")) + " (" + l.get("id") + ")");
-			}
-		}
-		people.stream().limit(MEET).forEach(p -> out.add("meet: " + p.name));
-		out.add("go: "
-				+ String.join(", ", Ground.routes(w).stream().filter(r -> r.from() == here || r.to() == here).map(r -> {
-					int to = r.from() == here ? r.to() : r.from();
-					return w.provinces[to].name + (w.provinces[to].wild() ? ", the deep wild" : "") + " ("
-							+ Ref.of(Ref.LOCATION, WorldSync.end(bound, to)) + ") " + Seasons.days(w, here, to)
-							+ " days";
-				}).toList()));
-		return out;
+		return Ground.routes(w).stream().filter(r -> r.from() == here || r.to() == here).map(r -> {
+			int to = r.from() == here ? r.to() : r.from();
+			return w.provinces[to].name + (w.provinces[to].wild() ? ", the deep wild" : "") + " ("
+					+ Ref.of(Ref.LOCATION, WorldSync.end(bound, to)) + ") " + Seasons.days(w, here, to) + " days";
+		}).toList();
 	}
 
 	/** A view's sentence without its full stop, to stand in a line. */

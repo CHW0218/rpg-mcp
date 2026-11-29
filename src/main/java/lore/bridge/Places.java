@@ -82,7 +82,7 @@ final class Places {
 			return m;
 		}
 		m.put("made", Dates.line(w, made));
-		boolean emptied = Deeds.emptied(tx, cid, place);
+		boolean emptied = Things.emptied(WorldStore.ledger(tx, cid), place);
 		m.put("emptied", emptied);
 		Holds holds = Holds.of(w, place, emptied);
 		m.put("nature", Nature.of(w, place, holds.people(), List.of()).view());
@@ -166,7 +166,7 @@ final class Places {
 		p = p != World.NONE ? p : WorldSync.province(tx, cid, fromLocationId);
 		World w = WorldStore.world(tx, cid);
 		return p == World.NONE ? List.of()
-				: hooks(w, WorldSync.bound(tx, cid), p, place -> Deeds.emptied(tx, cid, place));
+				: hooks(w, WorldSync.bound(tx, cid), p, place -> Things.emptied(WorldStore.ledger(tx, cid), place));
 	}
 
 	static List<String> hooks(World w, Map<String, Long> bound, int province, Predicate<Place> emptied) {

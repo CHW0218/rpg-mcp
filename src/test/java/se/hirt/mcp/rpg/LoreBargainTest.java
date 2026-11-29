@@ -21,146 +21,149 @@ import org.junit.jupiter.api.Test;
 import se.hirt.mcp.rpg.protocol.Ref;
 
 /**
- * Code design wants, sections 4 and 6: a bargain is a sum of reasons; an advance and a debt are
- * paid by deeds.
+ * Code design kernel, A3 step 1 and A0 (INTERACTION.md 14 item 2): consent is the Influence rule;
+ * terms are what is asked; an advance is paid ahead on the quest, and what is short is owed; a find
+ * is an engine item, sold by the engine's trade.
  */
 class LoreBargainTest {
+	/** An engine whose next d20s are {@code rolls}. */
+	private static Engine dice(String name, int ... rolls) throws Exception {
+		return new Engine(tempDb(name), new se.hirt.mcp.rpg.dice.ScriptedRollService(42).queue(rolls), "test");
+	}
+
+	private static Map<?, ?> consent(Map<String, Object> result) {
+		return (Map<?, ?>) result.get("consent");
+	}
+
 	@Test
-	void aBargainIsASumOfReasonsOnTheWantThePanelAndTheLeadShow() throws Exception {
+	void consentShowsWhatItTouchesAndTheJudgmentIsHeldToTheFloor() throws Exception {
 		LoreWantsTest.Reeves k = LoreWantsTest.Found.IT.it();
 		try (Engine engine = engine(tempDb("lore-wants-suspicious"))) {
 			String campaign = at(engine, k.suspicious());
-			String id = id(k.suspicious(), light(k.suspicious())), realm = k.w().realm(k.suspicious().owner).name;
+			String id = id(k.suspicious(), light(k.suspicious()));
 			Map<String, Object> lead = lead(engine, campaign, id);
 			Map<?, ?> want = ((List<?>) view(engine, campaign, Map.of("of", "person", "role", "reeve")).get("wants"))
 					.stream().map(x -> (Map<?, ?>) x).filter(x -> id.equals(x.get("id"))).findFirst().orElseThrow();
 			assertEquals(List.of(2, lead.get("pay")), List.of(want.get("weight"), want.get("pay")));
-			act(engine, campaign, Map.of("deed", "take", "lead", id));
 			Map<String, Object> asked = act(engine, campaign,
-					Map.of("deed", "propose", "to", "reeve", "lead", id, "terms", "advance", "share", 50));
+					Map.of("deed", "promise", "to", "reeve", "what", id, "terms", "advance", "share", 50));
 			int advance = (int) lead.get("pay") / 2;
-			assertEquals(
-					Map.of("lead", id, "answer", "no", "sum", -3, "turn",
-							"the band standing at 10 or better with " + realm, "reasons", List.of("+2 needs it",
-									"-2 an advance of " + advance + " gp before the work is done", "-3 " + SUSPICIOUS)),
-					pick(asked, "lead", "answer", "sum", "turn", "reasons"));
+			assertEquals(List.of(want.get("cause") + " (weighs 2)"), consent(asked).get("serves"));
+			assertEquals(List.of(SUSPICIOUS + ", and the band is strangers here",
+					"an advance of " + advance + " gp before the work is done"), consent(asked).get("worsens"));
+			assertEquals(List.of("indifferent", "hesitant"),
+					List.of(consent(asked).get("attitude"), consent(asked).get("leans")));
+			assertTrue(((String) asked.get("did")).startsWith("nothing yet"), asked.toString());
 		}
 		try (Engine engine = engine(tempDb("lore-wants-proud"))) {
 			String campaign = at(engine, k.proud());
 			Trouble t = Troubles.of(k.proud()).stream().filter(x -> x.kind() != TroubleKind.FEUD).findFirst()
 					.orElseThrow();
 			int pay = (int) lead(engine, campaign, id(k.proud(), t)).get("pay");
-			assertEquals(
-					Map.of("answer", "no", "reasons", List.of(PROUD + ": the sum offered is the sum"), "turn",
-							"asking other terms than a higher sum"),
-					pick(act(engine, campaign, Map.of("deed", "propose", "to", "reeve", "lead", id(k.proud(), t),
-							"terms", "rate", "coin", pay + 1)), "answer", "reasons", "turn"));
+			Map<String, Object> proud = act(engine, campaign, Map.of("deed", "promise", "to", "reeve", "what",
+					id(k.proud(), t), "terms", "rate", "coin", pay + 1, "judged", "willing"));
+			assertEquals(List.of("no", "unwilling", List.of(PROUD), "a limit nothing moves: " + PROUD),
+					List.of(consent(proud).get("answer"), consent(proud).get("judged"), consent(proud).get("limits"),
+							consent(proud).get("why")));
 		}
-		try (Engine engine = engine(tempDb("lore-wants-argued"))) {
+		try (Engine engine = dice("lore-wants-argued", 1)) {
 			String campaign = at(engine, k.trusting());
 			long cid = Ref.id(campaign, Ref.CAMPAIGN);
 			String hash = Worlds.world(engine.db(), cid).log.hash();
-			Map<String, Object> leave = Map.of("deed", "propose", "to", "reeve", "terms", "leave");
+			Map<String, Object> leave = Map.of("deed", "promise", "to", "reeve", "terms", "leave", "judged", "willing");
 			Map<String, Object> previewed = ok(tools(engine).world("ACT", campaign, op(), map(leave, "preview", true)));
-			assertEquals(List.of(true, "no", 0, List.of("0 does not know the band")), List.of(previewed.get("preview"),
-					previewed.get("answer"), previewed.get("sum"), previewed.get("reasons")));
-			assertEquals(List.of(hash, 0L), List.of(Worlds.world(engine.db(), cid).log.hash(), deeds(engine)));
-			Map<String, Object> won = act(engine, campaign, map(leave, "check", "won"));
-			assertEquals(
-					List.of("yes", 1, List.of("0 does not know the band", "+1 was won over in argument"),
-							"the world does not yet act on this: it is yours to honour"),
-					List.of(won.get("answer"), won.get("sum"), won.get("reasons"), won.get("note")));
-			String realm = k.w().realm(k.trusting().owner).name;
-			assertTrue(open(engine, campaign).stream()
-					.anyMatch(l -> l.startsWith("the band has leave to pass through " + realm + " until the end of ")));
+			// A hesitant one is a check: the preview stops where the die would be rolled.
+			assertEquals(List.of(true, "1d20-1"),
+					List.of(previewed.get("preview"), ((Map<?, ?>) previewed.get("would_roll")).get("dice")));
+			assertEquals(hash, Worlds.world(engine.db(), cid).log.hash());
+			Map<String, Object> failed = act(engine, campaign, leave);
+			assertEquals(List.of("no", false),
+					List.of(consent(failed).get("answer"), ((Map<?, ?>) consent(failed).get("check")).get("success")));
+			assertTrue(((String) consent(act(engine, campaign, leave)).get("why"))
+					.startsWith("the same was urged and refused: not again until "));
 		}
 	}
 
 	@Test
-	void anAdvanceOnWorkDroppedIsOwedBackAndCostsRegardByTheHoldersNature() throws Exception {
+	void anAdvanceOnWorkBrokenIsADebtAndCostsRegardByTheHoldersNature() throws Exception {
 		LoreWantsTest.Reeves k = LoreWantsTest.Found.IT.it();
 		try (Engine engine = engine(tempDb("lore-wants-dropped"))) {
 			String campaign = at(engine, k.trusting());
 			String id = id(k.trusting(), light(k.trusting())), realm = k.w().realm(k.trusting().owner).name;
-			act(engine, campaign, Map.of("deed", "pay", "realm", realm, "coin", 1000));
+			rich(engine, campaign);
+			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", 1000));
 			int advance = (int) lead(engine, campaign, id).get("pay") / 2;
-			String quest = (String) act(engine, campaign, Map.of("deed", "take", "lead", id)).get("quest");
-			act(engine, campaign,
-					Map.of("deed", "propose", "to", "reeve", "lead", id, "terms", "advance", "share", 50));
-			engine.narrative().upsert(op(), campaign, "QUEST", quest, Map.of("status", "ABANDONED"), null);
+			long purse = LoreBindTest.purse(engine, campaign);
+			act(engine, campaign, Map.of("deed", "promise", "to", "reeve", "what", id, "terms", "advance", "share", 50,
+					"judged", "willing"));
+			assertEquals(purse + advance * 100L, LoreBindTest.purse(engine, campaign));
+			act(engine, campaign, Map.of("deed", "promise", "to", "reeve", "what", id, "terms", "break"));
 			List<String> rules = Worlds.rules(k.w(), k.trusting().id, "reeve");
 			int cost = rules.contains("does not forgive a broken bargain") ? 15
 					: rules.contains("lets a slight pass once") ? 5 : 10;
+			// The broken word reaches the court by the road, and the advance goes back as its flow falls due.
+			engine.sessions().advanceTime(op(), campaign, DAYS_PER_MONTH * MINUTES_PER_DAY, "a month");
 			assertEquals(10 - cost, view(engine, campaign, Map.of("of", "realm", "ref", realm)).get("standing"));
-			assertTrue(reeve(engine, campaign).contains(List.of(id, "gain", "claim", advance)));
-			assertTrue(open(engine, campaign).stream().anyMatch(
-					l -> l.startsWith("the band owes " + realm + " " + advance + " gp advanced for work it dropped")));
+			assertEquals(purse, LoreBindTest.purse(engine, campaign));
+		}
+	}
+
+	@Test
+	void anAdvanceIsPaidAheadAndAShortPaymentIsOwedUntilThePurseHoldsIt() throws Exception {
+		LoreWantsTest.Reeves k = LoreWantsTest.Found.IT.it();
+		try (Engine engine = engine(tempDb("lore-wants-advance"))) {
+			String campaign = at(engine, k.trusting());
+			String id = id(k.trusting(), light(k.trusting())), realm = k.w().realm(k.trusting().owner).name;
+			rich(engine, campaign);
+			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", 1000));
+			int pay = (int) lead(engine, campaign, id).get("pay"), advance = pay / 2;
 			int treasury = treasury(engine, campaign, realm);
 			long purse = LoreBindTest.purse(engine, campaign);
-			assertEquals(Map.of("gp", advance, "to", realm),
-					act(engine, campaign, Map.of("deed", "claim", "quest", quest)).get("repaid"));
-			assertEquals(List.of(treasury + advance, purse - advance * 100L, List.of()), List.of(
-					treasury(engine, campaign, realm), LoreBindTest.purse(engine, campaign), reeve(engine, campaign)));
+			Map<String, Object> agreed = act(engine, campaign, Map.of("deed", "promise", "to", "reeve", "what", id,
+					"terms", "advance", "share", 50, "judged", "willing"));
+			assertEquals(List.of("yes", List.of(TRUSTING), "friendly"), List.of(consent(agreed).get("answer"),
+					consent(agreed).get("rules"), consent(agreed).get("attitude")));
+			assertEquals(List.of(treasury - advance, purse + advance * 100L),
+					List.of(treasury(engine, campaign, realm), LoreBindTest.purse(engine, campaign)));
+			assertTrue(open(engine, campaign).stream().anyMatch(l -> l.endsWith(advance + " gp of it paid ahead")));
+
+			go(engine, campaign, LoreBindTest.outside(engine, campaign, k.w(), k.trusting()));
+			String done = lines(act(engine, campaign, Map.of("deed", "harm", "to", id, "how", "fought")).get("events"))
+					.getFirst();
+			for (int left = treasury(engine, campaign, realm); left >= pay - advance; left = treasury(engine, campaign,
+					realm)) {
+				act(engine, campaign, Map.of("deed", "take", "to", "reeve", "by", "stealth", "coin",
+						Math.min(500, left - (pay - advance) / 2)));
+			}
+			int held = treasury(engine, campaign, realm), owed = pay - advance - held;
+			go(engine, campaign, ref(engine, campaign, "p" + k.trusting().id + "/town"));
+			Map<String, Object> told = act(engine, campaign, Map.of("deed", "tell", "to", "reeve", "what", done));
+			assertEquals(List
+					.of("The band was paid " + held + " gp by " + realm + " for " + id + ", short of " + owed + "."),
+					told.get("then"));
+			Map<?, ?> debt = ((List<?>) view(engine, campaign, Map.of("of", "person", "role", "reeve")).get("wants"))
+					.stream().map(x -> (Map<?, ?>) x).filter(x -> "claim".equals(x.get("ends_by"))).findFirst()
+					.orElseThrow();
+			assertEquals(List.of(id, owed), List.of(debt.get("id"), debt.get("pay")));
+			Map<String, Object> paid = act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", 1000));
+			assertEquals(List.of("The band was paid " + owed + " gp by " + realm + " for " + id + "."),
+					paid.get("then"));
+			assertARebuildMatches(engine, campaign);
 		}
+	}
+
+	/** The band given coin enough to give a realm a thousand gold pieces. */
+	static void rich(Engine engine, String campaign) {
+		engine.inventory().grantLoot(op(), campaign, LoreBindTest.pcRef(engine, campaign), List.of(), "3000 gp",
+				"WORLD", "a test's purse");
 	}
 
 	private static List<String> open(Engine engine, String campaign) {
 		return lines(LoreAnswerTest.now(tools(engine).world("VIEW", campaign, null, Map.of())).get("open"));
 	}
 
-	/** The reeve's wants, each as its id, kind, end and pay. */
-	private static List<List<Object>> reeve(Engine engine, String campaign) {
-		return ((List<?>) view(engine, campaign, Map.of("of", "person", "role", "reeve")).get("wants")).stream()
-				.map(x -> (Map<?, ?>) x).filter(x -> "claim".equals(x.get("ends_by")))
-				.map(x -> List.<Object> of(x.get("id"), x.get("kind"), x.get("ends_by"), x.get("pay"))).toList();
-	}
-
 	@Test
-	void anAdvanceIsPaidWhenAgreedAndAShortPaymentIsADebtClaimedLater() throws Exception {
-		LoreWantsTest.Reeves k = LoreWantsTest.Found.IT.it();
-		try (Engine engine = engine(tempDb("lore-wants-advance"))) {
-			String campaign = at(engine, k.trusting());
-			String id = id(k.trusting(), light(k.trusting())), realm = k.w().realm(k.trusting().owner).name;
-			act(engine, campaign, Map.of("deed", "pay", "realm", realm, "coin", 1000));
-			int pay = (int) lead(engine, campaign, id).get("pay"), advance = pay / 2;
-			String quest = (String) act(engine, campaign, Map.of("deed", "take", "lead", id)).get("quest");
-			int treasury = treasury(engine, campaign, realm);
-			long purse = LoreBindTest.purse(engine, campaign);
-			Map<String, Object> agreed = act(engine, campaign,
-					Map.of("deed", "propose", "to", "reeve", "lead", id, "terms", "advance", "share", 50));
-			assertEquals(Map.of("answer", "yes", "paid", Map.of("gp", advance, "from", realm), "reasons",
-					List.of("+2 needs it", "-1 an advance of " + advance + " gp before the work is done: " + TRUSTING,
-							"+1 thinks well of the band")),
-					pick(agreed, "answer", "paid", "reasons"));
-			assertEquals(List.of(treasury - advance, purse + advance * 100L),
-					List.of(treasury(engine, campaign, realm), LoreBindTest.purse(engine, campaign)));
-			assertTrue(lines(LoreAnswerTest.now(tools(engine).world("VIEW", campaign, null, Map.of())).get("open"))
-					.stream().anyMatch(l -> l.contains(advance + " gp of it paid in advance")));
-
-			act(engine, campaign, Map.of("deed", "resolve", "quest", quest, "how", "fought"));
-			for (int left = treasury(engine, campaign, realm); left >= pay - advance; left = treasury(engine, campaign,
-					realm)) {
-				act(engine, campaign, Map.of("seen", false, "deed", "rob", "realm", realm, "coin",
-						Math.min(500, left - (pay - advance) / 2)));
-			}
-			int held = treasury(engine, campaign, realm), owed = pay - advance - held;
-			assertEquals(Map.of("gp", held, "owed", pay - advance, "from", realm),
-					act(engine, campaign, Map.of("deed", "claim", "quest", quest)).get("pay"));
-			Map<?, ?> debt = ((List<?>) view(engine, campaign, Map.of("of", "person", "role", "reeve")).get("wants"))
-					.stream().map(x -> (Map<?, ?>) x).filter(x -> "claim".equals(x.get("ends_by"))).findFirst()
-					.orElseThrow();
-			assertEquals(List.of(id, owed), List.of(debt.get("id"), debt.get("pay")));
-			act(engine, campaign, Map.of("deed", "pay", "realm", realm, "coin", 1000));
-			assertEquals(Map.of("gp", owed, "owed", owed, "from", realm),
-					act(engine, campaign, Map.of("deed", "claim", "quest", quest)).get("pay"));
-			assertTrue(
-					refused(engine, campaign, Map.of("deed", "claim", "quest", quest)).startsWith("Nothing is owed"));
-			assertARebuildMatches(engine, campaign);
-		}
-	}
-
-	@Test
-	void aFindIsSoldToTheOfficeThatBuysItAndIsWantedBackByItsOwners() throws Exception {
+	void aFindIsAnItemSoldByTheEnginesTradeAndWantedBackByItsOwners() throws Exception {
 		var found = find("a battlefield and a site whose owners live, in towns", 6, w -> {
 			Place field = site(w, (s, t) -> s.kind() == PlaceKind.BATTLEFIELD),
 					owned = site(w, (s, t) -> s.kind() == PlaceKind.VAULT && t.claimant() != World.NONE
@@ -171,16 +174,23 @@ class LoreBargainTest {
 		for (Place site : found.it()) {
 			Worlds.Thing thing = Worlds.things(w, site).getFirst();
 			String find = "e" + site.cause() + "-1", office = thing.buyer().equals("smith") ? "innkeeper" : "smith";
-			try (Engine engine = engine(tempDb("lore-wants-finds"))) {
+			try (Engine engine = dice("lore-wants-finds", 1)) {
 				String campaign = campaign(engine, found.seed(), w.provinces[site.province()].name);
 				advanceMonths(engine, campaign, found.months());
-				act(engine, campaign, Map.of("deed", "resolve", "lead",
-						"delve:p" + site.province() + ":e" + site.cause(), "how", "searched"));
-				assertTrue(lines(LoreAnswerTest.now(tools(engine).world("VIEW", campaign, null, Map.of())).get("open"))
-						.stream().anyMatch(l -> l.startsWith("carries ")
-								&& l.endsWith("(" + find + "); the " + thing.buyer() + " buys such things")));
-				assertEquals("The " + office + " does not buy such things: the " + thing.buyer() + " does.",
-						refused(engine, campaign, Map.of("deed", "sell", "find", find, "to", office)));
+				String at = ref(engine, campaign, site.key());
+				go(engine, campaign, at);
+				Map<String, Object> took = act(engine, campaign, Map.of("deed", "take", "to", at, "how", "searched"));
+				go(engine, campaign, ref(engine, campaign, "p" + site.province() + "/town"));
+				assertTrue(
+						open(engine, campaign).stream()
+								.anyMatch(l -> l.startsWith("carries ")
+										&& l.contains("(" + find + "); the " + thing.buyer() + " buys such things")),
+						open(engine, campaign).toString() + took);
+				Map<String, Object> no = act(engine, campaign,
+						Map.of("deed", "give", "to", office, "what", find, "coin", 5, "judged", "willing"));
+				assertEquals(
+						List.of("hesitant", "no", List.of("does not buy such things: the " + thing.buyer() + " does")),
+						List.of(consent(no).get("judged"), consent(no).get("answer"), consent(no).get("worsens")));
 				if (thing.claimant() != World.NONE) {
 					Map<?, ?> wanted = ((List<?>) view(engine, campaign,
 							Map.of("of", "person", "who", "person:" + thing.claimant())).get("wants")).stream()
@@ -189,11 +199,11 @@ class LoreBargainTest {
 					assertEquals(List.of("standing", 2), List.of(wanted.get("kind"), wanted.get("weight")));
 					assertTrue(((String) wanted.get("id")).endsWith(":bring-" + find), wanted.toString());
 				}
-				List<String> rules = Worlds.rules(w, site.province(), thing.buyer());
-				assertEquals(
-						Map.of("gp", gives(thing.worth(), rules, 0), "from",
-								"the town of " + w.provinces[site.province()].name),
-						act(engine, campaign, Map.of("deed", "sell", "find", find, "to", thing.buyer())).get("pay"));
+				long purse = LoreBindTest.purse(engine, campaign);
+				Map<String, Object> sold = act(engine, campaign,
+						Map.of("deed", "give", "to", thing.buyer(), "what", find, "judged", "willing"));
+				assertTrue(LoreBindTest.purse(engine, campaign) > purse, sold.toString() + no);
+				assertEquals("sold", sold.get("did"));
 			}
 		}
 	}

@@ -4,188 +4,121 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lore.strategic.model.Province;
 import lore.strategic.model.Trait;
 import lore.strategic.model.World;
-import se.hirt.mcp.rpg.character.RuntimeService;
-import se.hirt.mcp.rpg.content.RulesData;
 import se.hirt.mcp.rpg.economy.AccountService;
 import se.hirt.mcp.rpg.economy.CashFlowService;
-import se.hirt.mcp.rpg.economy.MoneyRef;
-import se.hirt.mcp.rpg.ledger.LedgerService;
+import se.hirt.mcp.rpg.party.PartyService;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
-import se.hirt.mcp.rpg.progression.PartyXp;
-import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.rules.Money;
 import se.hirt.mcp.rpg.session.Calendar;
 import se.hirt.mcp.rpg.session.GameTime;
 
 /**
- * Hands for hire (code design people, section 1): what a hand wants, the bargain of hiring one, the
- * deed that makes them a member of the band with a daily wage, and their leaving when it goes
- * unpaid. The wage is the engine's cash flow, so the engine pays it and records what it could not.
+ * Hands for hire (code design people, section 1): a promise of a wage, put to the hand by the
+ * Influence rule; the engine makes them a member with the days paid in hand and the wage a daily
+ * cash flow, by its own code. Unpaid past their patience, they leave and are owed (kernel A3 row
+ * 7).
  */
 final class Hire {
-	static final int WEEK = 7, MONTH = 30, LESSER = -2, LEFT = -2, STRANGERS = -2, TENTHS = 10, FIFTH = 5,
-			CR_PER_LEVEL = 4, UNPAID_DAYS = 3, UNPAID_WRATHFUL = 2, UNPAID_PATIENT = 5;
-	static final String DAILY = "{\"kind\":\"DAILY\",\"minute_of_day\":0}";
+	static final int WEEK = 7, CR_PER_LEVEL = 4, UNPAID_DAYS = 3, UNPAID_WRATHFUL = 2, UNPAID_PATIENT = 5;
 
 	private Hire() {
 	}
 
-	/** What is offered a hand: the wage a day in cp and the days paid in hand. */
-	record Offer(Locals.Local hand, long wage, int days) {
-		long due() {
-			return wage * days;
-		}
-
-		String terms() {
-			return days + (days == 1 ? " day's" : " days'") + " wage in hand (" + Money.format(due()) + ") at "
-					+ Money.format(wage) + " a day";
-		}
-	}
-
-	/** What bears on a hand's answer that does not move with the offer. */
-	record Stand(Locals.Local hand, List<String> rules, boolean named, boolean abler, String last) {
-		/** The reasons for an offer, each a small whole number with its words (section 1). */
-		List<Bargain.Reason> reasons(World w, Offer o) {
-			List<Bargain.Reason> out = new ArrayList<>(List.of(new Bargain.Reason(Hands.need(hand), "needs the work")));
-			boolean wary = rules.contains(Nature.rule(Trait.SUSPICIOUS));
-			out.add(named ? new Bargain.Reason(1, "knows the band by name") : new Bargain.Reason(wary ? STRANGERS : 0,
-					wary ? Nature.rule(Trait.SUSPICIOUS) : "does not know the band"));
-			long asked = Hands.asks(w, hand);
-			int under = (int) Math.ceilDiv((asked - o.wage) * TENTHS, asked);
-			if (under > 0) {
-				out.add(new Bargain.Reason(-under,
-						Money.format(o.wage) + " a day, under the " + Money.format(asked) + " asked"));
-			} else if (o.wage * FIFTH >= asked * (FIFTH + 1)) {
-				out.add(new Bargain.Reason(1, Money.format(o.wage) + " a day, a fifth over what is asked"));
-			}
-			boolean trusts = rules.contains(Nature.rule(Trait.TRUSTING));
-			int ahead = o.days >= MONTH ? 2 : o.days >= WEEK || trusts ? 1 : 0;
-			if (ahead > 0) {
-				out.add(new Bargain.Reason(ahead, o.days >= WEEK
-						? (ahead == 2 ? "a month's" : "a week's") + " wage in hand" : Nature.rule(Trait.TRUSTING)));
-			}
-			if (abler) {
-				out.add(new Bargain.Reason(LESSER, "does not follow a lesser sword"));
-			}
-			if (last != null) {
-				out.add(new Bargain.Reason(LEFT, last));
-			}
-			return out;
-		}
-
-		int sum(World w, Offer o) {
-			return reasons(w, o).stream().mapToInt(Bargain.Reason::value).sum();
-		}
-	}
-
 	/**
-	 * propose {to, terms: hire, days, coin?} and hire {person, days, coin?}: the answer; with
-	 * {@code hire} and a yes, the hand joins the band with the days paid and the wage as a daily
-	 * cash flow, in this one call.
+	 * promise to a hand: {@code days} of wage in hand at {@code coin} gp a day or what they ask.
 	 */
-	static Map<String, Object> answer(Tx tx, long cid, World w, RulesData rules, Bridge.Act a, boolean hire) {
-		int here = WorldSync.here(tx, cid);
-		People.Who who = People.who(tx, cid, w, hire ? "person" : "to", hire ? a.person() : a.to(), null, null);
+	static Map<String, Object> hire(Kernel.Call c, People.Who who) {
+		World w = c.w();
 		Locals.Local hand = who.local();
-		Deeds.check(hand != null && hand.role() == Locals.Role.SELLSWORD && hand.province() == here,
-				hire ? "person" : "to", "Hire a hand where the band is. " + Bargain.here(w, here));
-		Deeds.check(a.days() != null && a.days() > 0, "days", "days is the wage paid in hand: 1 or more.");
-		Offer o = new Offer(hand, a.coin() == null ? Hands.asks(w, hand) : a.coin() * Money.GP, a.days());
-		Row pc = pc(tx, cid);
-		Stand g = new Stand(hand, Nature.rules(hand.temper()),
-				!Name.of(Knowledge.of(tx, cid, here, World.NONE, null, false)).equals(Name.STRANGERS),
-				challenge(rules, hand.block()) * CR_PER_LEVEL > level(tx, pc), last(tx, cid, w, here));
-		int sum = g.sum(w, o);
-		var m = new LinkedHashMap<String, Object>();
-		m.put("to", hand.byname(w) + ", " + hand.office(w));
-		m.put("terms", o.terms());
-		m.put("answer", sum > 0 ? "yes" : "no");
-		m.put("reasons", g.reasons(w, o).stream().map(Bargain.Reason::said).toList());
-		m.put("sum", sum);
-		m.put("turn", sum > 0 ? null : turn(w, g, o));
-		m.values().removeIf(v -> v == null);
-		if (hire && sum > 0) {
-			m.putAll(join(tx, cid, w, rules, o, pc));
+		if (hand == null || hand.role() != Locals.Role.SELLSWORD) {
+			return Kernel.nothing(new Noun.Someone(who).name(w) + " is not for hire");
 		}
+		String gone = gone(c.tx(), c.cid()).get(hand.worldRef());
+		if (gone != null) {
+			return Kernel.nothing(hand.name() + " " + gone);
+		}
+		Deeds.check(c.a().days() != null && c.a().days() > 0, "days", "days is the wage paid in hand: 1 or more.");
+		long wage = c.a().coin() == null ? Hands.asks(w, hand) : c.a().coin() * Money.GP;
+		int days = c.a().days();
+		Holder holder = Holder.of(hand);
+		Row pc = Kernel.pc(c.tx(), c.cid());
+		Consent.Grounds g = grounds(Promising.grounds(c, holder), w, hand, wage, days,
+				challenge(c, hand.block()) * CR_PER_LEVEL > level(c.tx(), pc), last(c.tx(), c.cid(), w, c.here()),
+				pc.lng("money_cp"));
+		Consent.Answer ans = Promising.urge(c, who, hand.worldRef(), "hire", g);
+		if (!ans.yes()) {
+			return Promising.no(c, ans, hand.worldRef(), "hire", holder);
+		}
+		Map<String, Object> joined = join(c, hand, wage, days, pc);
+		Map<String, Object> m = Kernel.carry(c, hand.byname(w) + " joined the band");
+		m.putAll(joined);
+		m.put("consent", ans.view(List.of()));
 		return m;
 	}
 
-	/** More days in hand, or a better wage, that would turn a no; else nothing. */
-	private static String turn(World w, Stand g, Offer o) {
-		for (int days = o.days + 1; days <= MONTH; days++) {
-			if (g.sum(w, new Offer(o.hand, o.wage, days)) > 0) {
-				return new Offer(o.hand, o.wage, days).terms() + " instead";
-			}
+	/**
+	 * What a hand's answer rests on (people, section 1): the wage against what they ask, coin in
+	 * hand from strangers, an abler sword, the band's last hand; the purse a limit.
+	 */
+	static Consent.Grounds grounds(
+		Consent.Grounds g, World w, Locals.Local hand, long wage, int days, boolean abler, String last, long purse) {
+		long asked = Hands.asks(w, hand);
+		List<String> rules = Nature.rules(hand.temper());
+		if (wage >= asked) {
+			g.serves().add("a wage of " + Money.format(wage) + " a day, with " + days + " days in hand");
+		} else {
+			g.worsens().add(Money.format(wage) + " a day, under the " + Money.format(asked) + " asked");
 		}
-		Offer more = new Offer(o.hand, Hands.asks(w, o.hand) * (FIFTH + 1) / FIFTH, MONTH);
-		return g.sum(w, more) > 0 ? more.terms() + " instead" : "nothing they would take from this band today";
+		if (days >= WEEK || rules.contains(Nature.rule(Trait.TRUSTING))) {
+			// Coin in hand, or a trusting nature, turns "does not deal with strangers" (people, section 1).
+			g.worsens().removeIf(x -> x.startsWith(Nature.rule(Trait.SUSPICIOUS)));
+		}
+		if (abler) {
+			g.worsens().add("does not follow a lesser sword");
+		}
+		if (last != null) {
+			g.worsens().add(last);
+		}
+		if (purse < wage * days) {
+			g.limits().add("the band holds " + Money.format(purse) + "; " + days + " days come to more");
+		}
+		return g;
 	}
 
-	/** The hand made a character, joined, paid the days in hand, and the wage a daily cash flow. */
-	private static Map<String, Object> join(Tx tx, long cid, World w, RulesData rules, Offer o, Row pc) {
-		Locals.Local h = o.hand;
-		String ref = People.character(tx, cid, rules, Binds.Kind.LOCAL, h.worldRef(), h.block(), h.byname(w),
+	/** The character made, joined, paid the days in hand, and the wage a daily cash flow. */
+	private static Map<String, Object> join(Kernel.Call c, Locals.Local h, long wage, int days, Row pc) {
+		Tx tx = c.tx();
+		long cid = c.cid();
+		World w = c.w();
+		String ref = People.character(tx, cid, c.rules(), Binds.Kind.LOCAL, h.worldRef(), h.block(), h.byname(w),
 				h.office(w), h.age(), h.province());
-		long id = Ref.id(ref, Ref.CHARACTER), now = GameTime.currentSeq(tx, cid);
-		Deeds.check(
-				tx.count("SELECT COUNT(*) FROM party_membership WHERE character_id = ? AND state IN "
-						+ "('ACTIVE','SEPARATED','GUEST')", id) == 0,
-				"person", h.name() + " is already with the band.");
-		Deeds.check(pc.lng("money_cp") >= o.due(), "days",
-				"The band holds " + Money.format(pc.lng("money_cp")) + "; " + o.terms() + " comes to more.");
-		MoneyRef purse = new MoneyRef(MoneyRef.Kind.CHARACTER, pc.id()),
-				theirs = new MoneyRef(MoneyRef.Kind.CHARACTER, id);
-		purse.adjust(tx, cid, -o.due());
-		theirs.adjust(tx, cid, o.due());
-		AccountService.moneyFlowEvent(tx, cid, purse, theirs, o.due(),
-				Money.format(o.due()) + " from " + pc.str("name") + " to " + h.name() + ": " + o.terms() + ".",
-				"NOTABLE", null, null, null);
-		long event = LedgerService.append(tx, cid,
-				new LedgerService.EventSpec("PARTY_MEMBER_JOINED",
-						h.name() + " joined the party: hired, " + o.terms() + ".", List.of(id), "MAJOR", "PARTY_KNOWN",
-						"GM", null, null, null, Map.of("change", "JOIN")));
-		tx.insert("party_membership", Map.of("campaign_id", cid, "character_id", id, "state", "ACTIVE", "joined_time",
-				GameTime.render(now), "joined_seq", now, "cause_event_id", event, "notes", "hired"));
-		Row live = tx.get("character", id);
-		long xp = PartyXp.joiningXp(tx, tx.get("campaign", cid));
-		if (xp > live.lng("xp")) {
-			RuntimeService.grantXp(tx, rules, live, xp - live.lng("xp"));
-		}
-		long start = now + (long) o.days * GameTime.MINUTES_PER_DAY;
-		Map<String, Object> schedule = Json.readMap(DAILY);
-		String name = "Wage of " + h.name() + " (" + ref + ")";
-		var flow = new LinkedHashMap<String, Object>(
-				Map.of("campaign_id", cid, "name", name, "kind", "MONEY", "from_ref", purse.toString(), "to_ref",
-						theirs.toString(), "amount_json", Json.write(Map.of("fixed_cp", o.wage)), "schedule_json",
-						DAILY, "start_seq", start, "active", 1L, "revision", 0L));
-		flow.put("next_due_seq", CashFlowService.nextDue(schedule, Calendar.forCampaign(tx, cid), now, start, null));
-		long f = tx.insert(AccountService.CASH_FLOW, flow);
-		long defined = LedgerService.append(tx, cid, new LedgerService.EventSpec("CASH_FLOW_DEFINED",
-				"Cash flow defined: " + name + ", " + Money.format(o.wage) + " a day.", null, "MINOR", "PARTY_KNOWN",
-				"GM", null, null, null, Map.of("cash_flow", Ref.of(AccountService.CASH_FLOW, f))));
-		tx.update(AccountService.CASH_FLOW, f, Map.of("created_event_id", defined));
+		String purse = Ref.of(Ref.CHARACTER, pc.id());
+		Row campaign = tx.get("campaign", cid);
+		PartyService.membership(tx, c.rules(), campaign, cid, ref, "JOIN", "hired");
+		AccountService.transfer(tx, cid, purse, ref, wage * days, days + " days' wage in hand");
+		long start = GameTime.currentSeq(tx, cid) + (long) days * GameTime.MINUTES_PER_DAY;
+		Calendar cal = Calendar.forCampaign(tx, cid);
+		Map<String, Object> on = new LinkedHashMap<>(cal.dateOf(start));
+		on.put("minute_of_day", (int) (start % GameTime.MINUTES_PER_DAY));
+		Map<String, Object> flow = CashFlowService.define(tx, campaign, cid,
+				Map.of("name", "Wage of " + h.name() + " (" + ref + ")", "kind", "MONEY", "from", purse, "to", ref,
+						"amount", wage, "schedule", Map.of("kind", "DAILY", "minute_of_day", 0), "start", on));
 		var m = new LinkedHashMap<String, Object>();
 		m.put("character", ref);
-		m.put("paid", Money.format(o.due()) + " in hand, from " + pc.str("name"));
 		m.put("wage",
-				Money.format(o.wage) + " a day from " + pc.str("name") + ", from "
-						+ Calendar.forCampaign(tx, cid).dateOf(start).get("display") + " ("
-						+ Ref.of(AccountService.CASH_FLOW, f) + ")");
-		m.put("party",
-				tx.query("SELECT c.name FROM party_membership m JOIN character c ON c.id = m.character_id "
-						+ "WHERE m.campaign_id = ? AND m.state = 'ACTIVE' ORDER BY m.id", cid).stream()
-						.map(r -> r.str("name")).toList());
+				Money.format(wage) + " a day from " + cal.dateOf(start).get("display") + " (" + flow.get("ref") + ")");
 		return m;
 	}
 
 	/**
 	 * After the clock moves: a hand whose wage went unpaid three days running (two if they do not
-	 * forgive, five if they let a slight pass) leaves the band for their town. Returns a line each.
+	 * forgive, five if they let a slight pass) leaves the band for their town. A line each.
 	 */
 	static List<String> leave(Tx tx, long cid, World w) {
 		List<String> out = new ArrayList<>();
@@ -200,28 +133,29 @@ final class Hire {
 			if (!g.state.equals("ACTIVE") || last.size() < limit || last.stream().anyMatch(s -> !s.equals("UNPAID"))) {
 				continue;
 			}
-			long now = GameTime.currentSeq(tx, cid), town = WorldSync.end(WorldSync.bound(tx, cid), g.hand.province());
 			String line = g.hand.byname(w) + " left the band with " + limit + " days' wage unpaid, and went back to "
-					+ w.provinces[g.hand.province()].name + ": the band owes " + Money.format(g.unpaid(tx)) + ".";
-			long event = LedgerService.append(tx, cid, new LedgerService.EventSpec("PARTY_MEMBER_LEFT", line,
-					List.of(g.character), "MAJOR", "PARTY_KNOWN", "GM", null, town, null, Map.of("change", "LEAVE")));
-			tx.update("party_membership", g.membership, Map.of("state", "LEFT", "left_time", GameTime.render(now),
-					"left_seq", now, "cause_event_id", event));
-			tx.update("character", g.character, Map.of("location_id", town));
+					+ w.provinces[g.hand.province()].name + ": the band owes " + Money.format(g.unpaid(tx, cid, w))
+					+ ".";
+			PartyService.membership(tx, null, tx.get("campaign", cid), cid, Ref.of(Ref.CHARACTER, g.character), "LEAVE",
+					line);
+			tx.update("character", g.character,
+					Map.of("location_id", WorldSync.end(WorldSync.bound(tx, cid), g.hand.province())));
 			tx.update(AccountService.CASH_FLOW, g.flow, Map.of("active", 0L));
 			out.add(line);
 		}
 		return out;
 	}
 
-	/** What a hand who left unpaid wants of the band: the wage owed, known in their town. */
+	/** What a hand who left unpaid wants of the band: the wage owed less what was given since. */
 	static List<Wants.Want> owed(Tx tx, long cid, World w) {
-		return hands(tx, cid, w).stream().filter(g -> g.state.equals("LEFT") && g.unpaid(tx) > 0)
+		return hands(tx, cid, w).stream().filter(g -> g.state.equals("LEFT") && g.unpaid(tx, cid, w) > 0)
 				.map(g -> new Wants.Want(
 						new Leads.Id(Wants.Kind.GAIN, g.hand.province(), "claim-h" + g.hand.index()).toString(),
-						Wants.Kind.GAIN, Wants.End.CLAIM, Wants.Holder.of(g.hand), Hands.NEED, g.hand.name(),
-						"The band left " + g.hand.name() + "'s wage unpaid: " + Money.format(g.unpaid(tx)) + " owed.",
-						g.hand.province(), (int) (g.unpaid(tx) / Money.GP), null, null, "it is remembered", List.of()))
+						Wants.Kind.GAIN, Wants.End.CLAIM, Holder.of(g.hand), Hands.NEED, g.hand.name(),
+						"The band left " + g.hand.name() + "'s wage unpaid: " + Money.format(g.unpaid(tx, cid, w))
+								+ " owed.",
+						g.hand.province(), (int) (g.unpaid(tx, cid, w) / Money.GP), null, null, "it is remembered",
+						List.of()))
 				.toList();
 	}
 
@@ -229,9 +163,14 @@ final class Hire {
 	 * A hand the band hired: who, their character, last membership and its state, and their wage.
 	 */
 	private record Gone(Locals.Local hand, long character, long membership, String state, long flow) {
-		long unpaid(Tx tx) {
-			return tx.count("SELECT COALESCE(SUM(amount_cp), 0) FROM cash_flow_run WHERE cash_flow_id = ? AND status = "
-					+ "'UNPAID'", flow);
+		/** The wage that went unpaid, less coin given them since. */
+		long unpaid(Tx tx, long cid, World w) {
+			long runs = tx.count("SELECT COALESCE(SUM(amount_cp), 0) FROM cash_flow_run WHERE cash_flow_id = ? AND "
+					+ "status = 'UNPAID'", flow);
+			long given = WorldStore.ledger(tx, cid).done.stream().map(Ledger.Done::deed).filter(
+					d -> d.kind() == Deeds.Kind.GIVE && d.band() && hand.worldRef().equals(d.to()) && d.what() == null)
+					.mapToLong(d -> d.coin() * Money.GP).sum();
+			return Math.max(0, runs - given);
 		}
 	}
 
@@ -253,27 +192,42 @@ final class Hire {
 		return out.reversed();
 	}
 
+	/**
+	 * The hands who are not for hire, by key, and why (the long-campaign fixes): with the band,
+	 * dead, or gone from it.
+	 */
+	static Map<String, String> gone(Tx tx, long cid) {
+		Map<String, String> out = new java.util.TreeMap<>();
+		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.LOCAL)) {
+			long id = Ref.id(b.engineRef(), Ref.CHARACTER);
+			String state = tx
+					.queryOne("SELECT state FROM party_membership WHERE character_id = ? ORDER BY id DESC LIMIT 1", id)
+					.map(r -> r.str("state")).orElse(null);
+			String why = "DEAD".equals(tx.get("character", id).str("life_state")) ? "is dead" : state == null ? null
+					: Set.of("ACTIVE", "SEPARATED", "GUEST").contains(state) ? "is with the band" : "left the band";
+			if (why != null) {
+				out.put(b.worldRef(), why);
+			}
+		}
+		return out;
+	}
+
 	/** The band's last hand died or left unpaid, as known in their town, which is here. */
 	private static String last(Tx tx, long cid, World w, int here) {
 		Gone g = hands(tx, cid, w).stream().findFirst().orElse(null);
 		boolean dead = g != null && "DEAD".equals(tx.get("character", g.character).str("life_state"));
-		return g == null || g.hand.province() != here || !dead && !(g.state.equals("LEFT") && g.unpaid(tx) > 0) ? null
-				: "the band's last hand, " + g.hand.name() + (dead ? ", died with it" : ", left it unpaid");
+		return g == null || g.hand.province() != here || !dead && !(g.state.equals("LEFT") && g.unpaid(tx, cid, w) > 0)
+				? null : "the band's last hand, " + g.hand.name() + (dead ? ", died with it" : ", left it unpaid");
 	}
 
 	/** A stat block's challenge rating. */
-	private static double challenge(RulesData rules, String block) {
-		String cr = String.valueOf(rules.find(block).orElseThrow().payload().get("cr"));
+	private static double challenge(Kernel.Call c, String block) {
+		String cr = String.valueOf(c.rules().find(block).orElseThrow().payload().get("cr"));
 		String[] part = cr.split("/");
 		return part.length == 1 ? Double.parseDouble(cr) : Double.parseDouble(part[0]) / Double.parseDouble(part[1]);
 	}
 
 	private static int level(Tx tx, Row pc) {
 		return (int) tx.count("SELECT COALESCE(SUM(level), 0) FROM character_class WHERE character_id = ?", pc.id());
-	}
-
-	private static Row pc(Tx tx, long cid) {
-		return tx.queryOne("SELECT c.* FROM character c JOIN player_control_assignment a ON a.character_id = c.id "
-				+ "WHERE a.campaign_id = ? AND a.active = 1 ORDER BY a.id LIMIT 1", cid).orElseThrow();
 	}
 }

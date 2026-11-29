@@ -58,8 +58,8 @@ final class Leads {
 		}
 
 		/** Who holds taken work: the captain a wall, the merchant an escort, else the reeve. */
-		Wants.Holder holder() {
-			return new Wants.Holder(
+		Holder holder() {
+			return new Holder(
 					end() == Wants.End.WALL ? Locals.Role.CAPTAIN
 							: end() == Wants.End.ESCORT ? Locals.Role.MERCHANT : Locals.Role.REEVE,
 					World.NONE, province);
@@ -79,13 +79,6 @@ final class Leads {
 	private Leads() {
 	}
 
-	/** The lead the party can see with that id, at any distance. */
-	static Map<String, Object> find(Knowledge k, Map<String, Long> bound, String id, int swords) {
-		List<Map<String, Object>> leads = of(k, bound, Integer.MAX_VALUE, swords);
-		return leads.stream().filter(l -> l.get("id").equals(id)).findFirst().orElseThrow(() -> Refs.refused("lead",
-				"an id from world:VIEW leads", id, leads.stream().map(l -> (String) l.get("id")).toList()));
-	}
-
 	/** The leads of the towns within {@code range} road days of the party, wages for its swords. */
 	static List<Map<String, Object>> of(Knowledge k, Map<String, Long> bound, int range, int swords) {
 		World w = k.w();
@@ -93,8 +86,7 @@ final class Leads {
 		int[][] roads = Seasons.roads(w, k.days());
 		Map<Ledger.Key, List<Ledger.Entry>> facts = k.facts();
 		Map<Integer, Integer> standing = Knowledge.regard(Knowledge.learned(k));
-		List<Integer> emptied = k.ledger().done.stream().filter(d -> d.deed().kind() == Deeds.Kind.EMPTY_SITE)
-				.map(d -> d.deed().target()).toList();
+		Ledger ledger = k.ledger();
 		List<Lead> out = new ArrayList<>();
 		for (Province p : w.provinces) {
 			if (roads[here][p.id] > range) {
@@ -103,7 +95,7 @@ final class Leads {
 			Wants.of(k, p.id).stream().filter(x -> x.end().lead() && reached(k, facts, x))
 					.forEach(x -> out.add(new Lead(roads[here][p.id], x.end(), lead(k, bound, standing, x, swords))));
 			for (Place place : Ground.places(w, p.id)) {
-				if (DELVE.contains(place.kind()) && !emptied.contains(place.cause())
+				if (DELVE.contains(place.kind()) && !Things.emptied(ledger, place)
 						&& (p.id == here || k.has(place.cause()))) {
 					var m = new LinkedHashMap<String, Object>();
 					m.put("id", new Id(Wants.Kind.DELVE, p.id, "e" + place.cause()).toString());

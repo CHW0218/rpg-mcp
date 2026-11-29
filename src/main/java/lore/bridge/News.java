@@ -8,11 +8,9 @@ import java.util.Map;
 import java.util.Optional;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
-import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import lore.strategic.troubles.Troubles;
 import se.hirt.mcp.rpg.persistence.Tx;
-import se.hirt.mcp.rpg.protocol.Ref;
 
 /**
  * What reaches the party (code design stage 8, section 6) and the lines a clock advance tells (code
@@ -27,18 +25,18 @@ final class News {
 	}
 
 	/**
-	 * After a day's or a month's end: hands who left unpaid, quests overtaken in the months run
-	 * from {@code firstEvent} (MAX_VALUE if none ran), what arrived; a dropped bounty is answered
-	 * for where it was posted.
+	 * After a day's or a month's end: work overtaken in the months run from {@code firstEvent}
+	 * (MAX_VALUE if none ran), what arrived, then what follows the day's turn (code design kernel,
+	 * A3).
 	 */
 	static List<String> advance(Tx tx, long cid, World w, long fromMinutes, long toMinutes, int firstEvent) {
-		List<String> lines = new ArrayList<>(Hire.leave(tx, cid, w));
-		lines.addAll(firstEvent != Integer.MAX_VALUE ? overtaken(tx, cid, w, firstEvent) : List.of());
+		List<String> lines = new ArrayList<>(
+				firstEvent != Integer.MAX_VALUE ? overtaken(tx, cid, w, firstEvent) : List.of());
 		int here = WorldSync.here(tx, cid);
 		if (here != World.NONE) {
 			lines.addAll(heard(tx, cid, fromMinutes, toMinutes));
-			dropped(tx, cid, w, here);
 		}
+		lines.addAll(Follow.run(tx, cid, w));
 		return capped(lines, ADVANCE_LINES);
 	}
 
@@ -54,22 +52,19 @@ final class News {
 	}
 
 	/**
-	 * After months have run: a taken lead whose thing ended by another cause is overtaken, with the
-	 * event that did it. Returns a line for each.
+	 * After months have run: work promised whose thing ended by another cause is overtaken, with
+	 * the event that did it. Returns a line for each.
 	 */
 	static List<String> overtaken(Tx tx, long cid, World w, int firstEvent) {
 		List<String> lines = new ArrayList<>();
-		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
-			Leads.Id lid = Leads.Id.parse(b.worldRef());
+		for (Promises.Work x : Promises.of(tx, cid)) {
+			Leads.Id lid = x.id();
 			Province p = w.provinces[lid.place()];
 			boolean gone = lid.end() == Wants.End.SETTLE
 					? Troubles.of(p).stream().noneMatch(t -> t.kind().name().equalsIgnoreCase(lid.tag()))
 					: lid.end() == Wants.End.CLEAR && p.lair() == null;
-			if (b.state().equals(Work.State.TAKEN.name()) && gone) {
-				String line = overtaking(w, p.id, firstEvent).orElse("Overtaken: " + p.name + ".");
-				Binds.state(tx, b, Work.State.OVERTAKEN.name());
-				Work.quest(tx, cid, b.engineRef(), "summary", line);
-				lines.add(line);
+			if (x.open() && gone) {
+				overtaking(w, p.id, firstEvent).ifPresent(lines::add);
 			}
 		}
 		return lines;
@@ -85,27 +80,6 @@ final class News {
 				.filter(e -> e.namedProvinces().contains(province)
 						&& (e instanceof Event.TroubleEnded || e instanceof Event.LairCleared))
 				.findFirst().map(e -> "Overtaken: " + Dates.line(w, e));
-	}
-
-	/**
-	 * A dropped bounty lowers the payer's opinion when the party stands where it would have
-	 * reported.
-	 */
-	static void dropped(Tx tx, long cid, World w, int here) {
-		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
-			if (!b.state().equals(Work.State.DROPPED.name())) {
-				continue;
-			}
-			Map<String, Object> rewards = tx.get("quest", Ref.id(b.engineRef(), "quest")).map("payload_json");
-			Realm r = People.realm(w, String.valueOf(((Map<?, ?>) rewards.get("rewards")).get("from"))).orElse(null);
-			if (r == null) {
-				Binds.state(tx, b, Work.State.DONE.name());
-			} else if (here == Leads.Id.parse(b.worldRef()).province() || here == r.capital) {
-				WorldStore.act(tx, cid, Deeds.made(tx, cid, w, Deeds.Kind.STANDING, r.id, 0, r.id,
-						Work.DROPPED_STANDING, "a bounty taken and dropped", null));
-				Binds.state(tx, b, Work.State.DONE.name());
-			}
-		}
 	}
 
 	/** At most {@code max} lines, then how many more. */

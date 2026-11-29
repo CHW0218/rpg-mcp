@@ -42,10 +42,6 @@ final class Relics {
 	/** The relics of each world held, as of its month and log; read under the database lock. */
 	private static final Map<World, Known> KNOWN = new WeakHashMap<>();
 
-	/** Something someone would have back: what it is, who, what they give and where it lies. */
-	record Sought(String id, String what, int claimant, int owed, String lies) {
-	}
-
 	private Relics() {
 	}
 
@@ -97,39 +93,6 @@ final class Relics {
 			int sum = (BASE_GP + GP_PER_HOLDER * holders) * l.factor();
 			return new Relic(l.name(), new Holds.Thing(l.name() + tale, BUYER, sum / SALE_SHARE, wanter(w, l), sum));
 		}).toList();
-	}
-
-	/**
-	 * What someone would have back (code design wants, section 7): the band's finds that were
-	 * someone's, then each relic still in its site or in the town it was sold to.
-	 */
-	static List<Sought> sought(World w, Ledger ledger) {
-		List<Sought> out = new ArrayList<>(Finds.held(w, ledger).stream().filter(f -> f.claimant() != World.NONE)
-				.map(f -> new Sought(f.id(), f.what(), f.claimant(), f.owed(), "The band carries " + f.what() + "."))
-				.toList());
-		for (Province p : w.provinces) {
-			for (Place site : Ground.places(w, p.id)) {
-				List<Relic> relics = site.cause() == World.NONE ? List.of() : of(w, site);
-				int first = relics.isEmpty() ? 0 : Holds.of(w, site, false).things().size() - relics.size();
-				for (int i = 0; i < relics.size(); i++) {
-					String id = "e" + site.cause() + "-" + (first + i + 1);
-					Deeds.Deed taken = ledger.done.stream().map(Ledger.Done::deed)
-							.filter(d -> d.kind() == Deeds.Kind.EMPTY_SITE && d.target() == site.cause()
-									|| d.kind() == Deeds.Kind.SOLD && id.equals(d.want()))
-							.reduce((a, b) -> b).orElse(null);
-					String name = relics.get(i).name();
-					String lies = taken == null ? " lies in the " + site.name() + "." : taken.kind() == Deeds.Kind.SOLD
-							? " lies in " + w.provinces[taken.target()].name + ", sold to the " + BUYER + " there."
-							: null;
-					Holds.Thing t = relics.get(i).thing();
-					if (lies != null && t.claimant() != World.NONE) {
-						out.add(new Sought(id, t.what(), t.claimant(), t.owed(),
-								Character.toUpperCase(name.charAt(0)) + name.substring(1) + lies));
-					}
-				}
-			}
-		}
-		return out;
 	}
 
 	/**

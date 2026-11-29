@@ -19,27 +19,19 @@ final class Rivals {
 	static List<String> between(Tx tx, long cid, World w, Realm company) {
 		List<Event> log = w.log.events();
 		List<String> out = new ArrayList<>();
-		for (Ledger.Done d : WorldStore.ledger(tx, cid).done) {
-			Deeds.Deed deed = d.deed();
-			if (deed.kind() == Deeds.Kind.CLAIM && deed.want() != null
-					&& Leads.Id.parse(deed.want()).end() == Wants.End.SERVICE) {
-				int enemy = Integer.parseInt(Leads.Id.parse(deed.want()).tag().substring(1));
-				log.stream()
-						.filter(e -> e instanceof Event.Contract x
-								&& x.company() == company.id && x.realm() == enemy && x.enemy() == deed.realm())
-						.findFirst()
-						.ifPresent(e -> out.add(Dates.month(w, deed.month()) + ": the band was paid for serving "
-								+ w.realm(deed.realm()).name + " against " + w.realm(enemy).name + ", whom "
-								+ company.name + " served."));
-			}
-			if (deed.kind() == Deeds.Kind.CLEAR_LAIR && log.stream().anyMatch(e -> e instanceof Event.Contract x
-					&& x.company() == company.id && x.province() == deed.target() && x.month() <= deed.month())) {
+		Ledger ledger = WorldStore.ledger(tx, cid);
+		for (Ledger.Done d : ledger.done) {
+			String to = String.valueOf(d.deed().to());
+			int p = to.startsWith(Noun.DEN) ? Integer.parseInt(to.split(":")[1]) : World.NONE;
+			if (d.deed().band() && d.deed().kind() == Deeds.Kind.HARM && to.endsWith(":" + Noun.LAIR)
+					&& log.stream().anyMatch(e -> e instanceof Event.Contract x && x.company() == company.id
+							&& x.province() == p && x.month() <= d.deed().month())) {
 				out.add(Dates.line(w, log.get(d.event())) + " " + company.name + " had been hired to clear it.");
 			}
 		}
-		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
-			int p = Leads.Id.parse(b.worldRef()).place();
-			if (b.state().equals(Work.State.OVERTAKEN.name())) {
+		for (Promises.Work x : Promises.of(tx, cid)) {
+			int p = x.id().place();
+			if (x.open()) {
 				log.reversed().stream()
 						.filter(e -> (e instanceof Event.TroubleEnded || e instanceof Event.LairCleared)
 								&& e.company() == company.id && e.province() == p)

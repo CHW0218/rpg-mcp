@@ -112,7 +112,7 @@ final class Answer {
 	}
 
 	/** A find asked of anyone but its buyer: ask the buyer here, who knows what it fetches. */
-	static Map<String, Object> find(World w, int place, Finds.Find f) {
+	static Map<String, Object> find(World w, int place, Things.Thing f) {
 		Locals.Local buyer = place == World.NONE || w.provinces[place].wild() ? null : Locals.of(w, place, f.buyer());
 		return buyer == null ? NONE : Map.of("answer", "ask", "who", buyer.byname(w) + ", " + buyer.office(w), "says",
 				"the " + f.buyer() + " buys such things and knows what they fetch");

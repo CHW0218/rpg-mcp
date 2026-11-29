@@ -395,107 +395,116 @@ public final class InventoryService {
 		args.put("quantity", quantity);
 		return db.mutate(Database.Mutation.of("transfer_item", campaignId, operationId, "GM", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "transfer_item");
-			Row entry = entry(tx, campaignId, entryRef);
-			Ref target = Ref.parse(toRef);
-			Long toCharacter = null;
-			Long toLocation = null;
-			Long toContainer = null;
-			if (target.type().equals(Ref.CHARACTER)) {
-				Row c = activeCharacter(tx, campaignId, toRef);
-				toCharacter = c.id();
-			} else if (target.type().equals(Ref.LOCATION)) {
-				Row l = tx.find("location", target.id()).orElseThrow(() -> RpgException.notFound("Location " + toRef));
-				if (l.lng("campaign_id") != campaignId) {
-					throw RpgException.invalidArgument(toRef + " belongs to another campaign.");
-				}
-				toLocation = l.id();
-			} else if (target.type().equals(Ref.INVENTORY)) {
-				Row container = entry(tx, campaignId, toRef);
-				if (!"CONTAINER".equals(ContentService.itemForEntry(tx, rules, container).type()))
-					throw RpgException.invalidArgument("The destination item is not a container.");
-				if (container.id() == entry.id())
-					throw RpgException.invalidArgument("A container cannot contain itself.");
-				Row root = container;
-				for (int depth = 0; !root.isNull("container_entry_id"); depth++) {
-					if (depth >= 64 || root.lng("container_entry_id") == entry.id())
-						throw RpgException.invalidArgument("Container nesting would create a cycle.");
-					root = tx.get("inventory_entry", root.lng("container_entry_id"));
-				}
-				requireContainerAccess(tx, container);
-				toContainer = container.id();
-			} else {
-				throw RpgException
-						.invalidArgument("to must be a character:N, location:N or inventory:N container reference.");
-			}
-			if (!entry.isNull("container_entry_id"))
-				requireContainerAccess(tx, tx.get("inventory_entry", entry.lng("container_entry_id")));
-			long have = entry.lng("quantity");
-			long qty = quantity == null ? have : quantity;
-			if (qty <= 0 || qty > have) {
-				throw RpgException.insufficientResource("The stack holds " + have + "; cannot move " + qty + ".");
-			}
-			if (toCharacter != null && toCharacter.equals(entry.lng("character_id"))) {
-				throw RpgException.invalidArgument("The item is already owned by " + toRef + ".");
-			}
-			Item item = ContentService.itemForEntry(tx, rules, entry);
-			String from = !entry.isNull("container_entry_id") ? Ref.of(Ref.INVENTORY, entry.lng("container_entry_id"))
-					: entry.isNull("character_id") ? Ref.of(Ref.LOCATION, entry.lng("location_id"))
-							: Ref.of(Ref.CHARACTER, entry.lng("character_id"));
-			long newEntry;
-			boolean hasContents = tx.count("SELECT COUNT(*) FROM inventory_entry WHERE container_entry_id=?",
-					entry.id()) > 0;
-			if (hasContents && qty != have)
-				throw RpgException.invalidArgument("Move a filled container as a whole.");
-			boolean anchored = tx.count("SELECT COUNT(*) FROM map_object WHERE entity_ref=?", entryRef) > 0;
-			if (qty == have && (hasContents || anchored || toContainer != null || !entry.isNull("charges_json"))) {
-				var cols = new LinkedHashMap<String, Object>();
-				cols.put("character_id", toCharacter);
-				cols.put("location_id", toLocation);
-				cols.put("container_entry_id", toContainer);
-				cols.put("equipped", 0);
-				cols.put("slot", null);
-				tx.update("inventory_entry", entry.id(), cols);
-				newEntry = entry.id();
-			} else if (toContainer != null) {
-				var cols = entry.asMap();
-				cols.remove("id");
-				cols.put("character_id", null);
-				cols.put("location_id", null);
-				cols.put("container_entry_id", toContainer);
-				cols.put("quantity", qty);
-				cols.put("equipped", 0);
-				cols.put("slot", null);
-				removeQuantity(tx, entry, qty);
-				newEntry = tx.insert("inventory_entry", cols);
-			} else {
-				removeQuantity(tx, entry, qty);
-				newEntry = addItem(tx, campaignId, toCharacter, toLocation, item, qty);
-			}
-			if (toContainer != null && toContainer.equals(entry.lng("container_entry_id")))
-				throw RpgException.invalidArgument("The item is already in that container.");
-			if (toCharacter != null)
-				requireSpatialAccess(tx, campaignId, entry, toCharacter);
-			if (toContainer != null) {
-				Row owner = tx.get("inventory_entry", toContainer);
-				while (!owner.isNull("container_entry_id"))
-					owner = tx.get("inventory_entry", owner.lng("container_entry_id"));
-				if (!owner.isNull("character_id"))
-					requireSpatialAccess(tx, campaignId, entry, owner.lng("character_id"));
-			}
-			var result = new LinkedHashMap<String, Object>();
-			result.put("item", item.display());
-			result.put("name", item.name());
-			result.put("quantity", qty);
-			result.put("from", from);
-			result.put("to", toRef);
-			result.put("entry", Ref.of(Ref.INVENTORY, newEntry));
-			result.put("remaining_in_source", have - qty);
-			if (entry.bool("equipped")) {
-				result.put("note", "The item was equipped and is now unequipped.");
-			}
+			var result = new java.util.LinkedHashMap<String, Object>(
+					give(tx, rules, campaign, campaignId, entryRef, toRef, quantity, reason));
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
+	}
+
+	/** transfer_item in the caller's transaction. */
+	public static Map<String, Object> give(
+		Tx tx, se.hirt.mcp.rpg.content.RulesData rules, Row campaign, long campaignId, String entryRef, String toRef,
+		Integer quantity, String reason) {
+		Row entry = entry(tx, campaignId, entryRef);
+		Ref target = Ref.parse(toRef);
+		Long toCharacter = null;
+		Long toLocation = null;
+		Long toContainer = null;
+		if (target.type().equals(Ref.CHARACTER)) {
+			Row c = activeCharacter(tx, campaignId, toRef);
+			toCharacter = c.id();
+		} else if (target.type().equals(Ref.LOCATION)) {
+			Row l = tx.find("location", target.id()).orElseThrow(() -> RpgException.notFound("Location " + toRef));
+			if (l.lng("campaign_id") != campaignId) {
+				throw RpgException.invalidArgument(toRef + " belongs to another campaign.");
+			}
+			toLocation = l.id();
+		} else if (target.type().equals(Ref.INVENTORY)) {
+			Row container = entry(tx, campaignId, toRef);
+			if (!"CONTAINER".equals(ContentService.itemForEntry(tx, rules, container).type()))
+				throw RpgException.invalidArgument("The destination item is not a container.");
+			if (container.id() == entry.id())
+				throw RpgException.invalidArgument("A container cannot contain itself.");
+			Row root = container;
+			for (int depth = 0; !root.isNull("container_entry_id"); depth++) {
+				if (depth >= 64 || root.lng("container_entry_id") == entry.id())
+					throw RpgException.invalidArgument("Container nesting would create a cycle.");
+				root = tx.get("inventory_entry", root.lng("container_entry_id"));
+			}
+			requireContainerAccess(tx, container);
+			toContainer = container.id();
+		} else {
+			throw RpgException
+					.invalidArgument("to must be a character:N, location:N or inventory:N container reference.");
+		}
+		if (!entry.isNull("container_entry_id"))
+			requireContainerAccess(tx, tx.get("inventory_entry", entry.lng("container_entry_id")));
+		long have = entry.lng("quantity");
+		long qty = quantity == null ? have : quantity;
+		if (qty <= 0 || qty > have) {
+			throw RpgException.insufficientResource("The stack holds " + have + "; cannot move " + qty + ".");
+		}
+		if (toCharacter != null && toCharacter.equals(entry.lng("character_id"))) {
+			throw RpgException.invalidArgument("The item is already owned by " + toRef + ".");
+		}
+		Item item = ContentService.itemForEntry(tx, rules, entry);
+		String from = !entry.isNull("container_entry_id") ? Ref.of(Ref.INVENTORY, entry.lng("container_entry_id"))
+				: entry.isNull("character_id") ? Ref.of(Ref.LOCATION, entry.lng("location_id"))
+						: Ref.of(Ref.CHARACTER, entry.lng("character_id"));
+		long newEntry;
+		boolean hasContents = tx.count("SELECT COUNT(*) FROM inventory_entry WHERE container_entry_id=?",
+				entry.id()) > 0;
+		if (hasContents && qty != have)
+			throw RpgException.invalidArgument("Move a filled container as a whole.");
+		boolean anchored = tx.count("SELECT COUNT(*) FROM map_object WHERE entity_ref=?", entryRef) > 0;
+		if (qty == have && (hasContents || anchored || toContainer != null || !entry.isNull("charges_json"))) {
+			var cols = new LinkedHashMap<String, Object>();
+			cols.put("character_id", toCharacter);
+			cols.put("location_id", toLocation);
+			cols.put("container_entry_id", toContainer);
+			cols.put("equipped", 0);
+			cols.put("slot", null);
+			tx.update("inventory_entry", entry.id(), cols);
+			newEntry = entry.id();
+		} else if (toContainer != null) {
+			var cols = entry.asMap();
+			cols.remove("id");
+			cols.put("character_id", null);
+			cols.put("location_id", null);
+			cols.put("container_entry_id", toContainer);
+			cols.put("quantity", qty);
+			cols.put("equipped", 0);
+			cols.put("slot", null);
+			removeQuantity(tx, entry, qty);
+			newEntry = tx.insert("inventory_entry", cols);
+		} else {
+			removeQuantity(tx, entry, qty);
+			newEntry = addItem(tx, campaignId, toCharacter, toLocation, item, qty);
+		}
+		if (toContainer != null && toContainer.equals(entry.lng("container_entry_id")))
+			throw RpgException.invalidArgument("The item is already in that container.");
+		if (toCharacter != null)
+			requireSpatialAccess(tx, campaignId, entry, toCharacter);
+		if (toContainer != null) {
+			Row owner = tx.get("inventory_entry", toContainer);
+			while (!owner.isNull("container_entry_id"))
+				owner = tx.get("inventory_entry", owner.lng("container_entry_id"));
+			if (!owner.isNull("character_id"))
+				requireSpatialAccess(tx, campaignId, entry, owner.lng("character_id"));
+		}
+		var result = new LinkedHashMap<String, Object>();
+		result.put("item", item.display());
+		result.put("name", item.name());
+		result.put("quantity", qty);
+		result.put("from", from);
+		result.put("to", toRef);
+		result.put("entry", Ref.of(Ref.INVENTORY, newEntry));
+		result.put("remaining_in_source", have - qty);
+		if (entry.bool("equipped")) {
+			result.put("note", "The item was equipped and is now unequipped.");
+		}
+		return result;
 	}
 
 	private static void requireContainerAccess(Tx tx, Row container) {
@@ -856,101 +865,108 @@ public final class InventoryService {
 		args.put("negotiated_price", negotiatedPrice);
 		return db.mutate(Database.Mutation.of("trade", campaignId, operationId, "PLAYER", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "trade");
-			Row character = activeCharacter(tx, campaignId, characterRef);
-			String k = kind == null ? "" : kind.toUpperCase();
-			if (!k.equals("BUY") && !k.equals("SELL")) {
-				throw RpgException.invalidArgument("kind must be BUY or SELL.");
-			}
-			Long merchantId = null;
-			if (merchantRef != null && !merchantRef.isBlank()) {
-				merchantId = activeCharacter(tx, campaignId, merchantRef).id();
-			}
-			Long negotiated = negotiatedPrice == null ? null : Money.parseCp(negotiatedPrice);
-			if (negotiated != null && (reason == null || reason.isBlank())) {
-				throw RpgException
-						.invalidArgument("A negotiated price requires a reason (it is recorded with GM provenance).");
-			}
-			long money = character.lng("money_cp");
-			var result = new LinkedHashMap<String, Object>();
-			result.put("kind", k);
-			result.put("character", Ref.of(Ref.CHARACTER, character.id()));
-			if (k.equals("BUY")) {
-				Item item = ContentService.resolveItem(tx, rules, campaignId, itemText);
-				MagicItems.requireConcrete(item, "a purchase");
-				long units = quantity == null ? 1 : quantity;
-				if (units <= 0) {
-					throw RpgException.invalidArgument("quantity must be positive.");
-				}
-				long listPrice = item.costCp() * units;
-				OptionalDouble market = lore.bridge.Bridge.price(tx, campaignId, item.type());
-				long price = negotiated != null ? negotiated
-						: market.isEmpty() ? listPrice : Math.round(listPrice * market.getAsDouble());
-				if (price > money) {
-					throw RpgException.insufficientResource(
-							character.str("name") + " has " + Money.format(money) + " but " + item.name()
-									+ (units > 1 ? " ×" + units : "") + " costs " + Money.format(price) + ".");
-				}
-				long pieces = units * item.bundleSize();
-				long entryId;
-				if (item.type().equals("PACK")) {
-					var granted = grantBundle(tx, rules, campaignId, character.id(),
-							List.of(Map.of("item", item.display(), "quantity", units)), null);
-					result.put("granted", granted);
-					entryId = -1;
-				} else {
-					entryId = addItem(tx, campaignId, character.id(), null, item, pieces);
-				}
-				tx.update("character", character.id(),
-						Map.of("money_cp", money - price, "revision", character.lng("revision") + 1));
-				result.put("item", item.display());
-				result.put("name", item.name());
-				result.put("quantity", pieces);
-				result.put("list_price", Money.format(listPrice));
-				market.ifPresent(x -> result.put("market_multiplier", x));
-				result.put("price_paid", Money.format(price));
-				if (entryId > 0) {
-					result.put("entry", Ref.of(Ref.INVENTORY, entryId));
-				}
-				result.put("money", Money.render(money - price));
-				recordTrade(
-						tx, campaignId, character, merchantId, "ITEM_PURCHASED", character.str("name") + " bought "
-								+ describe(item, pieces) + " for " + Money.format(price) + ".",
-						item, pieces, price, negotiated != null, reason);
-			} else {
-				Row entry = entryRef != null && !entryRef.isBlank() ? entry(tx, campaignId, entryRef)
-						: findOwnedItem(tx, campaignId, character.id(), itemText);
-				if (entry.lng("character_id") == null || entry.lng("character_id") != character.id()) {
-					throw RpgException.invalidArgument("That item is not carried by " + characterRef + ".");
-				}
-				Item item = ContentService.itemForEntry(tx, rules, entry);
-				long have = entry.lng("quantity");
-				long pieces = quantity == null ? have : quantity;
-				if (pieces <= 0 || pieces > have) {
-					throw RpgException.insufficientResource(
-							character.str("name") + " carries " + have + " × " + item.name() + ", not " + pieces + ".");
-				}
-				long listPrice = salePrice(item, pieces);
-				OptionalDouble market = lore.bridge.Bridge.price(tx, campaignId, item.type());
-				long price = negotiated != null ? negotiated
-						: market.isEmpty() ? listPrice : Math.round(listPrice * market.getAsDouble());
-				removeQuantity(tx, entry, pieces);
-				tx.update("character", character.id(),
-						Map.of("money_cp", money + price, "revision", character.lng("revision") + 1));
-				result.put("item", item.display());
-				result.put("name", item.name());
-				result.put("quantity", pieces);
-				result.put("list_price", Money.format(listPrice));
-				market.ifPresent(x -> result.put("market_multiplier", x));
-				result.put("price_received", Money.format(price));
-				result.put("money", Money.render(money + price));
-				recordTrade(tx, campaignId, character, merchantId, "ITEM_SOLD",
-						character.str("name") + " sold " + describe(item, pieces) + " for " + Money.format(price) + ".",
-						item, pieces, price, negotiated != null, reason);
-			}
-			tx.touched(Ref.of(Ref.CHARACTER, character.id()), character.lng("revision") + 1);
+			var result = new java.util.LinkedHashMap<String, Object>(trade(tx, rules, campaign, campaignId,
+					characterRef, kind, itemText, entryRef, quantity, merchantRef, negotiatedPrice, reason));
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
+	}
+
+	/** trade in the caller's transaction. */
+	public static Map<String, Object> trade(
+		Tx tx, se.hirt.mcp.rpg.content.RulesData rules, Row campaign, long campaignId, String characterRef, String kind,
+		String itemText, String entryRef, Integer quantity, String merchantRef, Object negotiatedPrice, String reason) {
+		Row character = activeCharacter(tx, campaignId, characterRef);
+		String k = kind == null ? "" : kind.toUpperCase();
+		if (!k.equals("BUY") && !k.equals("SELL")) {
+			throw RpgException.invalidArgument("kind must be BUY or SELL.");
+		}
+		Long merchantId = null;
+		if (merchantRef != null && !merchantRef.isBlank()) {
+			merchantId = activeCharacter(tx, campaignId, merchantRef).id();
+		}
+		Long negotiated = negotiatedPrice == null ? null : Money.parseCp(negotiatedPrice);
+		if (negotiated != null && (reason == null || reason.isBlank())) {
+			throw RpgException
+					.invalidArgument("A negotiated price requires a reason (it is recorded with GM provenance).");
+		}
+		long money = character.lng("money_cp");
+		var result = new LinkedHashMap<String, Object>();
+		result.put("kind", k);
+		result.put("character", Ref.of(Ref.CHARACTER, character.id()));
+		if (k.equals("BUY")) {
+			Item item = ContentService.resolveItem(tx, rules, campaignId, itemText);
+			MagicItems.requireConcrete(item, "a purchase");
+			long units = quantity == null ? 1 : quantity;
+			if (units <= 0) {
+				throw RpgException.invalidArgument("quantity must be positive.");
+			}
+			long listPrice = item.costCp() * units;
+			OptionalDouble market = lore.bridge.Bridge.price(tx, campaignId, item.type());
+			long price = negotiated != null ? negotiated
+					: market.isEmpty() ? listPrice : Math.round(listPrice * market.getAsDouble());
+			if (price > money) {
+				throw RpgException.insufficientResource(character.str("name") + " has " + Money.format(money) + " but "
+						+ item.name() + (units > 1 ? " ×" + units : "") + " costs " + Money.format(price) + ".");
+			}
+			long pieces = units * item.bundleSize();
+			long entryId;
+			if (item.type().equals("PACK")) {
+				var granted = grantBundle(tx, rules, campaignId, character.id(),
+						List.of(Map.of("item", item.display(), "quantity", units)), null);
+				result.put("granted", granted);
+				entryId = -1;
+			} else {
+				entryId = addItem(tx, campaignId, character.id(), null, item, pieces);
+			}
+			tx.update("character", character.id(),
+					Map.of("money_cp", money - price, "revision", character.lng("revision") + 1));
+			result.put("item", item.display());
+			result.put("name", item.name());
+			result.put("quantity", pieces);
+			result.put("list_price", Money.format(listPrice));
+			market.ifPresent(x -> result.put("market_multiplier", x));
+			result.put("price_paid", Money.format(price));
+			if (entryId > 0) {
+				result.put("entry", Ref.of(Ref.INVENTORY, entryId));
+			}
+			result.put("money", Money.render(money - price));
+			recordTrade(tx, campaignId, character, merchantId, "ITEM_PURCHASED",
+					character.str("name") + " bought " + describe(item, pieces) + " for " + Money.format(price) + ".",
+					item, pieces, price, negotiated != null, reason);
+		} else {
+			Row entry = entryRef != null && !entryRef.isBlank() ? entry(tx, campaignId, entryRef)
+					: findOwnedItem(tx, rules, campaignId, character.id(), itemText);
+			if (entry.lng("character_id") == null || entry.lng("character_id") != character.id()) {
+				throw RpgException.invalidArgument("That item is not carried by " + characterRef + ".");
+			}
+			Item item = ContentService.itemForEntry(tx, rules, entry);
+			long have = entry.lng("quantity");
+			long pieces = quantity == null ? have : quantity;
+			if (pieces <= 0 || pieces > have) {
+				throw RpgException.insufficientResource(
+						character.str("name") + " carries " + have + " × " + item.name() + ", not " + pieces + ".");
+			}
+			long listPrice = salePrice(item, pieces);
+			OptionalDouble market = lore.bridge.Bridge.price(tx, campaignId, item.type());
+			long price = negotiated != null ? negotiated
+					: market.isEmpty() ? listPrice : Math.round(listPrice * market.getAsDouble());
+			removeQuantity(tx, entry, pieces);
+			tx.update("character", character.id(),
+					Map.of("money_cp", money + price, "revision", character.lng("revision") + 1));
+			result.put("item", item.display());
+			result.put("name", item.name());
+			result.put("quantity", pieces);
+			result.put("list_price", Money.format(listPrice));
+			market.ifPresent(x -> result.put("market_multiplier", x));
+			result.put("price_received", Money.format(price));
+			result.put("money", Money.render(money + price));
+			recordTrade(tx, campaignId, character, merchantId, "ITEM_SOLD",
+					character.str("name") + " sold " + describe(item, pieces) + " for " + Money.format(price) + ".",
+					item, pieces, price, negotiated != null, reason);
+		}
+		tx.touched(Ref.of(Ref.CHARACTER, character.id()), character.lng("revision") + 1);
+		return result;
 	}
 
 	/** Prorates the bundle price, then rounds the total proceeds down to whole copper. */
@@ -990,7 +1006,7 @@ public final class InventoryService {
 				negotiated ? "GM" : "PLAYER", null, character.lng("location_id"), null, payload));
 	}
 
-	private Row findOwnedItem(Tx tx, long campaignId, long characterId, String itemText) {
+	private static Row findOwnedItem(Tx tx, RulesData rules, long campaignId, long characterId, String itemText) {
 		Item item = ContentService.resolveItem(tx, rules, campaignId, itemText);
 		List<Row> rows = item.custom() ? tx.query(
 				"SELECT * FROM inventory_entry WHERE character_id = ? AND custom_content_id = ? ORDER BY equipped, id",
@@ -1021,109 +1037,118 @@ public final class InventoryService {
 		return db.mutate(Database.Mutation.of("grant_loot", campaignId, operationId,
 				src.equals("GM_GRANT") ? "ADMINISTRATIVE_OVERRIDE" : "GM", args), tx -> {
 					Row campaign = Harness.requireMutation(tx, campaignRef, "grant_loot");
-					if (!LOOT_SOURCES.contains(src)) {
-						throw RpgException.invalidArgument("source must be one of " + LOOT_SOURCES + ".");
-					}
-					if (src.equals("GM_GRANT")) {
-						Map<String, Object> policy = campaign.isNull("gm_override_policy_json") ? Map.of()
-								: campaign.map("gm_override_policy_json");
-						if ("DISABLED".equals(policy.get("policy"))) {
-							throw RpgException.policyDenied(
-									"This campaign disables GM overrides; arbitrary treasure grants are not permitted. Use an ENCOUNTER, QUEST or WORLD source tied to play.");
-						}
-						if (reason == null || reason.isBlank()) {
-							throw RpgException.invalidArgument("GM_GRANT loot requires a reason; it is audited.");
-						}
-					}
-					if ((items == null || items.isEmpty()) && money == null) {
-						throw RpgException.invalidArgument("Grant at least one item or some money.");
-					}
-					Ref target = Ref.parse(toRef);
-					Long toCharacter = null;
-					Long toLocation = null;
-					Row character = null;
-					if (target.type().equals(Ref.CHARACTER)) {
-						character = activeCharacter(tx, campaignId, toRef);
-						toCharacter = character.id();
-					} else if (target.type().equals(Ref.LOCATION)) {
-						Row l = tx.find("location", target.id())
-								.orElseThrow(() -> RpgException.notFound("Location " + toRef));
-						if (l.lng("campaign_id") != campaignId) {
-							throw RpgException.invalidArgument(toRef + " belongs to another campaign.");
-						}
-						toLocation = l.id();
-					} else {
-						throw RpgException.invalidArgument("to must be a character:N or location:N reference.");
-					}
-					var granted = new ArrayList<Map<String, Object>>();
-					if (items != null) {
-						for (Map<String, Object> spec : items) {
-							// A magic template ("Weapon, +1, +2, or +3", "Flame Tongue") is instantiated on its base here.
-							Item item = MagicItems.resolve(tx, rules, campaignId, spec);
-							long qty = spec.get("quantity") instanceof Number n ? n.longValue() : 1;
-							if (item.type().equals("PACK") && toCharacter != null) {
-								granted.addAll(grantBundle(tx, rules, campaignId, toCharacter, List.of(spec), null));
-								continue;
-							}
-							long entryId = addItem(tx, campaignId, toCharacter, toLocation, item, qty);
-							var g = new LinkedHashMap<String, Object>();
-							g.put("entry", Ref.of(Ref.INVENTORY, entryId));
-							g.put("item", item.display());
-							g.put("name", item.name());
-							g.put("quantity", qty);
-							if (MagicItems.isMagic(item.payload())) {
-								g.put("magic", MagicItems.label(item.payload()));
-							}
-							granted.add(g);
-						}
-					}
-					long moneyCp = money == null ? 0 : Money.parseCp(money);
-					if (moneyCp > 0) {
-						if (character == null) {
-							throw RpgException.invalidArgument("Money can only be granted to a character.");
-						}
-						tx.update("character", character.id(), Map.of("money_cp", character.lng("money_cp") + moneyCp,
-								"revision", character.lng("revision") + 1));
-					}
-					String summary = (character == null ? "Loot left at " + toRef : character.str("name") + " acquired")
-							+ " " + granted.stream().map(g -> g.get("quantity") + " × " + g.get("name")).toList()
-							+ (moneyCp > 0 ? " and " + Money.format(moneyCp) : "") + " (" + src
-							+ (reason == null ? "" : ": " + reason) + ").";
-					var payload = new LinkedHashMap<String, Object>();
-					payload.put("source", src);
-					payload.put("items", granted);
-					payload.put("money_cp", moneyCp);
-					payload.put("reason", reason);
-					long eventId = LedgerService.append(tx, campaignId,
-							new LedgerService.EventSpec("LOOT_ACQUIRED", summary,
-									character == null ? List.of() : List.of(character.id()), "NOTABLE", "PARTY_KNOWN",
-									src.equals("GM_GRANT") ? "ADMINISTRATIVE_OVERRIDE" : "GM", null,
-									character == null ? toLocation : character.lng("location_id"), null, payload));
-					if (src.equals("GM_GRANT")) {
-						var audit = new LinkedHashMap<String, Object>();
-						audit.put("campaign_id", campaignId);
-						audit.put("kind", "DISCRETIONARY_LOOT");
-						audit.put("actor", "gm");
-						audit.put("provenance", "ADMINISTRATIVE_OVERRIDE");
-						audit.put("reason", reason);
-						audit.put("before_json", null);
-						audit.put("after_json", Json.write(payload));
-						audit.put("recorded_at", Instant.now().toString());
-						tx.rawInsert("audit_record", audit);
-					}
-					var result = new LinkedHashMap<String, Object>();
-					result.put("to", toRef);
-					result.put("source", src);
-					result.put("granted", granted);
-					result.put("money_granted", Money.render(moneyCp));
-					if (character != null) {
-						result.put("money", Money.render(tx.get("character", character.id()).lng("money_cp")));
-					}
-					result.put("event", Ref.of(Ref.EVENT, eventId));
-					result.put("audited", src.equals("GM_GRANT"));
+					var result = new java.util.LinkedHashMap<String, Object>(
+							grant(tx, rules, campaign, campaignId, toRef, items, money, source, reason));
 					result.put("meta", Harness.meta(campaign, null));
 					return result;
 				});
+	}
+
+	/** grant_loot in the caller's transaction. */
+	public static Map<String, Object> grant(
+		Tx tx, se.hirt.mcp.rpg.content.RulesData rules, Row campaign, long campaignId, String toRef,
+		List<Map<String, Object>> items, Object money, String source, String reason) {
+		String src = source == null ? "GM_GRANT" : source.toUpperCase();
+		if (!LOOT_SOURCES.contains(src)) {
+			throw RpgException.invalidArgument("source must be one of " + LOOT_SOURCES + ".");
+		}
+		if (src.equals("GM_GRANT")) {
+			Map<String, Object> policy = campaign.isNull("gm_override_policy_json") ? Map.of()
+					: campaign.map("gm_override_policy_json");
+			if ("DISABLED".equals(policy.get("policy"))) {
+				throw RpgException.policyDenied(
+						"This campaign disables GM overrides; arbitrary treasure grants are not permitted. Use an ENCOUNTER, QUEST or WORLD source tied to play.");
+			}
+			if (reason == null || reason.isBlank()) {
+				throw RpgException.invalidArgument("GM_GRANT loot requires a reason; it is audited.");
+			}
+		}
+		if ((items == null || items.isEmpty()) && money == null) {
+			throw RpgException.invalidArgument("Grant at least one item or some money.");
+		}
+		Ref target = Ref.parse(toRef);
+		Long toCharacter = null;
+		Long toLocation = null;
+		Row character = null;
+		if (target.type().equals(Ref.CHARACTER)) {
+			character = activeCharacter(tx, campaignId, toRef);
+			toCharacter = character.id();
+		} else if (target.type().equals(Ref.LOCATION)) {
+			Row l = tx.find("location", target.id()).orElseThrow(() -> RpgException.notFound("Location " + toRef));
+			if (l.lng("campaign_id") != campaignId) {
+				throw RpgException.invalidArgument(toRef + " belongs to another campaign.");
+			}
+			toLocation = l.id();
+		} else {
+			throw RpgException.invalidArgument("to must be a character:N or location:N reference.");
+		}
+		var granted = new ArrayList<Map<String, Object>>();
+		if (items != null) {
+			for (Map<String, Object> spec : items) {
+				// A magic template ("Weapon, +1, +2, or +3", "Flame Tongue") is instantiated on its base here.
+				Item item = MagicItems.resolve(tx, rules, campaignId, spec);
+				long qty = spec.get("quantity") instanceof Number n ? n.longValue() : 1;
+				if (item.type().equals("PACK") && toCharacter != null) {
+					granted.addAll(grantBundle(tx, rules, campaignId, toCharacter, List.of(spec), null));
+					continue;
+				}
+				long entryId = addItem(tx, campaignId, toCharacter, toLocation, item, qty);
+				var g = new LinkedHashMap<String, Object>();
+				g.put("entry", Ref.of(Ref.INVENTORY, entryId));
+				g.put("item", item.display());
+				g.put("name", item.name());
+				g.put("quantity", qty);
+				if (MagicItems.isMagic(item.payload())) {
+					g.put("magic", MagicItems.label(item.payload()));
+				}
+				granted.add(g);
+			}
+		}
+		long moneyCp = money == null ? 0 : Money.parseCp(money);
+		if (moneyCp > 0) {
+			if (character == null) {
+				throw RpgException.invalidArgument("Money can only be granted to a character.");
+			}
+			tx.update("character", character.id(),
+					Map.of("money_cp", character.lng("money_cp") + moneyCp, "revision", character.lng("revision") + 1));
+		}
+		String summary = (character == null ? "Loot left at " + toRef : character.str("name") + " acquired") + " "
+				+ granted.stream().map(g -> g.get("quantity") + " × " + g.get("name")).toList()
+				+ (moneyCp > 0 ? " and " + Money.format(moneyCp) : "") + " (" + src
+				+ (reason == null ? "" : ": " + reason) + ").";
+		var payload = new LinkedHashMap<String, Object>();
+		payload.put("source", src);
+		payload.put("items", granted);
+		payload.put("money_cp", moneyCp);
+		payload.put("reason", reason);
+		long eventId = LedgerService.append(tx, campaignId,
+				new LedgerService.EventSpec("LOOT_ACQUIRED", summary,
+						character == null ? List.of() : List.of(character.id()), "NOTABLE", "PARTY_KNOWN",
+						src.equals("GM_GRANT") ? "ADMINISTRATIVE_OVERRIDE" : "GM", null,
+						character == null ? toLocation : character.lng("location_id"), null, payload));
+		if (src.equals("GM_GRANT")) {
+			var audit = new LinkedHashMap<String, Object>();
+			audit.put("campaign_id", campaignId);
+			audit.put("kind", "DISCRETIONARY_LOOT");
+			audit.put("actor", "gm");
+			audit.put("provenance", "ADMINISTRATIVE_OVERRIDE");
+			audit.put("reason", reason);
+			audit.put("before_json", null);
+			audit.put("after_json", Json.write(payload));
+			audit.put("recorded_at", Instant.now().toString());
+			tx.rawInsert("audit_record", audit);
+		}
+		var result = new LinkedHashMap<String, Object>();
+		result.put("to", toRef);
+		result.put("source", src);
+		result.put("granted", granted);
+		result.put("money_granted", Money.render(moneyCp));
+		if (character != null) {
+			result.put("money", Money.render(tx.get("character", character.id()).lng("money_cp")));
+		}
+		result.put("event", Ref.of(Ref.EVENT, eventId));
+		result.put("audited", src.equals("GM_GRANT"));
+		return result;
 	}
 
 	// ── helpers ────────────────────────────────────────────────────────

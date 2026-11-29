@@ -33,10 +33,7 @@ import se.hirt.mcp.rpg.rules.Money;
  */
 final class Locals {
 	static final int TENURE_YEARS = 20, NAME_TRIES = 100, OLD_AGE = 60, APART = 3;
-	/**
-	 * The offices whose terms are spread apart; those added later keep the spread of the first
-	 * eight.
-	 */
+	/** The offices whose terms are spread apart; those added later keep the first eight's. */
 	static final int SPREAD = 8;
 	static final String BLOCKS = "srd5e:creature/";
 
@@ -165,15 +162,17 @@ final class Locals {
 				.flatMap(p -> set(w, p).stream().filter(l -> holds(w, p, l.role))).toList();
 	}
 
-	/** who: the holder in the views' words; for hands, all of them. */
-	static Map<String, Object> view(World w, int province, String role) {
+	/** who: the holder in the views' words; for hands, those not gone (joined, dead, left). */
+	static Map<String, Object> view(World w, int province, String role, java.util.Set<String> gone) {
 		Province p = w.provinces[province];
 		List<Local> set = set(w, p);
 		List<Nature> natures = Nature.of(w, p, set);
 		List<Local> shown = Role.SELLSWORD.name().equalsIgnoreCase(role)
-				? set.stream().filter(l -> l.role() == Role.SELLSWORD).toList() : List.of(of(w, province, role));
+				? set.stream().filter(l -> l.role() == Role.SELLSWORD && !gone.contains(l.worldRef())).toList()
+				: List.of(of(w, province, role));
 		List<Map<String, Object>> out = shown.stream().map(l -> who(w, l, natures.get(set.indexOf(l)))).toList();
-		return shown.getFirst().role() == Role.SELLSWORD ? new LinkedHashMap<>(Map.of("hands", out)) : out.getFirst();
+		return Role.SELLSWORD.name().equalsIgnoreCase(role) ? new LinkedHashMap<>(Map.of("hands", out))
+				: out.getFirst();
 	}
 
 	/** The nature of a local person, drawn with their town's set. */

@@ -45,7 +45,7 @@ class LoreYearTest {
 				} else if (step.equals("pay")) {
 					World w = Worlds.world(engine.db(), cid);
 					realm = w.realm(w.provinces[province(w, "Garewick")].owner).name;
-					act(engine, campaign, Map.of("deed", "pay", "realm", realm, "coin", 10));
+					act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", 10));
 				} else {
 					String town = (String) step;
 					Map<String, Object> leg = ok(travel.worldTravel("MOVE_PARTY", campaign, op(),
@@ -70,9 +70,14 @@ class LoreYearTest {
 			Calendar calendar = engine.db().read(tx -> Calendar.forCampaign(tx, cid));
 			List<Row> logged = engine.db()
 					.read(tx -> tx.query("SELECT game_seq, title FROM world_event WHERE campaign_id = ?", cid));
+			// The band's deeds are the engine's own events, dated by their own day (code design kernel, A0).
+			List<String> deeds = engine.db().read(
+					tx -> tx.query("SELECT summary FROM event WHERE campaign_id = ? AND type = 'WORLD_DEED'", cid))
+					.stream().map(r -> r.str("summary")).toList();
 			int played = 0;
 			for (Event e : w.log.events()) {
-				if (e.minor() || e.month() < HISTORY_MONTHS - 1) {
+				if (e.minor() || e.month() < HISTORY_MONTHS - 1 || e instanceof Event.Deed
+						|| e.circle() == Event.Circle.CLOSED) {
 					continue;
 				}
 				String text = ": " + ChronicleText.of(w, e);
@@ -85,12 +90,10 @@ class LoreYearTest {
 				assertEquals(date + text, row.str("title"));
 				played++;
 			}
-			String paid = "A band led by Solo paid 10 gp to " + realm + ".";
-			Row deed = logged.stream().filter(r -> r.str("title").endsWith(paid)).findFirst().orElseThrow();
-			int month = (int) (deed.lng("game_seq") / MONTH) + HISTORY_MONTHS - 1;
-			// The session's case: done in June, in a world month that began on 30 May and is named by its middle.
-			assertEquals(List.of("mid June, year 201: " + paid, "mid June, year 201"),
-					List.of(deed.str("title"), month(engine, campaign, month)));
+			String paid = " gave 10 gp to ";
+			String deed = deeds.stream().filter(d -> d.contains(paid)).findFirst().orElseThrow();
+			// The session's case: done in June, in a world month that began on 30 May; dated by its own day.
+			assertTrue(deed.startsWith("mid June, year 201: A band led by Solo" + paid), deed);
 			assertTrue(played > 1, "events of the year: " + played);
 		}
 	}

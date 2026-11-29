@@ -50,10 +50,11 @@ public class WorldTools {
 	@Tool(name = "world", description = "The world that moves without the party (see get_instructions topic WORLD). Actions: "
 			+ "GENERATE (mut, setup only) {seed?}; "
 			+ "VIEW (read) {of?: here|leads|map|realm|province|history|place|road|audit|who|market|person, ref?: name, realm:N or location:N, days?, role?, place?, who?, about?, since?: year}; "
-			+ "ACT (mut, play) {deed: take|resolve|claim|propose|hire|sell|meet|slay|pay|rob|stir|siege|tell|describe, lead?, quest?, how?, province?, person?, role?, place?, realm?, coin?, amount?, months?, seen?, known_as?: company|strangers, to?, about?; "
-			+ "propose: to, lead?, terms: advance|rate|retainer|service|leave|hire, share? (advance, hundredths, at most 50), coin? (rate; hire: gp a day), weeks? (retainer), days? (hire: wage paid in hand), check?: won|lost; "
-			+ "hire: person (a hand for hire), days, coin?; "
-			+ "sell: find, to; describe: of (a person, location:N or a people) and looks?, voice?, sample?, past?, tie?, matter?, sounds_and_smells?, known_for?, greeting?, saying?, custom?, speech?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
+			+ "ACT (mut, play) {deed: give|take|harm|promise|tell, to (whom or what: a name, role, person:N, location:N, a want's or thing's id), "
+			+ "what? (a thing, a want's id, an event's line), coin?, amount? (how far), terms?: work|advance|rate|retainer|service|leave|hire|silence|break, "
+			+ "share?, weeks?, days?, by?: openly|stealth|force, roll?: won|lost, seen?, known_as?: company|strangers, how? (what was done, in words), "
+			+ "truth? (tell: false plants it), judged?: willing|hesitant|unwilling, skill? (urged with); "
+			+ "meet {to or role, place?} looks; describe {of, looks?, voice?, sample?, past?, tie?, matter?, sounds_and_smells?, known_for?, greeting?, saying?, custom?, speech?} writes}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
 	ToolResponse world(@ToolArg(description = "GENERATE | VIEW | ACT")
 	String action, @ToolArg(description = "campaign:N")
 	String campaign, @ToolArg(description = "Idempotency key (required for mutating actions)", required = false)
@@ -78,26 +79,23 @@ public class WorldTools {
 			case "ACT" -> {
 				String op = ToolArgs.reqOp("world", act, operation_id);
 				ToolArgs a = ToolArgs.of("world", act, "WORLD", params,
-						"deed, lead?, quest?, how?, province?, person?, role?, place?, realm?, coin?, amount?, months?, "
-								+ "seen?, known_as?, to?, about?, of?, looks?, voice?, sample?, past?, tie?, matter?, "
-								+ "sounds_and_smells?, known_for?, greeting?, saying?, custom?, speech?, terms?, share?, "
-								+ "weeks?, check?, find?, days?",
-						"deed", "province", "person", "realm", "coin", "amount", "months", "how", "lead", "quest",
-						"role", "place", "seen", "known_as", "to", "about", "of", "looks", "voice", "sample", "past",
-						"tie", "matter", "sounds_and_smells", "known_for", "greeting", "saying", "custom", "speech",
-						"terms", "share", "weeks", "check", "find", "days");
-				yield Bridge.act(engine.db(), engine.rules(), op, c,
-						new Bridge.Act(a.reqStr("deed"), a.optStr("province"), a.optStr("person"), a.optStr("realm"),
-								a.optInt("coin"), a.optInt("amount"), a.optInt("months"), a.optStr("how"),
-								a.optStr("lead"), a.optStr("quest"), a.optStr("role"), a.optStr("place"),
-								a.optBool("seen"), a.optStr("known_as"), a.optStr("to"), a.optStr("about"),
-								a.optStr("of"),
+						"deed, to?, what?, coin?, amount?, terms?, share?, weeks?, days?, by?, roll?, seen?, known_as?, "
+								+ "how?, truth?, judged?, skill?, role?, place?, of?, looks?, voice?, sample?, past?, tie?, "
+								+ "matter?, sounds_and_smells?, known_for?, greeting?, saying?, custom?, speech?",
+						"deed", "to", "what", "coin", "amount", "terms", "share", "weeks", "days", "by", "roll", "seen",
+						"known_as", "how", "truth", "judged", "skill", "role", "place", "of", "looks", "voice",
+						"sample", "past", "tie", "matter", "sounds_and_smells", "known_for", "greeting", "saying",
+						"custom", "speech");
+				yield Bridge.act(engine.db(), engine.rules(), engine.roller(), op, c,
+						new Bridge.Act(a.reqStr("deed"), a.optStr("to"), a.optStr("what"), a.optInt("coin"),
+								a.optInt("amount"), a.optStr("terms"), a.optInt("share"), a.optInt("weeks"),
+								a.optInt("days"), a.optStr("by"), a.optStr("roll"), a.optBool("seen"),
+								a.optStr("known_as"), a.optStr("how"), a.optBool("truth"), a.optStr("judged"),
+								a.optStr("skill"), a.optStr("role"), a.optStr("place"), a.optStr("of"),
 								new Written(a.optStr("looks"), a.optStr("voice"), a.optStr("sample"), a.optStr("past"),
 										a.optStr("tie"), a.optStr("matter"), a.optStr("sounds_and_smells"),
 										a.optStr("known_for"), a.optStr("greeting"), a.optStr("saying"),
-										a.optStr("custom"), a.optStr("speech")),
-								a.optStr("terms"), a.optInt("share"), a.optInt("weeks"), a.optStr("check"),
-								a.optStr("find"), a.optInt("days")));
+										a.optStr("custom"), a.optStr("speech"))));
 			}
 			default -> throw new IllegalStateException(act);
 			};

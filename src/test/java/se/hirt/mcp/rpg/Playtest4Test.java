@@ -184,8 +184,8 @@ class Playtest4Test {
 
 			String guest = creature(engine, campaign, "Guard", "Pell");
 			ok(rpg.character("MEMBERSHIP", campaign, op(), Map.of("character", guest, "change", "GUEST_ADD")));
-			String go = (String) ((List<?>) LoreAnswerTest
-					.now(LoreBridgeTest.tools(engine).world("VIEW", campaign, null, Map.of())).get("can")).getLast();
+			String go = String.valueOf(LoreAnswerTest
+					.now(LoreBridgeTest.tools(engine).world("VIEW", campaign, null, Map.of())).get("roads"));
 			List<String> places = java.util.regex.Pattern.compile("location:\\d+").matcher(go).results()
 					.map(java.util.regex.MatchResult::group).toList();
 			engine.db().mutate(se.hirt.mcp.rpg.persistence.Database.Mutation.of("fixture", 1L, op(), "GM", null),

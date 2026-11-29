@@ -73,7 +73,7 @@ final class Hands {
 	static List<Wants.Want> wants(World w, Province p) {
 		return Locals.hands(w, p).stream()
 				.map(h -> new Wants.Want(new Leads.Id(Wants.Kind.GAIN, p.id, "hire-h" + h.index()).toString(),
-						Wants.Kind.GAIN, Wants.End.HIRE, Wants.Holder.of(h), need(h),
+						Wants.Kind.GAIN, Wants.End.HIRE, Holder.of(h), need(h),
 						"a wage of " + Money.format(asks(w, h)) + " a day", h.cause(), p.id, 0, null, null,
 						"they stay idle in " + p.name, List.of()))
 				.toList();

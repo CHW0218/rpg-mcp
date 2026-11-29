@@ -91,91 +91,95 @@ public final class CashFlowService {
 		args.put("spec", spec);
 		return db.mutate(Database.Mutation.of("define_cash_flow", campaignId, operationId, "GM", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "define_cash_flow");
-			if (spec == null || spec.isEmpty()) {
-				throw RpgException
-						.invalidArgument("A cash-flow spec is required: name, kind, from, to, amount, schedule …");
-			}
-			for (String key : spec.keySet()) {
-				if (!SPEC_KEYS.contains(key)) {
-					throw RpgException
-							.invalidArgument("Unknown cash-flow key '" + key + "'; allowed: " + SPEC_KEYS + ".");
-				}
-			}
-			String name = requireName(spec.get("name"));
-			if (tx.queryOne("SELECT id FROM cash_flow WHERE campaign_id = ? AND name = ?", campaignId, name)
-					.isPresent()) {
-				throw RpgException.conflict("A cash flow named '" + name + "' already exists in this campaign.");
-			}
-			String kind = spec.get("kind") == null ? "MONEY" : spec.get("kind").toString().trim().toUpperCase();
-			if (!KINDS.contains(kind)) {
-				throw RpgException.invalidArgument("kind must be MONEY or EVENT.");
-			}
-			Calendar cal = Calendar.forCampaign(campaign);
-			long now = GameTime.currentSeq(tx, campaignId);
-			var cols = new LinkedHashMap<String, Object>();
-			cols.put("campaign_id", campaignId);
-			cols.put("name", name);
-			cols.put("kind", kind);
-			String description = spec.get("description") == null ? null : spec.get("description").toString();
-			if (kind.equals("MONEY")) {
-				MoneyRef from = MoneyRef.resolve(tx, campaignId, spec.get("from"));
-				MoneyRef to = MoneyRef.resolve(tx, campaignId, spec.get("to"));
-				if (from.isWorld() && to.isWorld()) {
-					throw RpgException.invalidArgument("At least one of from/to must be an account or a character.");
-				}
-				if (from.equals(to)) {
-					throw RpgException.invalidArgument("from and to are the same money bag.");
-				}
-				cols.put("from_ref", from.toString());
-				cols.put("to_ref", to.toString());
-				Map<String, Object> amount = normalizeAmount(tx, campaignId, spec.get("amount"));
-				if (spec.get("cap") != null) {
-					amount.put("total_cp", normalizeCap(spec.get("cap")));
-				}
-				cols.put("amount_json", Json.write(amount));
-			} else {
-				if (spec.get("cap") != null) {
-					throw RpgException.invalidArgument("An EVENT cash flow has no cap: it moves no money.");
-				}
-				if (description == null || description.isBlank()) {
-					throw RpgException
-							.invalidArgument("An EVENT cash flow needs a description: the event it announces.");
-				}
-				if (spec.get("amount") != null || spec.get("from") != null || spec.get("to") != null) {
-					throw RpgException.invalidArgument("An EVENT cash flow moves no money: omit from, to and amount.");
-				}
-			}
-			cols.put("description", description);
-			Map<String, Object> schedule = normalizeSchedule(spec.get("schedule"));
-			cols.put("schedule_json", Json.write(schedule));
-			cols.put("season_json", Json.writeOrNull(normalizeSeason(spec.get("season"))));
-			cols.put("condition_json", Json.writeOrNull(normalizeCondition(tx, campaignId, spec.get("condition"))));
-			long start = spec.get("start") == null ? now : cal.seqOf(spec.get("start"));
-			Long end = spec.get("end") == null ? null : cal.seqOf(spec.get("end"));
-			if (end != null && end < start) {
-				throw RpgException.invalidArgument("end must not be before start.");
-			}
-			Long nextDue = schedule.get("kind").equals("ONCE") ? start : nextDue(schedule, cal, now, start, end);
-			if (nextDue == null) {
-				throw RpgException.invalidArgument("This schedule never falls due between start and end.");
-			}
-			cols.put("start_seq", start);
-			cols.put("end_seq", end);
-			cols.put("next_due_seq", nextDue);
-			cols.put("active", 1L);
-			cols.put("revision", 0L);
-			long id = tx.insert(AccountService.CASH_FLOW, cols);
-			Row flow = tx.get(AccountService.CASH_FLOW, id);
-			Map<String, Object> view = view(tx, campaignId, flow, cal);
-			long eventId = LedgerService.append(tx, campaignId, new LedgerService.EventSpec("CASH_FLOW_DEFINED",
-					"Cash flow defined: " + name + " — " + view.get("summary") + ".", null, "MINOR", "PARTY_KNOWN",
-					"GM", null, null, null, Map.of("cash_flow", Ref.of(AccountService.CASH_FLOW, id))));
-			tx.update(AccountService.CASH_FLOW, id, Map.of("created_event_id", eventId));
-			var result = new LinkedHashMap<String, Object>(view);
-			result.put("event", Ref.of(Ref.EVENT, eventId));
+			Map<String, Object> result = define(tx, campaign, campaignId, spec);
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
+	}
+
+	/** define_cash_flow in the caller's transaction. */
+	public static Map<String, Object> define(Tx tx, Row campaign, long campaignId, Map<String, Object> spec) {
+		if (spec == null || spec.isEmpty()) {
+			throw RpgException
+					.invalidArgument("A cash-flow spec is required: name, kind, from, to, amount, schedule …");
+		}
+		for (String key : spec.keySet()) {
+			if (!SPEC_KEYS.contains(key)) {
+				throw RpgException.invalidArgument("Unknown cash-flow key '" + key + "'; allowed: " + SPEC_KEYS + ".");
+			}
+		}
+		String name = requireName(spec.get("name"));
+		if (tx.queryOne("SELECT id FROM cash_flow WHERE campaign_id = ? AND name = ?", campaignId, name).isPresent()) {
+			throw RpgException.conflict("A cash flow named '" + name + "' already exists in this campaign.");
+		}
+		String kind = spec.get("kind") == null ? "MONEY" : spec.get("kind").toString().trim().toUpperCase();
+		if (!KINDS.contains(kind)) {
+			throw RpgException.invalidArgument("kind must be MONEY or EVENT.");
+		}
+		Calendar cal = Calendar.forCampaign(campaign);
+		long now = GameTime.currentSeq(tx, campaignId);
+		var cols = new LinkedHashMap<String, Object>();
+		cols.put("campaign_id", campaignId);
+		cols.put("name", name);
+		cols.put("kind", kind);
+		String description = spec.get("description") == null ? null : spec.get("description").toString();
+		if (kind.equals("MONEY")) {
+			MoneyRef from = MoneyRef.resolve(tx, campaignId, spec.get("from"));
+			MoneyRef to = MoneyRef.resolve(tx, campaignId, spec.get("to"));
+			if (from.isWorld() && to.isWorld()) {
+				throw RpgException.invalidArgument("At least one of from/to must be an account or a character.");
+			}
+			if (from.equals(to)) {
+				throw RpgException.invalidArgument("from and to are the same money bag.");
+			}
+			cols.put("from_ref", from.toString());
+			cols.put("to_ref", to.toString());
+			Map<String, Object> amount = normalizeAmount(tx, campaignId, spec.get("amount"));
+			if (spec.get("cap") != null) {
+				amount.put("total_cp", normalizeCap(spec.get("cap")));
+			}
+			cols.put("amount_json", Json.write(amount));
+		} else {
+			if (spec.get("cap") != null) {
+				throw RpgException.invalidArgument("An EVENT cash flow has no cap: it moves no money.");
+			}
+			if (description == null || description.isBlank()) {
+				throw RpgException.invalidArgument("An EVENT cash flow needs a description: the event it announces.");
+			}
+			if (spec.get("amount") != null || spec.get("from") != null || spec.get("to") != null) {
+				throw RpgException.invalidArgument("An EVENT cash flow moves no money: omit from, to and amount.");
+			}
+		}
+		cols.put("description", description);
+		Map<String, Object> schedule = normalizeSchedule(spec.get("schedule"));
+		cols.put("schedule_json", Json.write(schedule));
+		cols.put("season_json", Json.writeOrNull(normalizeSeason(spec.get("season"))));
+		cols.put("condition_json", Json.writeOrNull(normalizeCondition(tx, campaignId, spec.get("condition"))));
+		long start = spec.get("start") == null ? now : cal.seqOf(spec.get("start"));
+		Long end = spec.get("end") == null ? null : cal.seqOf(spec.get("end"));
+		if (end != null && end < start) {
+			throw RpgException.invalidArgument("end must not be before start.");
+		}
+		Long nextDue = schedule.get("kind").equals("ONCE") ? start : nextDue(schedule, cal, now, start, end);
+		if (nextDue == null) {
+			throw RpgException.invalidArgument("This schedule never falls due between start and end.");
+		}
+		cols.put("start_seq", start);
+		cols.put("end_seq", end);
+		cols.put("next_due_seq", nextDue);
+		cols.put("active", 1L);
+		cols.put("revision", 0L);
+		long id = tx.insert(AccountService.CASH_FLOW, cols);
+		Row flow = tx.get(AccountService.CASH_FLOW, id);
+		Map<String, Object> view = view(tx, campaignId, flow, cal);
+		long eventId = LedgerService.append(tx, campaignId,
+				new LedgerService.EventSpec("CASH_FLOW_DEFINED",
+						"Cash flow defined: " + name + " — " + view.get("summary") + ".", null, "MINOR", "PARTY_KNOWN",
+						"GM", null, null, null, Map.of("cash_flow", Ref.of(AccountService.CASH_FLOW, id))));
+		tx.update(AccountService.CASH_FLOW, id, Map.of("created_event_id", eventId));
+		var result = new LinkedHashMap<String, Object>(view);
+		result.put("event", Ref.of(Ref.EVENT, eventId));
+		return result;
 	}
 
 	// ── update_cash_flow ───────────────────────────────────────────────

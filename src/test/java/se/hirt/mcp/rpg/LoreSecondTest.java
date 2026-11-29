@@ -63,32 +63,27 @@ class LoreSecondTest {
 			assertTrue(LoreAnswerTest.error(tools(engine).world("VIEW", campaign, null, Map.of("of", "person")))
 					.startsWith("No who given: it takes a name the views show, person:N, or role ("));
 			assertTrue(LoreAnswerTest.error(tools(engine).world("ACT", campaign, op(), Map.of("deed", "meet")))
-					.startsWith("No person given: it takes a name the views show, person:N, or role ("));
+					.startsWith("Say to whom or what"));
 			assertEquals(owner.name, view(engine, campaign, Map.of("of", "realm", "ref", part(owner))).get("realm"));
 		}
 	}
 
 	@Test
-	void aDelvePaysWhatItHoldsAndCannotBeClaimed() throws Exception {
+	void aSiteTakenGivesWhatItHoldsToTheBandAsLootAndItems() throws Exception {
 		try (Engine engine = engine(tempDb("lore-second-delve"))) {
 			String campaign = at(engine);
 			World w = Found.IT.it().w();
 			Place site = sites(w, Found.IT.it().town(), Found.IT.it().bandits()).getFirst();
-			Map<String, Object> taken = act(engine, campaign,
-					Map.of("deed", "take", "lead", "delve:p" + site.province() + ":e" + site.cause()));
-			assertEquals(FOUND, taken.get("report"));
-			assertTrue(lines(LoreAnswerTest.now(tools(engine).world("VIEW", campaign, null, Map.of())).get("open"))
-					.contains(site.name() + ": go in and take what it holds (" + taken.get("quest") + ")"));
 			long before = LoreBindTest.purse(engine, campaign);
-			go(engine, campaign, ref(engine, campaign, site.key()));
-			Map<?, ?> holds = (Map<?, ?>) view(engine, campaign,
-					Map.of("of", "place", "ref", ref(engine, campaign, site.key()))).get("holds");
+			String at = ref(engine, campaign, site.key());
+			go(engine, campaign, at);
+			Map<?, ?> holds = (Map<?, ?>) view(engine, campaign, Map.of("of", "place", "ref", at)).get("holds");
 			assertEquals(holds,
-					act(engine, campaign, Map.of("deed", "resolve", "quest", taken.get("quest"), "how", "searched"))
-							.get("found"));
+					act(engine, campaign, Map.of("deed", "take", "to", at, "how", "searched")).get("found"));
 			assertEquals(before + Long.parseLong(((String) holds.get("coin")).split(" ")[0]) * GP,
 					LoreBindTest.purse(engine, campaign));
-			assertEquals(FOUND, refused(engine, campaign, Map.of("deed", "claim", "quest", taken.get("quest"))));
+			assertTrue(((String) act(engine, campaign, Map.of("deed", "take", "to", at)).get("because"))
+					.startsWith("nothing is left in the "));
 		}
 	}
 
@@ -140,7 +135,7 @@ class LoreSecondTest {
 			Map<?, ?> wages = (Map<?, ?>) view(engine, campaign, Map.of("of", "market")).get("wages_per_day");
 			assertEquals(List.of(wages.get("sellsword") + " a day", true),
 					List.of(hand.get("asks"), ((String) hand.get("known_as")).contains((String) hand.get("name"))));
-			String character = (String) act(engine, campaign, Map.of("deed", "meet", "person", hand.get("name")))
+			String character = (String) act(engine, campaign, Map.of("deed", "meet", "to", hand.get("name")))
 					.get("character");
 			assertEquals("srd5e:creature/" + hand.get("is"), engine.db()
 					.read(tx -> tx.get("character", Ref.id(character, Ref.CHARACTER))).str("origin_content_ref"));
@@ -178,14 +173,15 @@ class LoreSecondTest {
 	}
 
 	@Test
-	void regardIsNotSetByHandAndAStirTakesNoCoin() throws Exception {
+	void anOldDeedIsNoDeedAndHowFarTheTownIsTroubledIsSaid() throws Exception {
 		try (Engine engine = engine(tempDb("lore-second-refused"))) {
 			String campaign = at(engine);
 			Province town = Found.IT.it().town();
-			assertEquals("Regard is not set by hand: it changes through deeds and work reported (stage 7, A1.9).",
-					refused(engine, campaign, Map.of("deed", "standing", "realm", town.name)));
-			assertEquals("stir takes no coin: what the party spent is its own (economy tools).",
-					refused(engine, campaign, Map.of("deed", "stir", "province", town.name, "amount", 5, "coin", 10)));
+			assertTrue(LoreAnswerTest
+					.error(tools(engine).world("ACT", campaign, op(), Map.of("deed", "standing", "to", town.name)))
+					.contains("give, take, harm, promise or tell"));
+			assertEquals("amount is how far the peace of " + town.name + " is troubled: 1 to 20.",
+					refused(engine, campaign, Map.of("deed", "harm", "to", town.name)));
 		}
 	}
 
