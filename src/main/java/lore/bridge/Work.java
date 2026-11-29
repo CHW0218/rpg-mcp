@@ -41,7 +41,8 @@ final class Work {
 		Leads.Id lid = Leads.Id.parse(id);
 		check(lid.end().taken(), "Only a trouble, a lair, a site to delve, an escort, a watch, a wall or word to carry "
 				+ "is taken; the rest is asked for with world:ACT propose.");
-		check(open(tx, cid, id) == null, "Lead " + id + " is already taken.");
+		// Only work still being done stops a new taking: work done and only owed for does not.
+		check(Binds.taking(tx, cid, id) == 0, "Lead " + id + " is already taken.");
 		String from = (String) lead.get("from");
 		String report = lid.end() == Wants.End.DELVE ? FOUND
 				: report(w, lid, from == null ? null : People.realm(w, from).orElse(null));
@@ -65,19 +66,17 @@ final class Work {
 		Binds.Bind b = bind(tx, cid, quest, lead);
 		check(b == null || b.state().equals(State.TAKEN.name()),
 				b == null ? "" : "That work is " + b.state().toLowerCase() + ": " + summary(tx, b));
-		String id = b == null ? lead : b.worldRef();
-		Leads.Id lid = Leads.Id.parse(id);
-		Deeds.Deed d = Deeds.work(tx, cid, w, lid, how);
+		Leads.Id lid = Leads.Id.parse(b == null ? lead : b.worldRef());
+		// Work done unasked is a taking of its own.
+		long taking = b != null ? b.id()
+				: Binds.insert(tx, cid, Binds.Kind.WORK, null, lid.toString(), State.TAKEN.name());
+		Deeds.Deed d = Deeds.work(tx, cid, w, lid, how, Binds.deeds(tx, cid, Binds.byId(tx, taking)));
 		int first = w.log.size();
-		WorldStore.act(tx, cid, d);
+		WorldStore.act(tx, cid, d, taking);
 		WorldSync.months(tx, cid, w, first);
 		State state = d.amount() == 0 ? State.DONE : State.RESOLVED;
 		Place site = lid.end() == Wants.End.DELVE ? Traces.site(w, d.target()) : null;
-		if (b == null) {
-			Binds.insert(tx, cid, Binds.Kind.WORK, null, id, state.name());
-		} else {
-			Binds.state(tx, b, state.name());
-		}
+		Binds.state(tx, Binds.byId(tx, taking), state.name());
 		Map<String, Object> m = Traces.changed(w, d, first, Knowledge.regard(Knowledge.learned(tx, cid)));
 		String report = state == State.DONE ? null : report(w, lid, payer(w, d));
 		if (b != null && b.engineRef() != null) {
@@ -108,17 +107,18 @@ final class Work {
 		check(b.state().equals(State.TAKEN.name()) || b.state().equals(State.RESOLVED.name()),
 				"Nothing is owed: that work is " + b.state().toLowerCase() + ". " + summary(tx, b));
 		Leads.Id lid = Leads.Id.parse(b.worldRef());
-		List<Deeds.Deed> deeds = Deeds.rows(tx, cid);
+		List<Deeds.Deed> deeds = Binds.deeds(tx, cid, b);
 		Owed o = owed(tx, cid, w, b, lid, deeds);
 		check(where(w, lid, o.payer).contains(here), "R" + report(w, lid, o.payer).substring(1) + ".");
 		check(o.payer == null || o.payer.alive, "The crown that posted it is no more.");
-		int due = o.coin - Bargain.paid(deeds, b.worldRef());
+		// Never below nothing: more paid than owed closes the work.
+		int due = Math.max(0, o.coin - Bargain.paid(deeds, b.worldRef()));
 		int paid = o.payer == null ? due : Math.clamp(o.payer.treasury, 0, due);
 		Deeds.Deed claim = Deeds.made(tx, cid, w, Deeds.Kind.CLAIM, lid.province(), o.payer == null ? paid : -paid,
 				o.payer == null ? World.NONE : o.payer.id, o.payer == null || paid < due ? 0 : o.standing,
 				o.words + (paid < due ? ", short of " + (due - paid) : ""), null).on(b.worldRef());
 		int first = w.log.size();
-		WorldStore.act(tx, cid, claim);
+		WorldStore.act(tx, cid, claim, b.id());
 		WorldSync.months(tx, cid, w, first);
 		credit(tx, cid, paid, o.words);
 		Binds.state(tx, b, (paid < due ? State.RESOLVED : State.DONE).name());
@@ -151,7 +151,9 @@ final class Work {
 						"Tell it at the court first: world:ACT tell.");
 				return new Owed(payer, from, gp, Deeds.WAGE_STANDING);
 			}
-			long since = tx.get("quest", Ref.id(b.engineRef(), "quest")).lng("game_seq");
+			// From the day taken, as a claim is dated by its day: a later claim counts the same days.
+			long since = tx.get("quest", Ref.id(b.engineRef(), "quest")).lng("game_seq") / WorldStore.MINUTES_PER_DAY
+					* WorldStore.MINUTES_PER_DAY;
 			long until = deeds.stream().filter(d -> d.kind() == Deeds.Kind.CLAIM && b.worldRef().equals(d.want()))
 					.mapToLong(d -> WorldStore.minute(d.month(), d.day())).findFirst()
 					.orElse(GameTime.currentSeq(tx, cid));
@@ -193,7 +195,7 @@ final class Work {
 					&& ON_REPORT.equals(r.get("terms"))
 					&& People.realm(WorldStore.world(tx, cid), String.valueOf(r.get("from"))).isPresent();
 			boolean advanced = b.state().equals(State.TAKEN.name())
-					&& Bargain.paid(Deeds.rows(tx, cid), b.worldRef()) > 0;
+					&& Bargain.paid(Binds.deeds(tx, cid, b), b.worldRef()) > 0;
 			if (advanced) {
 				Owing.broken(tx, cid, WorldStore.world(tx, cid), b);
 			}
@@ -203,15 +205,15 @@ final class Work {
 
 	/** A lead of a kind that is taken, and not taken already. */
 	static boolean takeable(Tx tx, long cid, String lead) {
-		return Leads.Id.parse(lead).end().taken() && open(tx, cid, lead) == null;
+		return Leads.Id.parse(lead).end().taken() && Binds.taking(tx, cid, lead) == 0;
 	}
 
-	/** The open work on a lead, or null. */
+	/** The latest open work on a lead, or null. */
 	private static Binds.Bind open(Tx tx, long cid, String lead) {
 		return Binds.all(tx, cid, Binds.Kind.WORK).stream()
 				.filter(b -> b.worldRef().equals(lead)
 						&& (b.state().equals(State.TAKEN.name()) || b.state().equals(State.RESOLVED.name())))
-				.findFirst().orElse(null);
+				.reduce((a, z) -> z).orElse(null);
 	}
 
 	/** By its quest, or the open work on a lead; null for a lead nobody took or resolved. */

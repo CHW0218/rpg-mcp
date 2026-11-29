@@ -1,6 +1,7 @@
 package lore.bridge;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lore.ground.Ground;
@@ -12,6 +13,7 @@ import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
+import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.RpgException;
 import se.hirt.mcp.rpg.session.Calendar;
 
@@ -148,20 +150,39 @@ final class WorldStore {
 		return first;
 	}
 
+	/** As below, on the taking of its want that is open, if any. */
+	static void act(Tx tx, long cid, Deeds.Deed deed) {
+		act(tx, cid, deed, Binds.taking(tx, cid, deed.want()));
+	}
+
 	/**
 	 * Applies a deed to the world in its current month and writes its row (code design stage 3,
-	 * section 3).
+	 * section 3), done on the taking {@code bind} of its want, or 0.
 	 */
-	static void act(Tx tx, long cid, Deeds.Deed deed) {
+	static void act(Tx tx, long cid, Deeds.Deed deed, long bind) {
 		Row row = row(tx, cid);
 		Cached c = cached(tx, cid, row);
 		CACHE.remove(cid);
 		c.ledger.deed(c.world, deed, Deeds.apply(c.world, deed));
-		Deeds.write(tx, cid, deed);
+		write(tx, cid, deed, bind);
 		String hash = c.world.log.hash();
 		long revision = row.lng("revision") + 1;
 		tx.update("lore_world", row.id(), Map.of("log_hash", hash, "revision", revision));
 		CACHE.put(cid, c.with(c.months, hash, revision));
+	}
+
+	/** A deed's row; Deeds.rows reads it back. */
+	private static void write(Tx tx, long cid, Deeds.Deed d, long bind) {
+		long seq = tx.count("SELECT COUNT(*) FROM lore_deed WHERE campaign_id = ? AND month = ?", cid, d.month()) + 1;
+		var payload = new LinkedHashMap<String, Object>(Map.of("day", d.day(), "target", d.target(), "amount",
+				d.amount(), "realm", d.realm(), "standing", d.standing(), "who", d.who()));
+		payload.put("reason", d.reason());
+		payload.put("trouble", d.trouble() == null ? null : d.trouble().name());
+		payload.put("seen", d.seen().name());
+		payload.put("want", d.want());
+		payload.put("bind", bind);
+		tx.insert("lore_deed", Map.of("campaign_id", cid, "month", d.month(), "seq", seq, "kind", d.kind().name(),
+				"payload_json", Json.write(payload)));
 	}
 
 	/** Drops the campaign's world; the next use rebuilds it from its rows. */

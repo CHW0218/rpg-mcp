@@ -60,8 +60,9 @@ final class WorldSync {
 		Seasons.roads(tx, cid, w);
 	}
 
-	/** After months have run: new places as locations, every event not minor as a world event. */
+	/** After months have run: ages, new places as locations, events not minor as world events. */
 	static void months(Tx tx, long cid, World w, int firstEvent) {
+		Binds.ages(tx, cid, w);
 		Map<String, Long> bound = bound(tx, cid);
 		places(tx, cid, w, bound, null);
 		List<Event> events = w.log.events();

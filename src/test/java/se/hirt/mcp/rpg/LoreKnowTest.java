@@ -147,12 +147,14 @@ class LoreKnowTest {
 		}
 		try (Engine engine = engine(tempDb("lore-know-tell"))) {
 			String campaign = slain(engine, found, true);
-			String deed = month(engine, campaign, w.month) + ": A band led by Solo slew " + w.person(found.it()[0]).name
-					+ ".";
+			// A deed is dated by its own day: slain on the month's first.
+			String deed = day(engine, campaign, w.month, 0) + ": A band led by Solo slew "
+					+ w.person(found.it()[0]).name + ".";
 			moveTo(engine, campaign, r.capital);
 			act(engine, campaign, Map.of("deed", "tell", "to", "reeve", "about", deed));
 			assertTrue(about(engine, campaign, Map.of("of", "person", "role", "reeve"), w.provinces[found.it()[1]].name)
-					.contains("told: " + deed));
+					// Knowledge.java:98 still names what was told by its month, not the deed's day.
+					.contains("told: " + month(engine, campaign, w.month) + deed.substring(deed.indexOf(':'))));
 			assertEquals(-10, view(engine, campaign, realm).get("standing"));
 			assertARebuildMatches(engine, campaign);
 		}
