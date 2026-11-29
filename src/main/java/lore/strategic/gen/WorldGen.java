@@ -1,6 +1,7 @@
 package lore.strategic.gen;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import lore.strategic.model.Province;
 import lore.strategic.model.SeededDice;
@@ -54,12 +55,14 @@ public final class WorldGen {
 	}
 
 	/**
-	 * Step 11: provinces take names from their majority people's tables; realms are named for their
-	 * capitals.
+	 * Step 11: provinces take names from their majority people's tables, unlike those of their
+	 * realm in their first letters; realms are named for their capitals.
 	 */
 	private static void name(World w) {
 		for (Province p : w.provinces) {
-			p.name = Names.place(w, p.majority());
+			List<String> realm = Arrays.stream(w.provinces).limit(p.id)
+					.filter(o -> o.owner != World.NONE && o.owner == p.owner).map(o -> o.name).toList();
+			p.name = Names.unlike(w, Names.place(w, p.majority()), p.majority(), true, realm);
 		}
 		for (var r : w.landed()) {
 			r.name = Names.landed(r.kind, w.provinces[r.capital].name);
