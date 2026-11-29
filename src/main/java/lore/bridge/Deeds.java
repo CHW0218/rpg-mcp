@@ -2,7 +2,6 @@ package lore.bridge;
 
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,8 +17,8 @@ import lore.strategic.model.World;
 import lore.strategic.people.Succession;
 import lore.strategic.shared.Changes;
 import lore.strategic.troubles.Troubles;
+import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
-import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.RpgException;
 import se.hirt.mcp.rpg.protocol.Violation;
 import se.hirt.mcp.rpg.session.GameTime;
@@ -137,7 +136,7 @@ final class Deeds {
 	 * The deed that resolves a trouble, a lair or a delve, owing what the want gives or the sum
 	 * agreed (code design wants, section 3); refused with the bound it breaks.
 	 */
-	static Deed work(Tx tx, long cid, World w, Leads.Id id, String how) {
+	static Deed work(Tx tx, long cid, World w, Leads.Id id, String how, List<Deed> taking) {
 		check(how != null && !how.isBlank(), "how", "Say how it was done: fought, driven off, bought off, ...");
 		Province p = w.provinces[id.place()];
 		if (id.end() == Wants.End.DELVE) {
@@ -156,7 +155,7 @@ final class Deeds {
 		check(!lair || rows(tx, cid).stream()
 				.noneMatch(d -> d.kind == Kind.CLEAR_LAIR && d.month == w.month && d.target == p.id), "lead",
 				"A lair can be cleared once per province per month.");
-		int gp = Bargain.agreed(rows(tx, cid), want.id(), Bargain.Term.RATE, want.gp()),
+		int gp = Bargain.agreed(taking, want.id(), Bargain.Term.RATE, want.gp()),
 				owner = w.provinces[id.province()].owner;
 		// A trouble's want weighs its severity and one.
 		return made(tx, cid, w, lair ? Kind.CLEAR_LAIR : Kind.SETTLE, p.id, want.payer() != null ? -gp : gp, owner,
@@ -214,31 +213,21 @@ final class Deeds {
 
 	/** The campaign's deeds in the order they are applied. */
 	static List<Deed> rows(Tx tx, long cid) {
-		return tx.query("SELECT * FROM lore_deed WHERE campaign_id = ? ORDER BY month, seq", cid).stream().map(r -> {
-			Map<String, Object> p = r.map("payload_json");
-			return new Deed(Kind.valueOf(r.str("kind")), r.integer("month"), number(p, "day"), number(p, "target"),
-					number(p, "amount"), number(p, "realm"), number(p, "standing"), (String) p.get("reason"),
-					p.get("trouble") == null ? null : TroubleKind.valueOf((String) p.get("trouble")),
-					(String) p.get("who"),
-					// A row from before stage 8 was seen and named.
-					p.get("seen") == null ? Seen.NAMED : Seen.valueOf((String) p.get("seen")), (String) p.get("want"));
-		}).toList();
+		return tx.query("SELECT * FROM lore_deed WHERE campaign_id = ? ORDER BY month, seq", cid).stream()
+				.map(Deeds::of).toList();
+	}
+
+	static Deed of(Row r) {
+		Map<String, Object> p = r.map("payload_json");
+		return new Deed(Kind.valueOf(r.str("kind")), r.integer("month"), number(p, "day"), number(p, "target"),
+				number(p, "amount"), number(p, "realm"), number(p, "standing"), (String) p.get("reason"),
+				p.get("trouble") == null ? null : TroubleKind.valueOf((String) p.get("trouble")), (String) p.get("who"),
+				// A row from before stage 8 was seen and named.
+				p.get("seen") == null ? Seen.NAMED : Seen.valueOf((String) p.get("seen")), (String) p.get("want"));
 	}
 
 	static boolean emptied(Tx tx, long cid, Place place) {
 		return Deeds.rows(tx, cid).stream().anyMatch(d -> d.kind == Kind.EMPTY_SITE && d.target == place.cause());
-	}
-
-	static void write(Tx tx, long cid, Deed d) {
-		long seq = tx.count("SELECT COUNT(*) FROM lore_deed WHERE campaign_id = ? AND month = ?", cid, d.month) + 1;
-		var payload = new LinkedHashMap<String, Object>(Map.of("day", d.day, "target", d.target, "amount", d.amount,
-				"realm", d.realm, "standing", d.standing, "who", d.who));
-		payload.put("reason", d.reason);
-		payload.put("trouble", d.trouble == null ? null : d.trouble.name());
-		payload.put("seen", d.seen.name());
-		payload.put("want", d.want);
-		tx.insert("lore_deed", Map.of("campaign_id", cid, "month", d.month, "seq", seq, "kind", d.kind.name(),
-				"payload_json", Json.write(payload)));
 	}
 
 	/** A deed that moves a realm's standing: work counts once claimed. */

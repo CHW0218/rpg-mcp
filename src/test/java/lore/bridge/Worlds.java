@@ -124,6 +124,22 @@ public final class Worlds {
 		return People.where(w, w.person(person));
 	}
 
+	/** Every word of the names of persons, houses, realms, towns and local people of the world. */
+	public static java.util.Set<String> named(World w) {
+		java.util.Set<String> out = new java.util.TreeSet<>();
+		java.util.stream.Stream
+				.of(w.persons.stream().map(p -> p.name), w.houses.stream().map(h -> h.name()),
+						w.realms.stream().map(r -> r.name), java.util.Arrays.stream(w.provinces).map(p -> p.name),
+						Locals.all(w).stream().map(Locals.Local::name))
+				.flatMap(s -> s).forEach(n -> out.addAll(List.of(n.split(" "))));
+		return out;
+	}
+
+	/** A trouble's foes as its den names them: a feud's two houses, a band and its leader. */
+	public static String foes(World w, int province, lore.strategic.troubles.Trouble t) {
+		return Dens.of(w, w.provinces[province], t).foes();
+	}
+
 	/** The leads of the campaign's world as known at a town, within the road days. */
 	public static List<Map<String, Object>> leads(Database db, long cid, int town, int days) {
 		return db.read(tx -> Leads.of(Knowledge.of(tx, cid, town, World.NONE, null, true), WorldSync.bound(tx, cid),

@@ -282,15 +282,22 @@ class LoreBridgeTest {
 
 	/**
 	 * A month as the player reads it (code design stage 7, one date): before Day 1 "Y… M…", from it
-	 * the engine's date at the month's first minute as "early", "mid" or "late" (days 1-10, 11-20,
-	 * 21 on) of its month.
+	 * the engine's date at the month's middle (day 15 of its 30) as "early", "mid" or "late" (days
+	 * 1-10, 11-20, 21 on) of its month.
 	 */
 	static String month(Engine engine, String campaign, int month) {
+		return day(engine, campaign, month, DAYS_PER_MONTH / 2);
+	}
+
+	/**
+	 * A deed's date: the day of its world month (0 to 29), named as {@link #month} names a month.
+	 */
+	static String day(Engine engine, String campaign, int month, int of) {
 		if (month < HISTORY_MONTHS - 1) {
 			return Chronicle.date(month);
 		}
 		Map<String, Object> d = engine.db().read(tx -> Calendar.forCampaign(tx, Ref.id(campaign, Ref.CAMPAIGN)))
-				.dateOf((month - HISTORY_MONTHS + 1) * (long) DAYS_PER_MONTH * MINUTES_PER_DAY);
+				.dateOf(((month - HISTORY_MONTHS + 1) * (long) DAYS_PER_MONTH + of) * MINUTES_PER_DAY);
 		int day = (int) d.get("day");
 		return (day <= 10 ? "early " : day <= 20 ? "mid " : "late ") + d.get("month_name") + ", year " + d.get("year");
 	}

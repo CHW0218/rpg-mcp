@@ -12,10 +12,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import lore.ground.Ground;
 import lore.ground.Place;
+import lore.strategic.model.Province;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 import lore.strategic.shared.Names;
+import lore.strategic.troubles.Troubles;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Json;
@@ -31,7 +34,12 @@ final class Flesh {
 	static final String UNWRITTEN = "Nothing yet: before this is first shown or speaks, describe it once from its "
 			+ "nature, against no line of it (world:ACT describe).";
 	private static final Pattern WORD = Pattern.compile("[A-Za-z][\\w'-]*");
-	private static final Pattern YEAR = Pattern.compile("\\b(?:[Yy]ear |Y)(\\d+)\\b");
+	/**
+	 * "year 192", "Y192", "after 192" and the like, "第1年", and "192年" (but "5年", five years): the
+	 * play-test's Chinese years were never checked.
+	 */
+	private static final Pattern YEAR = Pattern.compile("(?:\\b[Yy]ear |\\bY|\\b(?:in|after|before|since|until) )"
+			+ "(\\d+)\\b(?! ?(?:days?|weeks?|months?|years?|winters?|summers?)\\b)|(?:第|(?<!\\d)(?=\\d{3}))(\\d+)年");
 	private static final Pattern COUNT = Pattern.compile("\\b(?:\\d+|a hundred|hundreds|a thousand|thousands)"
 			+ " (?:gp|gold|silver|copper|coins?|crowns|marks|men|soldiers|spears|swords|riders|warriors)\\b");
 	private static final Pattern HOLDS = Pattern.compile(
@@ -52,8 +60,11 @@ final class Flesh {
 		}
 	}
 
-	/** Its key in lore_flesh, its name, its fields, and the months of its causes. */
-	private record Subject(String key, String name, Set<Field> fields, List<Integer> causes) {
+	/**
+	 * Its key in lore_flesh, its name, its fields, the months of its causes, and for a person the
+	 * first year they are twelve in (else NONE).
+	 */
+	private record Subject(String key, String name, Set<Field> fields, List<Integer> causes, int twelve) {
 	}
 
 	private Flesh() {
@@ -120,19 +131,23 @@ final class Flesh {
 		int people = IntStream.range(0, WorldTuning.PEOPLES).filter(i -> Names.people(i).equalsIgnoreCase(of))
 				.findFirst().orElse(World.NONE);
 		if (people != World.NONE) {
-			return new Subject("people:" + people, "the " + Names.people(people), Field.PEOPLE, List.of());
+			return new Subject("people:" + people, "the " + Names.people(people), Field.PEOPLE, List.of(), World.NONE);
 		}
 		if (of != null && of.startsWith(Ref.LOCATION + ":")) {
 			Place place = WorldSync.place(tx, cid, w, of);
 			Nature n = place.cause() == World.NONE ? Nature.of(w, w.provinces[place.province()])
 					: Nature.of(w, place, Holds.of(w, place, false).people(), List.of());
-			return new Subject(place.key(), place.name(), Field.PLACE, n.causes());
+			return new Subject(place.key(), place.name(), Field.PLACE, n.causes(), World.NONE);
 		}
 		People.Who who = People.who(tx, cid, w, "of", of, act.role(), act.place());
+		int born = who.local() != null ? w.month - who.local().age() * WorldTuning.MONTHS_PER_YEAR
+				: who.person().birthMonth,
+				twelve = Nature.year(born + Nature.CHILDHOOD_YEARS * WorldTuning.MONTHS_PER_YEAR);
 		return who.local() != null
-				? new Subject(who.local().worldRef(), who.said(w), Field.PERSON, Locals.nature(w, who.local()).causes())
+				? new Subject(who.local().worldRef(), who.said(w), Field.PERSON, Locals.nature(w, who.local()).causes(),
+						twelve)
 				: new Subject("person:" + who.person().id, who.said(w), Field.PERSON,
-						Nature.of(w, who.person()).causes());
+						Nature.of(w, who.person()).causes(), twelve);
 	}
 
 	/**
@@ -149,9 +164,10 @@ final class Flesh {
 		}
 		Set<Integer> years = new TreeSet<>(s.causes.stream().map(Nature::year).toList());
 		for (Matcher y = YEAR.matcher(text); y.find();) {
-			check(years.contains(Integer.parseInt(y.group(1))), f,
-					"names the year '" + y.group(1) + "', which is not the year of anything " + s.name + " rests on: "
-							+ String.join(", ", years.stream().map(String::valueOf).toList()) + ".");
+			int year = Integer.parseInt(y.group(1) != null ? y.group(1) : y.group(2));
+			check(years.contains(year), f, "names the year '" + year + "', which is not the year of anything " + s.name
+					+ " rests on: " + String.join(", ", years.stream().map(String::valueOf).toList()) + ".");
+			check(year >= s.twelve, f, "names the year '" + year + "', before " + s.name + " was twelve.");
 		}
 		refuse(COUNT.matcher(text), 0, f, "': sums of coin and numbers of men are the world's to say.");
 		refuse(HOLDS.matcher(text), 1, f, "': who holds or rules what is the world's to say.");
@@ -172,7 +188,12 @@ final class Flesh {
 		Arrays.stream(w.provinces).forEach(p -> all.add(p.name));
 		IntStream.range(0, WorldTuning.PEOPLES).forEach(i -> all.add(Names.people(i)));
 		Locals.all(w).forEach(l -> all.add(l.name()));
-		return new TreeSet<>(all.stream().flatMap(n -> Stream.of(n.split("[\\s,]+"))).toList());
+		// The names the world's own sentences give: a feud's houses, a band's leader, a place.
+		for (Province p : w.provinces) {
+			Troubles.of(p).forEach(t -> all.add(Dens.of(w, p, t).foes()));
+			Ground.places(w, p.id).forEach(x -> all.add(x.name()));
+		}
+		return new TreeSet<>(all.stream().flatMap(n -> Stream.of(n.split("[^\\p{L}\\p{N}'-]+"))).toList());
 	}
 
 	private static void check(boolean ok, Field f, String why) {

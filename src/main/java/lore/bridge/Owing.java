@@ -25,10 +25,10 @@ final class Owing {
 
 	/** What the payers still owe the band for work reported and short paid, as wants of theirs. */
 	static List<Wants.Want> debts(Tx tx, long cid, World w) {
-		List<Deeds.Deed> deeds = Deeds.rows(tx, cid);
 		List<Wants.Want> out = new ArrayList<>();
 		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.WORK)) {
 			String id = b.worldRef();
+			List<Deeds.Deed> deeds = Binds.deeds(tx, cid, b);
 			long claims = deeds.stream().filter(d -> d.kind() == Deeds.Kind.CLAIM && id.equals(d.want())).count();
 			boolean advanced = deeds.stream().anyMatch(d -> d.kind() == Deeds.Kind.AGREED && id.equals(d.want())
 					&& Bargain.Term.ADVANCE.name().equalsIgnoreCase(d.reason()));
@@ -64,20 +64,20 @@ final class Owing {
 	 */
 	static void broken(Tx tx, long cid, World w, Binds.Bind b) {
 		Leads.Id id = Leads.Id.parse(b.worldRef());
-		Realm r = advancer(w, Deeds.rows(tx, cid), id);
+		Realm r = advancer(w, Binds.deeds(tx, cid, b), id);
 		List<String> rules = Nature.rules(id.holder().temper(w));
 		int cost = rules.contains(Nature.rule(Trait.WRATHFUL)) ? BROKEN_WRATHFUL
 				: rules.contains(Nature.rule(Trait.PATIENT)) ? BROKEN_PATIENT : BROKEN;
 		if (r != null) {
 			WorldStore.act(tx, cid, Deeds.made(tx, cid, w, Deeds.Kind.STANDING, r.id, 0, r.id, -cost,
-					"an advance taken and the work dropped", null).on(b.worldRef()));
+					"an advance taken and the work dropped", null).on(b.worldRef()), b.id());
 		}
 	}
 
 	/** claim on work dropped after an advance: the band pays it back where its holder is. */
 	static Map<String, Object> repay(Tx tx, long cid, World w, int here, Binds.Bind b) {
 		Leads.Id id = Leads.Id.parse(b.worldRef());
-		List<Deeds.Deed> deeds = Deeds.rows(tx, cid);
+		List<Deeds.Deed> deeds = Binds.deeds(tx, cid, b);
 		int gp = Bargain.paid(deeds, id.toString());
 		Realm r = advancer(w, deeds, id);
 		Deeds.check(here == id.province() && r != null, "lead",
@@ -85,7 +85,7 @@ final class Owing {
 		Work.credit(tx, cid, -gp, r.name);
 		Deeds.Deed d = Deeds.made(tx, cid, w, Deeds.Kind.PAY, r.id, gp, r.id, 0, null, null).on(id.toString());
 		int first = w.log.size();
-		WorldStore.act(tx, cid, d);
+		WorldStore.act(tx, cid, d, b.id());
 		WorldSync.months(tx, cid, w, first);
 		Binds.state(tx, b, Work.State.DONE.name());
 		Map<String, Object> m = Traces.changed(w, d, first, Knowledge.regard(Knowledge.learned(tx, cid)));
