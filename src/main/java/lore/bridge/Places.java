@@ -76,7 +76,7 @@ final class Places {
 			return m;
 		}
 		int years = years(w, place);
-		m.put("age", WorldView.Scale.AGE.word(years) + ", " + years + " years");
+		m.put("age", WorldView.Scale.AGE.word(years) + ": made " + Say.ago(w, place.since()));
 		if (!at(tx, cid, place)) {
 			m.put("said_of_it", said(w, place));
 			return m;
@@ -103,6 +103,12 @@ final class Places {
 		WorldView.lines(w, e -> e instanceof Event.Deed d && d.site() == place.cause(), place.since(), 1, true)
 				.forEach(l -> out.add("last gone into: " + l));
 		return out;
+	}
+
+	/** A province's town, whose notes its places and people show (CODE-DESIGN-POLISH 3). */
+	static Optional<Place> town(World w, int province) {
+		return province == World.NONE ? Optional.empty()
+				: Ground.places(w, province).stream().filter(x -> x.kind() == PlaceKind.TOWN).findFirst();
 	}
 
 	/** Whether the party stands at the place or within it. */
@@ -132,7 +138,7 @@ final class Places {
 		IntBinaryOperator way = (a, b) -> Seasons.days(w, a, b) + (w.provinces[b].wild() && b != to ? WILD_DAYS : 0);
 		int[][] roads = Ground.days(w, way);
 		boolean wild = roads[from][to] >= WILD_DAYS;
-		m.put("days", roads[from][to] % WILD_DAYS);
+		m.put("road", Say.road(roads[from][to] % WILD_DAYS));
 		m.put("note", wild ? "through the deep wild: there is no other road" : null);
 		m.values().removeIf(v -> v == null);
 		int at = from;
@@ -141,7 +147,7 @@ final class Places {
 			Province p = w.provinces[next];
 			var leg = new LinkedHashMap<String, Object>();
 			leg.put("province", p.name + (p.wild() ? " (deep wild)" : ""));
-			leg.put("days", Seasons.days(w, at, next));
+			leg.put("road", Say.road(Seasons.days(w, at, next)));
 			leg.put("owner", p.owner == World.NONE ? "no one" : w.realm(p.owner).name);
 			leg.put("state", WorldView.Scale.PROSPERITY.word(p.prosperity) + ", "
 					+ WorldView.Scale.DEVASTATION.word(p.devastation) + ", " + WorldView.Scale.UNREST.word(p.unrest));
@@ -171,7 +177,8 @@ final class Places {
 
 	static List<String> hooks(World w, Map<String, Long> bound, int province, Predicate<Place> emptied) {
 		Province p = w.provinces[province];
-		List<String> out = new ArrayList<>(troubles(w, bound, p));
+		// A den's place and numbers are its holder's to tell, not the road's (POLISH 3).
+		List<String> out = new ArrayList<>(Troubles.of(p).stream().map(t -> began(w, p, t, false)).toList());
 		out.addAll(Ground.bands(w, province).stream().filter(b -> !b.doing().equals("garrison")).map(b -> band(w, b))
 				.toList());
 		if (p.siege != null) {
@@ -223,7 +230,7 @@ final class Places {
 	static List<String> roads(World w, int id) {
 		return Ground.routes(w).stream().filter(r -> r.from() == id || r.to() == id).map(r -> {
 			Province n = w.provinces[r.from() == id ? r.to() : r.from()];
-			return n.name + " (" + WorldView.ownerName(w, n) + "), " + Seasons.days(w, r.from(), r.to()) + " days";
+			return n.name + " (" + WorldView.ownerName(w, n) + "), " + Say.road(Seasons.days(w, r.from(), r.to()));
 		}).toList();
 	}
 
@@ -236,11 +243,14 @@ final class Places {
 	 * (code design stage 7, A3; people, section 3).
 	 */
 	static List<String> troubles(World w, Map<String, Long> bound, Province p) {
-		return Troubles.of(p).stream().map(t -> {
-			String began = ChronicleText.of(w, new Event.TroubleBegan(t.since(), p.id, t.kind(), t.severity()));
-			return began.substring(0, began.length() - 1) + " in " + Dates.month(w, t.since()) + " ("
-					+ WorldView.Scale.SEVERITY.word(t.severity()) + "): " + Dens.of(w, p, t).said(w, bound) + ".";
-		}).toList();
+		return Troubles.of(p).stream().map(t -> began(w, p, t, true) + ": " + Dens.of(w, p, t).said(w, bound) + ".")
+				.toList();
+	}
+
+	private static String began(World w, Province p, Trouble t, boolean open) {
+		String began = ChronicleText.of(w, new Event.TroubleBegan(t.since(), p.id, t.kind(), t.severity()));
+		return began.substring(0, began.length() - 1) + " in " + Dates.month(w, t.since()) + " ("
+				+ WorldView.Scale.SEVERITY.word(t.severity()) + ")" + (open ? "" : ".");
 	}
 
 	/**

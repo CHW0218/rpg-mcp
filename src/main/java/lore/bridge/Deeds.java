@@ -61,7 +61,7 @@ final class Deeds {
 
 		/** Logged in the chronicle: what moves things or people, a broken word and a lie. */
 		boolean logged() {
-			return switch (kind) {
+			return Redress.HOW.equals(how) || switch (kind) {
 			case GIVE, TAKE, HARM -> true;
 			case PROMISE -> Promises.Term.BREAK.word().equals(how);
 			case TELL -> what.startsWith(Noun.LIE);

@@ -123,7 +123,7 @@ final class Panel {
 			return m;
 		}
 		m.put("nature", nature);
-		m.put("written", Flesh.written(tx, cid, mind.key, mind.people));
+		m.put("written", Flesh.written(tx, cid, w, mind.key, mind.people, mind.place));
 		m.put("wants",
 				k == null
 						? List.of() : Stream
@@ -224,7 +224,7 @@ final class Panel {
 	private static Map<String, Object> who(String name, int age, String office, String house, Realm realm) {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("name", name);
-		m.put("age", age);
+		m.put("age", Say.count(age, "year") + " old");
 		m.put("office", office);
 		m.put("house", house);
 		m.put("realm", realm == null ? null : WorldView.realmName(realm));
@@ -272,7 +272,7 @@ final class Panel {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("name", l.name());
 		m.put("known_as", l.byname(w));
-		m.put("age", l.age());
+		m.put("age", Say.count(l.age(), "year") + " old");
 		m.put("pronoun", l.she() ? "she" : "he");
 		m.put("people", Names.people(l.people()));
 		m.put("office", l.office(w));
@@ -282,7 +282,7 @@ final class Panel {
 		} else {
 			m.put("answers_to", answersTo(w, l));
 		}
-		m.put("in_office", Locals.years(w, l) == 1 ? "a year" : Locals.years(w, l) + " years");
+		m.put("in_office", "for " + (Locals.years(w, l) == 1 ? "a year" : Say.count(Locals.years(w, l), "year")));
 		m.put("nature", nature.view());
 		return m;
 	}

@@ -11,6 +11,24 @@ public final class Worlds {
 	private Worlds() {
 	}
 
+	/** A month as a view names it. */
+	public static String month(World w, int month) {
+		return Dates.month(w, month);
+	}
+
+	/** The state as last built for the campaign. */
+	public static Map<String, Object> now(long cid) {
+		return Now.BUILT.get(cid).now();
+	}
+
+	/** The realm's regard for the band as known at its court, as a figure. */
+	public static int standing(Database db, long cid, String realm) {
+		return db.read(tx -> {
+			lore.strategic.model.Realm r = Deeds.realm(WorldStore.world(tx, cid), realm);
+			return Knowledge.regard(Knowledge.learned(Far.known(tx, cid, r.capital))).getOrDefault(r.id, 0);
+		});
+	}
+
 	public static World world(Database db, long cid) {
 		return db.read(tx -> WorldStore.world(tx, cid));
 	}
@@ -162,7 +180,7 @@ public final class Worlds {
 	/** The leads of the campaign's world as known at a town, within the road days. */
 	public static List<Map<String, Object>> leads(Database db, long cid, int town, int days) {
 		return db.read(tx -> Leads.of(Knowledge.of(tx, cid, town, World.NONE, null, true), WorldSync.bound(tx, cid),
-				days, Work.swords(tx, cid)));
+				days, Work.swords(tx, cid), Binds.met(tx, cid)));
 	}
 
 	/** Whether the realm's treasury is thin, as what a want gives reads it. */

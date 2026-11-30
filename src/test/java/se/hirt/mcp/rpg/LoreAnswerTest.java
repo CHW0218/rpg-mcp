@@ -278,10 +278,12 @@ class LoreAnswerTest {
 		return tools(engine);
 	}
 
+	/** The state as last sent whole: a result where nothing changed carries one line (POLISH 3). */
 	static Map<?, ?> now(ToolResponse response) {
 		ok(response);
-		return (Map<?, ?>) ((Map<?, ?>) Json.readMap(((TextContent) response.firstContent()).text()).get("meta"))
-				.get("now");
+		Map<?, ?> meta = (Map<?, ?>) Json.readMap(((TextContent) response.firstContent()).text()).get("meta");
+		return meta.get("now") instanceof Map<?, ?> now ? now
+				: meta.get("now") == null ? null : Worlds.now(Ref.id((String) meta.get("campaign"), Ref.CAMPAIGN));
 	}
 
 	static String error(ToolResponse response) {

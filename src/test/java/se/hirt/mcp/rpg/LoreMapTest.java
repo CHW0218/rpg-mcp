@@ -63,7 +63,10 @@ class LoreMapTest {
 			List<String> written = engine.db().read(tx -> tx.query(
 					"SELECT l.description FROM location l JOIN lore_place p ON p.location_id = l.id WHERE p.campaign_id = ?",
 					cid).stream().map(r -> String.valueOf(r.str("description"))).toList());
-			assertTrue(written.stream().anyMatch(d -> d.contains("), made Y")), written::toString);
+			assertTrue(
+					written.stream().anyMatch(
+							d -> d.contains("), made ") && d.contains(" of the year ") && !d.contains(" ago")),
+					written::toString);
 			assertTrue(written.stream().noneMatch(d -> d.toLowerCase().matches(".*\\btier\\b.*")), written::toString);
 			assertEquals(List.of("hills"),
 					engine.db().read(tx -> tx.get("location", place(engine, cid, "p" + hills.id)).list("tags_json")));
@@ -88,7 +91,7 @@ class LoreMapTest {
 		try (Engine engine = engine(tempDb("lore-road"))) {
 			String campaign = at(engine, found, p);
 			String line = began.substring(0, began.length() - 1) + " in " + month(engine, campaign, t.since()) + " ("
-					+ SEVERITY.get(Math.min(t.severity(), SEVERITY.size()) - 1) + "): ";
+					+ SEVERITY.get(Math.min(t.severity(), SEVERITY.size()) - 1) + ").";
 			new TravelJourneyService(engine.db(), engine.roller()).defineRisk(op(), campaign, "DEFAULT",
 					map("frequency_seconds", 14400, "chance_percent", 0, "authored_at_fraction", .5));
 			Map<String, Object> trip = move(engine, campaign,

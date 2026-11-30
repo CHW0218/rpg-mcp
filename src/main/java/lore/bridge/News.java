@@ -6,11 +6,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.World;
 import lore.strategic.troubles.Troubles;
 import se.hirt.mcp.rpg.persistence.Tx;
+import se.hirt.mcp.rpg.protocol.Ref;
 
 /**
  * What reaches the party (code design stage 8, section 6) and the lines a clock advance tells (code
@@ -20,6 +22,8 @@ final class News {
 	static final int NEWS_ITEMS = 8;
 	/** A clock advance's consequences tell at most this many lines. */
 	static final int ADVANCE_LINES = 8;
+	/** News from this many days of road or fewer is near. */
+	static final int NEAR_DAYS = 4;
 
 	private News() {
 	}
@@ -32,10 +36,6 @@ final class News {
 	static List<String> advance(Tx tx, long cid, World w, long fromMinutes, long toMinutes, int firstEvent) {
 		List<String> lines = new ArrayList<>(
 				firstEvent != Integer.MAX_VALUE ? overtaken(tx, cid, w, firstEvent) : List.of());
-		int here = WorldSync.here(tx, cid);
-		if (here != World.NONE) {
-			lines.addAll(heard(tx, cid, fromMinutes, toMinutes));
-		}
 		lines.addAll(Follow.run(tx, cid, w));
 		return capped(lines, ADVANCE_LINES);
 	}
@@ -49,6 +49,22 @@ final class News {
 		return k.arrived(from, to).stream().filter(n -> WorldView.shown(k.w().log.events().get(n.event())))
 				.sorted(Comparator.comparing(n -> k.w().log.events().get(n.event()).minor())).map(Knowledge.Known::line)
 				.toList();
+	}
+
+	/** What reached the band from then to now (POLISH 3): of those met, from near, from afar. */
+	static Bridge.Learned learned(Tx tx, long cid, long from, long to) {
+		Knowledge k = Knowledge.party(tx, cid);
+		List<String> met = Stream.of(Binds.Kind.LOCAL, Binds.Kind.PERSON)
+				.flatMap(kind -> Binds.all(tx, cid, kind).stream())
+				.map(b -> tx.get("character", Ref.id(b.engineRef(), Ref.CHARACTER)).str("name")).toList();
+		List<String> people = new ArrayList<>(), near = new ArrayList<>(), far = new ArrayList<>();
+		List<String> came = Redress.came(tx, cid, from, to);
+		for (Knowledge.Known n : k.arrived(from, to)) {
+			if (WorldView.shown(k.w().log.events().get(n.event())) && came.stream().noneMatch(n.line()::endsWith)) {
+				(met.stream().anyMatch(n.line()::contains) ? people : n.road() <= NEAR_DAYS ? near : far).add(n.line());
+			}
+		}
+		return new Bridge.Learned(came, people, near, far);
 	}
 
 	/**
@@ -98,7 +114,7 @@ final class News {
 				.sorted(Comparator.comparingLong(Knowledge.Known::arrival).reversed()).limit(limit).map(n -> {
 					var m = new LinkedHashMap<String, Object>();
 					m.put("text", n.line());
-					m.put("days_ago", (k.minute() - n.arrival()) / WorldStore.MINUTES_PER_DAY);
+					m.put("heard", Say.count((k.minute() - n.arrival()) / WorldStore.MINUTES_PER_DAY, "day") + " ago");
 					return (Map<String, Object>) m;
 				}).toList();
 	}

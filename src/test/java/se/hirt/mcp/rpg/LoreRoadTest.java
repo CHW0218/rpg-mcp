@@ -77,8 +77,11 @@ class LoreRoadTest {
 			Map<String, Object> refused = engine.inventory().trade(op(), a.campaign(), pc, "BUY", "Longsword", null, 1,
 					smith, "1 gp", "haggled");
 			Map<?, ?> check = (Map<?, ?>) consent(refused).get("check");
-			assertEquals(List.of("no", List.of(1), 15, false), List.of(consent(refused).get("answer"),
-					check.get("dice"), check.get("difficulty"), check.get("success")), refused::toString);
+			// The die and what it was against, said so (CODE-DESIGN-POLISH 3).
+			assertEquals(List.of("no", true, true, false),
+					List.of(consent(refused).get("answer"), ((String) check.get("rolled")).startsWith("[1] on the die"),
+							((String) check.get("rolled")).contains(" against 15"), check.get("success")),
+					refused::toString);
 			engine.sessions().advanceTime(op(), a.campaign(), MINUTES_PER_DAY, "a day");
 			a.dice().queue(20);
 			Map<String, Object> bought = engine.inventory().trade(op(), a.campaign(), pc, "BUY", "Longsword", null, 1,
@@ -137,12 +140,13 @@ class LoreRoadTest {
 			a.dice().queue(1);
 			Map<String, Object> doubted = act(engine, a.campaign(),
 					Map.of("deed", "tell", "to", "reeve", "what", "the band is the king's own", "truth", false));
-			assertEquals(List.of("said, and believed", "yes", List.of(20), "Deception"),
+			assertEquals(List.of("said, and believed", "yes", true, "Deception"),
 					List.of(believed.get("did"), consent(believed).get("answer"),
-							((Map<?, ?>) consent(believed).get("check")).get("dice"),
+							((String) ((Map<?, ?>) consent(believed).get("check")).get("rolled")).startsWith("[20] "),
 							((Map<?, ?>) consent(believed).get("check")).get("skill")));
-			assertEquals(List.of("nothing came of it", "no", List.of(1)), List.of(doubted.get("did"),
-					consent(doubted).get("answer"), ((Map<?, ?>) consent(doubted).get("check")).get("dice")));
+			assertEquals(List.of("nothing came of it", "no", true),
+					List.of(doubted.get("did"), consent(doubted).get("answer"),
+							((String) ((Map<?, ?>) consent(doubted).get("check")).get("rolled")).startsWith("[1] ")));
 			String done = lines(act(engine, a.campaign(),
 					Map.of("deed", "harm", "to", LoreBindTest.Found.IT.it().town().name, "amount", 1, "seen", false))
 					.get("events")).getFirst();
@@ -216,8 +220,8 @@ class LoreRoadTest {
 			advanceMonths(engine, campaign, found.months());
 			LoreBargainTest.rich(engine, campaign);
 			String wall = "arms:p" + town.id + ":wall";
-			Object posted = leads(engine, campaign, 0).stream().filter(l -> wall.equals(l.get("id"))).findFirst()
-					.orElseThrow().get("pay");
+			int posted = n(leads(engine, campaign, 0).stream().filter(l -> wall.equals(l.get("id"))).findFirst()
+					.orElseThrow().get("pay"));
 			Map<String, Object> asked = act(engine, campaign,
 					Map.of("deed", "promise", "to", "captain", "what", wall, "terms", "rate", "coin", posted + " gp"));
 			assertFalse(String.valueOf(consent(asked).get("worsens")).contains("in place of"), asked::toString);

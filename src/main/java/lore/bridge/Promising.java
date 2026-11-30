@@ -91,8 +91,10 @@ final class Promising {
 				.map(d -> (String) se.hirt.mcp.rpg.session.Calendar.forCampaign(c.tx(), c.cid())
 						.dateOf(WorldStore.minute(d.month(), d.day() + 1)).get("display"))
 				.findFirst().orElse(null);
+		long tomorrow = (now / WorldStore.MINUTES_PER_DAY + 1) * WorldStore.MINUTES_PER_DAY;
 		return Consent.urge(c.tx(), c.cid(), c.rules(), c.roller(), g, judged, skill, Kernel.intelligence(c, who),
-				barred);
+				barred,
+				(String) se.hirt.mcp.rpg.session.Calendar.forCampaign(c.tx(), c.cid()).dateOf(tomorrow).get("display"));
 	}
 
 	/** A no, or only the grounds: what they would be willing for; a failed check is remembered. */

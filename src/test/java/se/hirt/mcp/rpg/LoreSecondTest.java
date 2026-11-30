@@ -95,7 +95,9 @@ class LoreSecondTest {
 			int s = k.bandits().severity();
 			Map<?, ?> lead = trouble(engine, campaign, k.town());
 			Map<?, ?> den = (Map<?, ?>) lead.get("den");
-			assertEquals(List.of("bandits", List.of(4, 8, 14).get(s - 1), "srd5e:creature/bandit", 15 * s * s + " gp"),
+			assertEquals(
+					List.of("bandits", List.of(4, 8, 14).get(s - 1) + " bandits", "srd5e:creature/bandit",
+							15 * s * s + " gp"),
 					List.of(den.get("what"), den.get("how_many"), den.get("stat_block"), den.get("holds")));
 			Map<?, ?> unseen = (Map<?, ?>) den.get("unseen");
 			assertTrue(((String) unseen.get("led_by")).endsWith(" (srd5e:creature/bandit-captain)"), den.toString());
@@ -108,7 +110,7 @@ class LoreSecondTest {
 			String captain = ((String) unseen.get("led_by")).substring(0,
 					((String) unseen.get("led_by")).indexOf(" ("));
 			go(engine, campaign, ref(engine, campaign, site.key()));
-			assertEquals(den.get("how_many") + " bandits under " + captain + ", denning here",
+			assertEquals(den.get("how_many") + " under " + captain + ", denning here",
 					view(engine, campaign, Map.of("of", "place", "ref", ref(engine, campaign, site.key())))
 							.get("in_it"));
 			assertEquals(lead, trouble(engine, campaign, k.town()));

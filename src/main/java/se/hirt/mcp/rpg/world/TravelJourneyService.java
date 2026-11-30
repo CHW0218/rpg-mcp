@@ -991,8 +991,11 @@ public final class TravelJourneyService {
 					.orElse(Map.of("from", to, "to", to));
 			hooks.addAll(lore.bridge.Bridge.road(tx, cid, Ref.id(leg.get("from").toString(), Ref.LOCATION),
 					Ref.id(leg.get("to").toString(), Ref.LOCATION)));
-			// In a world, the engine's own terrain risk stops a journey only for something to tell (stage 7, B1).
-			if (hooks.isEmpty() && String.valueOf(policy.get("_scope_ref")).startsWith("TERRAIN:")
+			// In a world, the engine's own terrain risk stops a journey only for something to tell (stage 7, B1),
+			// and once: what the band passed on this journey needs no second decision (Lore POLISH 3).
+			boolean passed = tx.query("SELECT outcome_json FROM travel_check WHERE journey_id=?", journey.id()).stream()
+					.anyMatch(r -> hooks.equals(r.map("outcome_json").get("hooks")));
+			if ((hooks.isEmpty() || passed) && String.valueOf(policy.get("_scope_ref")).startsWith("TERRAIN:")
 					&& lore.bridge.Bridge.context(tx, cid).isPresent())
 				return Map.of("encounter", false, "at_seconds", Math.min(total, block + frequency));
 			result.put("hooks", hooks);

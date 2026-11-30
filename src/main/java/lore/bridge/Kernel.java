@@ -101,7 +101,10 @@ final class Kernel {
 		Realm r = deeds.length == 0 ? null : w.realm(deeds[0].realm());
 		if (r != null) {
 			m.put("standing",
-					r.name + ": " + Knowledge.regard(Knowledge.learned(c.tx(), c.cid())).getOrDefault(r.id, 0));
+					r.name + " is "
+							+ WorldView.Scale.REGARD
+									.word(Knowledge.regard(Knowledge.learned(c.tx(), c.cid())).getOrDefault(r.id, 0))
+							+ " to the band");
 		}
 		m.values().removeIf(v -> v instanceof List<?> l && l.isEmpty());
 		return m;

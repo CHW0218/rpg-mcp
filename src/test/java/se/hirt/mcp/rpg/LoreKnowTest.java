@@ -79,8 +79,8 @@ class LoreKnowTest {
 			assertTrue(about(engine, campaign,
 					Map.of("of", "person", "role", "innkeeper", "place", w.provinces[other].name), r.name).stream()
 					.noneMatch(l -> l.contains("treasury")));
-			assertTrue(
-					about(engine, campaign, Map.of("of", "person", "role", "reeve"), r.name, claimed).contains(claim));
+			assertTrue(about(engine, campaign, Map.of("of", "person", "role", "reeve"), r.name, claimed)
+					.contains("told: " + line(engine, campaign, w, w.log.events().get(found.it()[1]))));
 
 			// No forgetting (test 3): an open event of three years ago and more is not in talk, which shows the last
 			// two years, and is reached by about from its year; about's cut is said (test 7).
@@ -125,7 +125,7 @@ class LoreKnowTest {
 					capital::toString);
 			assertTrue(here.stream().noneMatch(l -> l.contains("Solo"))
 					&& capital.stream().noneMatch(l -> l.contains("Solo")));
-			assertEquals(0, view(engine, campaign, Map.of("of", "realm", "ref", r.name)).get("standing"));
+			assertEquals(0, Worlds.standing(engine.db(), Ref.id(campaign, Ref.CAMPAIGN), r.name));
 		}
 	}
 
@@ -141,9 +141,10 @@ class LoreKnowTest {
 			long clock = clock(engine, campaign);
 			long arrival = clock - clock % MINUTES_PER_DAY + found.it()[2] * (long) MINUTES_PER_DAY;
 			advanceTo(engine, campaign, arrival - MINUTES_PER_DAY);
-			assertEquals(0, view(engine, campaign, realm).get("standing"));
+			assertEquals(0, Worlds.standing(engine.db(), Ref.id(campaign, Ref.CAMPAIGN), (String) realm.get("ref")));
 			advanceTo(engine, campaign, arrival + MINUTES_PER_DAY);
-			assertEquals(wronged, view(engine, campaign, realm).get("standing"));
+			assertEquals(wronged,
+					Worlds.standing(engine.db(), Ref.id(campaign, Ref.CAMPAIGN), (String) realm.get("ref")));
 			assertARebuildMatches(engine, campaign);
 		}
 		try (Engine engine = engine(tempDb("lore-know-tell"))) {
@@ -156,7 +157,8 @@ class LoreKnowTest {
 			assertTrue(about(engine, campaign, Map.of("of", "person", "role", "reeve"), w.provinces[found.it()[1]].name)
 					// A deed told is dated by its own day.
 					.contains("told: " + deed));
-			assertEquals(wronged, view(engine, campaign, realm).get("standing"));
+			assertEquals(wronged,
+					Worlds.standing(engine.db(), Ref.id(campaign, Ref.CAMPAIGN), (String) realm.get("ref")));
 			assertARebuildMatches(engine, campaign);
 		}
 	}

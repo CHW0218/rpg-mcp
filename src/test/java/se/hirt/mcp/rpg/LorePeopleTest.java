@@ -130,7 +130,7 @@ class LorePeopleTest {
 			Map<?, ?> owed = ((List<?>) view(engine, campaign, Map.of("of", "person", "who", hand.name())).get("wants"))
 					.stream().map(x -> (Map<?, ?>) x).filter(x -> "claim".equals(x.get("ends_by"))).findFirst()
 					.orElseThrow();
-			assertEquals((int) (limit * hand.asks() / GP), owed.get("pay"));
+			assertEquals((int) (limit * hand.asks() / GP), n(owed.get("pay")));
 		}
 	}
 
@@ -220,7 +220,7 @@ class LorePeopleTest {
 			advanceMonths(engine, campaign, risen.months());
 			Map<?, ?> go = answer(engine, campaign, w.realm(risen.it()[1]).name);
 			kinds.add((String) go.get("answer"));
-			assertEquals(Worlds.roads(w)[risen.it()[0]][province(w, (String) go.get("to"))], go.get("days"));
+			assertEquals(Worlds.roads(w)[risen.it()[0]][province(w, (String) go.get("to"))], n(go.get("road")));
 		}
 		assertEquals(List.of("hearsay", "dead", "none", "go"), kinds);
 	}
@@ -347,7 +347,7 @@ class LorePeopleTest {
 					Map.of("of", "road", "ref", wild.world().provinces[wild.it()[1]].name));
 			List<?> legs = (List<?>) road.get("legs");
 			assertEquals(road.containsKey("note"), Json.write(legs).contains("(deep wild)"));
-			assertEquals(road.get("days"), legs.stream().mapToInt(l -> (Integer) ((Map<?, ?>) l).get("days")).sum());
+			assertEquals(n(road.get("road")), legs.stream().mapToInt(l -> n(((Map<?, ?>) l).get("road"))).sum());
 		}
 	}
 

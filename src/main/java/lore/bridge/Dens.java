@@ -75,7 +75,7 @@ final class Dens {
 			var m = new LinkedHashMap<String, Object>();
 			m.put("where", where(w, bound));
 			m.put("what", what);
-			m.put("how_many", count == 0 ? null : count);
+			m.put("how_many", count == 0 ? null : count + " " + what);
 			m.put("stat_block", block);
 			m.put("holds", holds == 0 ? "nothing" : holds + " gp");
 			m.put("unseen", leader == null ? null

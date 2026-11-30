@@ -144,7 +144,8 @@ public final class Titles {
 		}
 		case Event.SiegeWon x -> new Name("the ",
 				(x.sacked() ? "Sack of " : group.size() >= GROUP_NAMED ? "Struggle for " : "Fall of ") + place(w, x));
-		case PowerEvents.Raided x -> new Name("the ", "Burning of " + place(w, x));
+		// Counted by the beast that burned it: "the Third Burning" was read as three by one (POLISH 3).
+		case PowerEvents.Raided x -> new Name(w.powers.get(x.power()).name + "'s ", "Burning of " + place(w, x));
 		case PowerEvents.Hunted x -> new Name("the ", "Hunt for " + w.powers.get(x.power()).name);
 		case PowerEvents.Slain x -> new Name("the ", "Death of " + w.powers.get(x.power()).name);
 		default -> throw new IllegalStateException(log.get(at).toString());

@@ -59,7 +59,7 @@ final class Far {
 		}
 		m.put("known", known);
 		m.put("events", last(k.naming(e -> e.namedRealms().contains(r.id)), WorldView.REALM_EVENTS));
-		m.put("standing", standing);
+		m.put("standing", WorldView.Scale.REGARD.word(standing) + " to the band");
 		return answered(k, m, Answer.Of.realm(w, r));
 	}
 

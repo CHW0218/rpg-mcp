@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import lore.bridge.Worlds;
 import lore.ground.Ground;
 import lore.ground.Place;
 import lore.strategic.Simulation;
@@ -17,7 +18,6 @@ import lore.strategic.kernel.Schedule;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.World;
-import lore.strategic.report.Chronicle;
 import lore.strategic.report.ChronicleText;
 import org.junit.jupiter.api.Test;
 import se.hirt.mcp.rpg.persistence.Row;
@@ -247,6 +247,20 @@ class LoreBridgeTest {
 		return view;
 	}
 
+	/**
+	 * The figure a view says in words (CODE-DESIGN-POLISH 3): "132 gp", "2 of 5", "a day's road",
+	 * "here".
+	 */
+	static int n(Object said) {
+		String s = String.valueOf(said);
+		return s.equals("here") ? 0 : s.startsWith("a ") ? 1 : Integer.parseInt(s.split(" ")[0].replace(",", ""));
+	}
+
+	/** Road days as a view says them. */
+	static String road(int days) {
+		return days == 0 ? "here" : days == 1 ? "a day's road" : days + " days' road";
+	}
+
 	static WorldTools tools(Engine engine) {
 		WorldTools tools = new WorldTools();
 		tools.engine = engine;
@@ -293,7 +307,7 @@ class LoreBridgeTest {
 	 */
 	static String day(Engine engine, String campaign, int month, int of) {
 		if (month < HISTORY_MONTHS - 1) {
-			return Chronicle.date(month);
+			return Worlds.month(Worlds.world(engine.db(), Ref.id(campaign, Ref.CAMPAIGN)), month);
 		}
 		Map<String, Object> d = engine.db().read(tx -> Calendar.forCampaign(tx, Ref.id(campaign, Ref.CAMPAIGN)))
 				.dateOf(((month - HISTORY_MONTHS + 1) * (long) DAYS_PER_MONTH + of) * MINUTES_PER_DAY);

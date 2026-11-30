@@ -68,12 +68,12 @@ final class Wants {
 			m.put("holder", holder.words(w));
 			m.put("kind", kind.name().toLowerCase());
 			m.put("about", about);
-			m.put("weight", weight);
+			m.put("weight", weight + " of " + MAX_WEIGHT);
 			m.put("cause", cause);
 			m.put("ends_by",
 					end == End.BARGAIN ? "promise service or leave to " + holder.words(w) + ", naming this want"
 							: end.name().toLowerCase());
-			m.put("pay", gp == 0 ? null : gp);
+			m.put("pay", gp == 0 ? null : Money.format(gp * Money.GP) + (end.daily() ? " a sword a day" : ""));
 			m.put("paid", gp == 0 ? null : Promises.terms(end.daily(), gp * Money.GP, from, holder.words(w), swords));
 			m.put("from", gp == 0 ? null : from);
 			m.put("if_unmet", ifUnmet);

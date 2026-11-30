@@ -27,15 +27,13 @@ public final class Bridge {
 	private static final List<String> DRIFT = List
 			.of("The world was saved under other rules and no longer matches its log hash.");
 
-	/**
-	 * The params of world:ACT (kernel A2, B3): one shape for every deed; {@code coin} in copper.
-	 */
+	/** The params of world:ACT (kernel A2, B3), one shape for every deed; coin in copper. */
 	public record Act(String deed, String to, String what, Long coin, Integer amount, String terms, Integer share,
 			Integer weeks, Integer days, String by, Boolean seen, String knownAs, String how, Boolean truth,
-			String judged, String skill, String role, String place, String of, Written written) {
+			String judged, String skill, String role, String place, String of, String topic, String text) {
 		static Act of(String deed, String to, String how) {
 			return new Act(deed, to, null, null, null, null, null, null, null, null, null, null, how, null, null, null,
-					null, null, null, null);
+					null, null, null, null, null);
 		}
 	}
 
@@ -75,10 +73,7 @@ public final class Bridge {
 		return WorldStore.world(tx, cid) != null && !adventure.containsKey("world_map");
 	}
 
-	/**
-	 * Publishes the world's region map (code design stage 4b, section 4). A map the engine refuses
-	 * stays a draft for the game master's review; setup still commits.
-	 */
+	/** Publishes the world's region map (stage 4b, section 4); one refused stays a draft. */
 	public static Map<String, Object> worldMap(Tx tx, RulesData rules, long cid) {
 		Row campaign = tx.get("campaign", cid);
 		var adventure = new LinkedHashMap<>(campaign.map("adventure_json"));
@@ -103,19 +98,12 @@ public final class Bridge {
 		return Places.hooks(tx, cid, fromLocationId, toLocationId);
 	}
 
-	/**
-	 * Once a world exists, the opening must be one of its towns or name where it lies, and the
-	 * world's factions, events, places and map are its own (code design stage 5a, section 6).
-	 */
+	/** With a world, the opening is one of its towns (code design stage 5a, section 6). */
 	public static List<Violation> setupViolations(Tx tx, long cid, Map<String, Object> adventure) {
 		return Binds.setupViolations(WorldStore.world(tx, cid), adventure);
 	}
 
-	/**
-	 * Refuses what the world decides in a campaign whose world was generated before commit: a
-	 * faction or world event of the game master's, a new region or settlement, a character named as
-	 * a living person of the world (code design stage 5a, sections 3 and 6).
-	 */
+	/** Refuses the game master what the world decides (code design stage 5a, sections 3 and 6). */
 	public static void refuse(Tx tx, long cid, String narrativeKind, String locationKind, String characterName) {
 		Binds.refuse(tx, cid, narrativeKind, locationKind, characterName);
 	}
@@ -142,9 +130,7 @@ public final class Bridge {
 		Moves.joined(tx, cid, character, state);
 	}
 
-	/**
-	 * A grant to the party (or an override's, source OVERRIDE): refused unless what holds it pays.
-	 */
+	/** A grant to the party (or an override's): refused unless what holds it pays. */
 	public static void onGrant(Tx tx, long cid, String source, String name, long cp, String reason) {
 		Moves.granted(tx, cid, source, name, cp, reason);
 	}
@@ -179,10 +165,7 @@ public final class Bridge {
 		return WorldView.director(tx, cid);
 	}
 
-	/**
-	 * Runs inside every clock advance, so it returns at once within a day: the months crossed run,
-	 * then what the party learns of them (code design stage 5a, section 5).
-	 */
+	/** In every clock advance; at once within a day (code design stage 5a, section 5). */
 	public static List<String> onClockAdvance(Tx tx, long cid, long fromMinutes, long toMinutes) {
 		if (fromMinutes / WorldStore.MINUTES_PER_DAY == toMinutes / WorldStore.MINUTES_PER_DAY
 				|| WorldStore.world(tx, cid) == null) {
@@ -193,8 +176,27 @@ public final class Bridge {
 		return News.advance(tx, cid, WorldStore.world(tx, cid), fromMinutes, toMinutes, first);
 	}
 
+	/** What a stride or journey brought the band (POLISH 3, 4); empty outside the world. */
+	public record Learned(List<String> came, List<String> people, List<String> near, List<String> far) {
+	}
+
+	public static Optional<Learned> learned(Tx tx, long cid, long fromMinutes, long toMinutes) {
+		return WorldStore.world(tx, cid) == null || WorldSync.here(tx, cid) == World.NONE ? Optional.empty()
+				: Optional.of(News.learned(tx, cid, fromMinutes, toMinutes));
+	}
+
+	/** The second by {@code target} at which one acts on a grievance, or null (POLISH 4). */
+	public static Long nextComing(Tx tx, long cid, long target) {
+		return Redress.next(tx, cid, target);
+	}
+
+	/** The deeds on grievances due by {@code seconds}; one that comes to the band interrupts. */
+	public static List<Map<String, Object>> comings(Tx tx, long cid, long seconds) {
+		return Redress.due(tx, cid, seconds / 60);
+	}
+
 	/** The state every tool result carries; empty outside the world (stage 6, section 1). */
-	public static Optional<Map<String, Object>> now(Tx tx, long cid) {
+	public static Optional<Object> now(Tx tx, long cid) {
 		return Now.of(tx, cid);
 	}
 
@@ -243,10 +245,7 @@ public final class Bridge {
 		});
 	}
 
-	/**
-	 * {@code role}, {@code place}, {@code who}: WHO, MARKET, PERSON; {@code about}, {@code since}:
-	 * PERSON.
-	 */
+	/** role, place, who: WHO, MARKET and PERSON; about, since: PERSON. */
 	public static Map<String, Object> view(
 		Database db, String campaignRef, String of, String ref, Integer days, String role, String place, String who,
 		String about, Integer since) {
@@ -261,14 +260,14 @@ public final class Bridge {
 			case "PLACE" -> {
 				Place at = WorldSync.place(tx, cid, w, ref);
 				Map<String, Object> view = Places.place(tx, cid, w, at);
-				view.put("written", Flesh.written(tx, cid, at.key(), World.NONE));
+				view.put("written", Flesh.written(tx, cid, w, at.key(), World.NONE, at.province()));
 				yield view;
 			}
 			case "AUDIT" -> new LinkedHashMap<>(Map.of("unmatched", Binds.audit(tx, cid, w, here)));
 			case "ROAD" -> Places.road(w, bound, WorldSync.require(here, "The party's province"),
 					WorldSync.province(tx, cid, w, ref));
 			case "LEADS" -> new LinkedHashMap<>(Map.of("leads", Leads.of(Knowledge.party(tx, cid), bound,
-					days == null ? Leads.DEFAULT_DAYS : days, Work.swords(tx, cid))));
+					days == null ? Leads.DEFAULT_DAYS : days, Work.swords(tx, cid), Binds.met(tx, cid))));
 			case "MAP" -> Far.map(Far.known(tx, cid, w.landed().getFirst().capital));
 			case "REALM" -> Far.realm(Far.known(tx, cid, Deeds.realm(w, ref).capital), Deeds.realm(w, ref));
 			case "PROVINCE" -> Far.province(Knowledge.party(tx, cid), bound, WorldSync.province(tx, cid, w, ref));

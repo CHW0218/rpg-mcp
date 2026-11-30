@@ -135,7 +135,7 @@ class LoreRenownTest {
 					List.of("bring", 2,
 							Character.toUpperCase(name.charAt(0)) + name.substring(1) + " lies in the "
 									+ relic.site().name() + "."),
-					List.of(want.get("ends_by"), want.get("weight"), want.get("cause")));
+					List.of(want.get("ends_by"), n(want.get("weight")), want.get("cause")));
 			assertEquals("strangers", view(engine, campaign, panel).get("calls_you"));
 
 			go(engine, campaign, (String) site.get("ref"));
@@ -143,7 +143,7 @@ class LoreRenownTest {
 			go(engine, campaign, ref(engine, campaign, "p" + home.id + "/town"));
 			long purse = LoreBindTest.purse(engine, campaign);
 			Map<String, Object> sale = act(engine, campaign, Map.of("deed", "give", "to", to, "what", relic.id()));
-			assertEquals(purse + ((Integer) want.get("pay")) * 100L, LoreBindTest.purse(engine, campaign));
+			assertEquals(purse + n(want.get("pay")) * 100L, LoreBindTest.purse(engine, campaign));
 			assertTrue(lines(sale.get("events")).getFirst().contains(" brought " + relic.what() + " to " + to + ", "),
 					sale.toString());
 			assertEquals("nothing came of it",
@@ -171,7 +171,7 @@ class LoreRenownTest {
 					Province to = w.provinces[n];
 					int mountains = here.terrain == Terrain.MOUNTAINS || to.terrain == Terrain.MOUNTAINS ? 2 : 1;
 					Map<String, Object> road = view(engine, campaign, Map.of("of", "road", "ref", to.name));
-					assertEquals(Ground.leg(w, here.id, n) + (winter ? mountains : 0), road.get("days"), to.name);
+					assertEquals(Ground.leg(w, here.id, n) + (winter ? mountains : 0), n(road.get("road")), to.name);
 				}
 				String food = (String) ((Map<?, ?>) view(engine, campaign, Map.of("of", "market")).get("prices"))
 						.get("food and lodging");

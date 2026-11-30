@@ -86,11 +86,12 @@ class LoreDeedTest {
 			List<Map<String, Object>> expected = List.of(
 					Map.of("id", "arms:p" + hire.capital + ":service-r" + enemy, "kind", "arms", "ends_by", "service",
 							"where", w.provinces[hire.capital].name, "place",
-							ref(engine, campaign, "p" + hire.capital + "/town"), "days", days[hire.capital], "cause",
-							hire.name + " is outmatched in its war with " + w.realm(enemy).name + ".", "standing", 0),
+							ref(engine, campaign, "p" + hire.capital + "/town"), "road", road(days[hire.capital]),
+							"cause", hire.name + " is outmatched in its war with " + w.realm(enemy).name + ".",
+							"regard", hire.name + " is indifferent to the band"),
 					Map.of("id", "delve:p" + delve.province() + ":e" + delve.cause(), "kind", "delve", "ends_by",
 							"delve", "where", w.provinces[delve.province()].name, "place",
-							ref(engine, campaign, delve.key()), "days", days[delve.province()], "cause", said,
+							ref(engine, campaign, delve.key()), "road", road(days[delve.province()]), "cause", said,
 							"said_of_it", List.of(said)));
 			// The lair's own reeve wants it beaten back; it is farther than the twenty leads nearest.
 			Map<?, ?> beat = ((List<?>) view(engine, campaign,
@@ -100,7 +101,7 @@ class LoreDeedTest {
 					List.of("safety", "clear", Math.min(5, lair.lair().tier()),
 							"A lair troubles " + lair.name + ": " + LoreWorkTest.strength(lair.lair().tier())
 									+ " of beasts."),
-					List.of(beat.get("kind"), beat.get("ends_by"), beat.get("weight"), beat.get("cause")));
+					List.of(beat.get("kind"), beat.get("ends_by"), n(beat.get("weight")), beat.get("cause")));
 			Map<?, ?> held = ((List<?>) view(engine, campaign,
 					Map.of("of", "person", "role", "captain", "place", siege.name)).get("wants")).stream()
 					.map(x -> (Map<?, ?>) x).filter(x -> "siege".equals(x.get("ends_by"))).findFirst().orElseThrow();
@@ -108,18 +109,16 @@ class LoreDeedTest {
 					List.of("safety:p" + siege.id + ":siege", 4,
 							siege.name + " is under siege by " + w.realm(siege.siege.besieger).name + ", month "
 									+ siege.siege.months + "."),
-					List.of(held.get("id"), held.get("weight"), held.get("cause")));
+					List.of(held.get("id"), n(held.get("weight")), held.get("cause")));
 			// The twenty nearest are offered: each is listed, or twenty as near or nearer are.
 			List<Map<String, Object>> offered = leads(engine, campaign, RANGE);
 			for (Map<String, Object> lead : expected) {
 				assertTrue(
 						offered.stream().anyMatch(l -> l.entrySet().containsAll(lead.entrySet()))
-								|| offered.size() == 20
-										&& (Integer) offered.getLast().get("days") <= (Integer) lead.get("days"),
+								|| offered.size() == 20 && n(offered.getLast().get("road")) <= n(lead.get("road")),
 						lead::toString);
 			}
-			List<Integer> nearestFirst = leads(engine, campaign, RANGE).stream().map(l -> (Integer) l.get("days"))
-					.toList();
+			List<Integer> nearestFirst = leads(engine, campaign, RANGE).stream().map(l -> n(l.get("road"))).toList();
 			assertEquals(nearestFirst.stream().sorted().toList(), nearestFirst);
 			assertFalse(leads(engine, campaign, days[siege.id] - 1).stream()
 					.anyMatch(l -> l.get("id").equals("safety:p" + siege.id + ":siege")));
@@ -235,7 +234,7 @@ class LoreDeedTest {
 			String owner = Party.FOUND.it().w().realm(Party.FOUND.it().town().owner).name;
 			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", "1000 gp"));
 			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", "399 gp"));
-			assertEquals(13, view(engine, campaign, Map.of("of", "realm", "ref", owner)).get("standing"));
+			assertEquals(13, Worlds.standing(engine.db(), Ref.id(campaign, Ref.CAMPAIGN), owner));
 		}
 	}
 

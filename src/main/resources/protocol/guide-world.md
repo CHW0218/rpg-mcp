@@ -23,7 +23,8 @@ A fact you need and were not given: ask the world (below). If it has no answer, 
 6. **Hand back.** "What do you do?"; the player may do anything.
 
 ## The state on every result
-Every result carries `meta.now`: `date`; `season`; `at` (the place, its realm and the band's name there; or the
+`meta.now` comes whole on a session's first result and whenever the place, the day or what is open changed;
+otherwise it is one line, the date and the place. Whole, it has `date`; `season`; `at` (the place, its realm and the band's name there; or the
 road); `here` (people of note, met, who asks for the band, armies, companies and captains; on a journey, the road);
 `open` (what the band is promised and owed, what it owes, terms that hold, things it carries and whose they are);
 `changed` (learned since the last call: tell it next frame); `roads` (the roads out, with their days).
@@ -33,8 +34,8 @@ road); `here` (people of note, met, who asks for the band, armies, companies and
   smith, priest, elder, healer, merchant (in a prosperous town); `sellsword`: hands for hire, with what they `ask`.
 - `market {place?}`: prices, wages, a day's keep. `place {ref: location:N}`: at the site its `nature`, `in_it`,
   `holds`; away from it only `said_of_it`, what people say.
-- `leads {days?}`: what a band can do: `holder`, `cause`, `pay`, `from`, `if_unmet`, `den` (as the holder tells it
-  until the band is there). A find's worth is what a buyer offers: ask the buyer, or `give` it with `preview: true`.
+- `leads {days?}`: what a band can do: `holder`, `cause`, `paid`, `from`, `if_unmet`, `den` (as the holder tells it,
+  once the band has met them; exact once the band is there). A find's worth is what a buyer offers: ask the buyer, or `give` it with `preview: true`.
 - `here` and `road` are the truth. `province`, `realm {ref}`, `map`, `history` of elsewhere are what is known
   where the party stands. Tell a far thing as heard, with its age: "heard forty days ago". All money is gp.
 - What is under `unseen` the party has not found out: run the scene by it; never say it before they find it.
@@ -51,9 +52,18 @@ who followed), `none` (nobody knows: leave it unknown). Say it in the person's v
 
 A `nature` says why someone or something is as it is: what made it, what it lived through, its `mark` (what
 sets it apart), its people's ways, a person's `temper`, and `rules`: honour every rule. Call people by `known_as`.
-Before a person of the world first speaks, describe them once from their nature, against no line of it:
-`{deed: describe, of: Name, looks, voice, sample (a line they might say), past, tie, matter}`; then play them as
-`written`. A place: `looks, sounds_and_smells, known_for, matter`; a people: `greeting, saying, custom, speech`.
+Before a person of the world first speaks, describe them from their nature, against no line of it:
+`{deed: describe, of: Name or location:N or a people, topic, text}`, one topic a call, in a few words of your
+choosing (looks, voice, a line they say, past, the well); then play them as `written`. Whatever you make true, write
+so. Writing a topic again replaces it, and the result says what it replaced: correct a record that way. A place shows
+its town's notes too; a person, their town's and their people's.
+
+## Time and the road
+`rest_time:ADVANCE` returns what the time held: who `came`, pay and keep a line each with their totals, what touches
+people met, news `heard_near` and `heard_from_afar`. It stops when someone comes to the band: one wronged, owed or
+with a bargain broken asks amends, or sends word. `world_travel:MOVE_PARTY {to}` goes the whole way, or stops at the
+first thing on the road that needs a decision; then `RESOLVE_OPPORTUNITY`, and `MOVE_PARTY` to the same place goes
+on. A fight: `encounter:ACTION {turns: [{actor, action}, ...]}` runs a side's round in one call.
 
 ## Work and deeds
 Five deeds, one shape: `world:ACT {deed, to, what?, coin? (money: '1 gp 5 sp'), by?, seen?, known_as?, how?,

@@ -32,9 +32,11 @@ import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolResponse;
 import jakarta.inject.Inject;
+import se.hirt.mcp.rpg.encounter.Brief;
 import se.hirt.mcp.rpg.encounter.EncounterDigest;
 import se.hirt.mcp.rpg.ledger.LedgerService;
 import se.hirt.mcp.rpg.maps.SceneService;
+import se.hirt.mcp.rpg.session.Digest;
 import se.hirt.mcp.rpg.world.WorldTimeline;
 
 import java.util.LinkedHashMap;
@@ -52,7 +54,7 @@ public class RpgTools {
 	private static final String CAMP = "campaign:N";
 	private static final String CAMP_SESSION = "campaign:N (required except STATE/CREATE)";
 	private static final String CAMP_RULES = "campaign:N (optional for SEARCH/DEFINITIONS; required for DEFINE)";
-	private static final String OP = "Idempotency key (required for mutating actions)";
+	private static final String OP = "Idempotency key (required for mutating actions; a preview needs none)";
 	private static final String PARAMS = "Action parameters (see description)";
 
 	@Inject
@@ -401,7 +403,7 @@ public class RpgTools {
 			+ "DICE {expression (e.g. '2d6+3', '4d6dl1'), actor?, reason?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
 	ToolResponse rollCheck(@ToolArg(description = "CHECK | DICE")
 	String action, @ToolArg(description = CAMP)
-	String campaign, @ToolArg(description = OP)
+	String campaign, @ToolArg(description = OP, required = false)
 	String operation_id, @ToolArg(description = PARAMS)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "roll_check", () -> {
@@ -433,7 +435,9 @@ public class RpgTools {
 			+ "START (mut) {sides, stances?, zones?, environment?, objectives?, location?, options?}; "
 			+ "STATE (read) {encounter?, log_limit?, audience?: PLAYER|GM}; "
 			+ "ACTION (mut) {actor, action: {kind: ATTACK|CAST|DODGE|DASH|MOVE|STAND|DISENGAGE|HELP|USE_ITEM|INTERACT|OTHER_RULES_ACTION|END_TURN|DEATH_SAVE|READY|READIED, ...} "
-			+ "or steps: [action, ...] for a creature's whole turn in one call, encounter?, end_turn?}; "
+			+ "or steps: [action, ...] for a creature's whole turn in one call, encounter?, end_turn?; "
+			+ "or turns: [{actor, action | steps}, ...] for a side's round, each turn ended, while it is that actor's}: "
+			+ "returns what happened and a line for each actor touched; the whole encounter is encounter:STATE; "
 			+ "RESOLVE_CHOICE (mut) {transaction, choice: {option: TAKE|DECLINE|CAST_SHIELD, weapon?, nonlethal?}}; "
 			+ "END (mut) {outcome: PARTY_VICTORY|PARTY_DEFEAT|PARTY_FLED|ENEMIES_FLED|NEGOTIATED|OTHER, encounter?, summary?, narrative?}; "
 			+ "ANNOTATE (mut) {encounter, narrations}; " + "ADD_PARTICIPANTS (mut) {encounter, sides}; "
@@ -468,13 +472,17 @@ public class RpgTools {
 			case "ACTION" -> {
 				String op = ToolArgs.reqOp("encounter", act, operation_id);
 				ToolArgs a = ToolArgs.of("encounter", act, "COMBAT", params,
-						"actor, action | steps, encounter?, end_turn?", "actor", "action", "steps", "encounter",
-						"end_turn");
-				yield a.optMapList("steps") != null
-						? engine.encounters().turn(op, c, a.optStr("encounter"), a.reqStr("actor"),
-								a.optMapList("steps"), a.optBool("end_turn"))
-						: engine.encounters().perform(op, c, a.optStr("encounter"), a.reqStr("actor"),
-								a.reqMap("action"), a.optBool("end_turn"));
+						"actor, action | steps, encounter?, end_turn? | turns: [{actor, action | steps}]", "actor",
+						"action", "steps", "encounter", "end_turn", "turns");
+				Map<String, Object> before = Brief.before(engine.encounters(), c, a.optStr("encounter"));
+				yield Brief.of(engine.encounters(), c, before,
+						a.optMapList("turns") != null
+								? Brief.round(engine.encounters(), op, c, a.optStr("encounter"), a.optMapList("turns"))
+								: a.optMapList("steps") != null
+										? engine.encounters().turn(op, c, a.optStr("encounter"), a.reqStr("actor"),
+												a.optMapList("steps"), a.optBool("end_turn"))
+										: engine.encounters().perform(op, c, a.optStr("encounter"), a.reqStr("actor"),
+												a.reqMap("action"), a.optBool("end_turn")));
 			}
 			case "RESOLVE_CHOICE" -> {
 				String op = ToolArgs.reqOp("encounter", act, operation_id);
@@ -537,7 +545,7 @@ public class RpgTools {
 			+ "CAST (mut) {caster, spell, slot_level?, targets?, options?: {ritual?, damage_type?, against?, condition?, weapon?, metamagic?}}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
 	ToolResponse spellcasting(@ToolArg(description = "PREPARE | CAST")
 	String action, @ToolArg(description = CAMP)
-	String campaign, @ToolArg(description = OP)
+	String campaign, @ToolArg(description = OP, required = false)
 	String operation_id, @ToolArg(description = PARAMS)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "spellcasting", () -> {
@@ -572,7 +580,7 @@ public class RpgTools {
 			+ "TIMED_ACTION {kind: SEARCH|WAIT|WORK, duration_seconds, action_key, parameters?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
 	ToolResponse restTime(@ToolArg(description = "REST | ADVANCE | TIMED_ACTION")
 	String action, @ToolArg(description = CAMP)
-	String campaign, @ToolArg(description = OP)
+	String campaign, @ToolArg(description = OP, required = false)
 	String operation_id, @ToolArg(description = PARAMS)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "rest_time", () -> {
@@ -588,7 +596,8 @@ public class RpgTools {
 			}
 			case "ADVANCE" -> {
 				ToolArgs a = ToolArgs.of("rest_time", act, "CORE", params, "minutes, reason?", "minutes", "reason");
-				yield engine.sessions().advanceTime(op, c, a.reqInt("minutes"), a.optStr("reason"));
+				yield Digest.stride(engine.db(), c,
+						engine.sessions().advanceTime(op, c, a.reqInt("minutes"), a.optStr("reason")));
 			}
 			case "TIMED_ACTION" -> {
 				ToolArgs a = ToolArgs.of("rest_time", act, "ECONOMY", params,
@@ -611,7 +620,7 @@ public class RpgTools {
 			+ "GRANT_LOOT {to, items?, money?, source?: ENCOUNTER|QUEST|WORLD|GM_GRANT, reason?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
 	ToolResponse inventory(@ToolArg(description = "TRANSFER_ITEM | EQUIP | GIVE_MONEY | TRADE | GRANT_LOOT")
 	String action, @ToolArg(description = CAMP)
-	String campaign, @ToolArg(description = OP)
+	String campaign, @ToolArg(description = OP, required = false)
 	String operation_id, @ToolArg(description = PARAMS)
 	Map<String, Object> params) {
 		return ToolSupport.run(engine, "inventory", () -> {
@@ -875,7 +884,7 @@ public class RpgTools {
 	@Tool(name = "apply_gm_override", description = "MUTATING, AUDITED. Exceptional rule override permitted only under explicit-audited override policy. "
 			+ "kind: ADJUST_HP, SET_MAX_HP, SET_ARMOR_CLASS, SET_LIFE_STATE, SET_MONEY, SET_XP, SET_ABILITY_SCORE, SET_LOCATION, SET_CAMPAIGN_RULE (no target), REMOVE_ENCOUNTER_PARTICIPANT, SET_CONNECTION_STATE. "
 			+ "Requires reason; writes an immutable audit record and must be disclosed as a GM call, never a roll.", annotations = @Tool.Annotations(destructiveHint = true, openWorldHint = false))
-	ToolResponse applyGmOverride(@ToolArg(description = "Idempotency key")
+	ToolResponse applyGmOverride(@ToolArg(description = OP, required = false)
 	String operation_id, @ToolArg(description = CAMP)
 	String campaign, @ToolArg(description = "Override kind", required = false)
 	String kind, @ToolArg(description = "character:N or location:N (omit for SET_CAMPAIGN_RULE)", required = false)

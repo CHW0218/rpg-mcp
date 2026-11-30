@@ -104,7 +104,7 @@ final class Answer {
 			}
 			m.put("answer", "go");
 			m.put("to", w.provinces[go].name);
-			m.put("days", roads[here.id][go]);
+			m.put("road", Say.road(roads[here.id][go]));
 			m.put("says", "the news has not come this far; it is told in " + w.provinces[go].name);
 		}
 		m.values().removeIf(v -> v == null);

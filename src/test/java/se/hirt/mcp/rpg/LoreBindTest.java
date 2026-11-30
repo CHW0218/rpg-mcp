@@ -17,6 +17,7 @@ import lore.strategic.model.World;
 import lore.strategic.report.ChronicleText;
 import lore.strategic.troubles.Trouble;
 import lore.strategic.troubles.Troubles;
+import lore.bridge.Worlds;
 import org.junit.jupiter.api.Test;
 import se.hirt.mcp.rpg.protocol.ErrorCode;
 import se.hirt.mcp.rpg.protocol.Ref;
@@ -50,8 +51,8 @@ class LoreBindTest {
 			String campaign = at(engine);
 			Trouble t = paid(k.w(), k.town());
 			String id = lead(k.town(), t), owner = k.owner().name;
-			int bounty = (int) leads(engine, campaign, 0).stream().filter(l -> id.equals(l.get("id"))).findFirst()
-					.orElseThrow().get("pay");
+			int bounty = n(leads(engine, campaign, 0).stream().filter(l -> id.equals(l.get("id"))).findFirst()
+					.orElseThrow().get("pay"));
 			String quest = (String) act(engine, campaign,
 					Map.of("deed", "promise", "to", "reeve", "what", id, "judged", "willing")).get("quest");
 			assertEquals(List.of(what(k.w(), k.town(), t), "ACCEPTED"),
@@ -94,8 +95,8 @@ class LoreBindTest {
 			assertTrue(LoreAnswerTest
 					.error(tools(engine).world("ACT", campaign, op(), Map.of("deed", "settle", "to", k.town().name)))
 					.contains("give, take, harm, promise or tell"));
-			int bounty = (int) leads(engine, campaign, 0).stream().filter(l -> id.equals(l.get("id"))).findFirst()
-					.orElseThrow().get("pay");
+			int bounty = n(leads(engine, campaign, 0).stream().filter(l -> id.equals(l.get("id"))).findFirst()
+					.orElseThrow().get("pay"));
 			go(engine, campaign, outside(engine, campaign, k.w(), k.town()));
 			String done = rout(engine, campaign, id).getFirst();
 			for (int left = treasury(engine, campaign, owner); left >= bounty; left = treasury(engine, campaign,
@@ -200,10 +201,10 @@ class LoreBindTest {
 			assertEquals(List.of(), lore.bridge.Bridge.onClockAdvance(null, Ref.id(campaign, Ref.CAMPAIGN), 60, 65));
 			// A local event is told on its own day of the month (code design stage 8, section 3).
 			int day = w.log.events().indexOf(found.it()) % DAYS_PER_MONTH;
-			List<?> consequences = (List<?>) engine.sessions()
-					.advanceTime(op(), campaign, MINUTES_PER_MONTH + day * MINUTES_PER_DAY, "a month")
-					.get("consequences");
-			assertTrue(consequences.contains(line(engine, campaign, w, found.it())), consequences.toString());
+			Map<String, Object> stride = ok(
+					LoreSecondNowTest.rest(engine, campaign, MINUTES_PER_MONTH + day * MINUTES_PER_DAY));
+			assertTrue(LoreDeedTest.lines(stride.get("heard_near")).contains(line(engine, campaign, w, found.it())),
+					stride.toString());
 		}
 	}
 
@@ -292,7 +293,7 @@ class LoreBindTest {
 	}
 
 	private static int standing(Engine engine, String campaign, String realm) {
-		return (int) view(engine, campaign, Map.of("of", "realm", "ref", realm)).get("standing");
+		return Worlds.standing(engine.db(), Ref.id(campaign, Ref.CAMPAIGN), realm);
 	}
 
 	private static List<?> audit(Engine engine, String campaign) {

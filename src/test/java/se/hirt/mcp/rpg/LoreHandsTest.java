@@ -110,7 +110,7 @@ class LoreHandsTest {
 	/** What the hand who left wants of the band, in gp; 0 when nothing is owed. */
 	private static int owed(Engine engine, String campaign, String hand) {
 		return ((List<?>) view(engine, campaign, Map.of("of", "person", "who", hand)).get("wants")).stream()
-				.map(x -> (Map<?, ?>) x).filter(x -> "claim".equals(x.get("ends_by")))
-				.mapToInt(x -> (Integer) x.get("pay")).sum();
+				.map(x -> (Map<?, ?>) x).filter(x -> "claim".equals(x.get("ends_by"))).mapToInt(x -> n(x.get("pay")))
+				.sum();
 	}
 }

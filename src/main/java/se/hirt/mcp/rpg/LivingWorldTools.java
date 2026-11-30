@@ -37,6 +37,7 @@ import se.hirt.mcp.rpg.world.TravelJourneyService;
 import se.hirt.mcp.rpg.world.WorldTimeline;
 
 import java.util.List;
+import se.hirt.mcp.rpg.session.Digest;
 import java.util.Map;
 
 /** Consolidated world locations, interruptible travel, scheduled events and finite patrol tools. */
@@ -74,8 +75,9 @@ public class LivingWorldTools {
 				ToolArgs a = ToolArgs.of("world_travel", act, "ECONOMY", params,
 						"to, characters?, authorized_route?, travel_minutes?, reason?", "to", "characters",
 						"authorized_route", "travel_minutes", "reason");
-				yield engine.world().move(op, c, a.reqStr("to"), a.optStringList("characters"),
-						a.optBool("authorized_route", false), a.optInt("travel_minutes"), a.optStr("reason"));
+				yield Digest.journey(engine.db(), c,
+						engine.world().move(op, c, a.reqStr("to"), a.optStringList("characters"),
+								a.optBool("authorized_route", false), a.optInt("travel_minutes"), a.optStr("reason")));
 			}
 			case "TRAVEL_STATE" -> {
 				ToolArgs.of("world_travel", act, "ECONOMY", params, "(none)");
@@ -84,8 +86,9 @@ public class LivingWorldTools {
 			case "CONTINUE_JOURNEY" -> {
 				String op = ToolArgs.reqOp("world_travel", act, operation_id);
 				ToolArgs a = ToolArgs.of("world_travel", act, "ECONOMY", params, "seconds", "seconds");
-				yield new TravelJourneyService(engine.db(), engine.rules(), engine.roller()).advance(op, c,
-						a.reqLong("seconds"));
+				yield Digest.journey(engine.db(), c,
+						new TravelJourneyService(engine.db(), engine.rules(), engine.roller()).advance(op, c,
+								a.reqLong("seconds")));
 			}
 			case "RESOLVE_OPPORTUNITY" -> {
 				String op = ToolArgs.reqOp("world_travel", act, operation_id);

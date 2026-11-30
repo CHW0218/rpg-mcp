@@ -69,6 +69,7 @@ class LocalsTest {
 
 	private static String said(World w, Locals.Local l, Nature n) {
 		return String.join(" | ", l.name(), l.byname(w), l.temper().toString(), String.valueOf(l.apart()),
-				String.valueOf(l.past()), String.valueOf(n.mark()));
+				String.valueOf(l.past()),
+				String.valueOf(n.mark()).replaceAll(" \\((?:\\d+ \\w+|this month)( ago)?\\)", ""));
 	}
 }

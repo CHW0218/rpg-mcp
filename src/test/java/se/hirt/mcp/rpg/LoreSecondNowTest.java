@@ -75,7 +75,7 @@ class LoreSecondNowTest {
 			String text = ": " + ChronicleText.of(w, w.log.events().get(event));
 			assertTrue(((List<?>) view(engine, campaign, Map.of("of", "here")).get("news")).stream()
 					.map(n -> (Map<?, ?>) n)
-					.anyMatch(n -> ((String) n.get("text")).endsWith(text) && n.get("days_ago").equals(3)));
+					.anyMatch(n -> ((String) n.get("text")).endsWith(text) && "3 days ago".equals(n.get("heard"))));
 		}
 	}
 

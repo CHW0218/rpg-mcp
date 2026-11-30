@@ -206,25 +206,27 @@ class LoreNatureTest {
 			assertTrue(get(view(engine, campaign, ask), "written.none").toString()
 					.startsWith("Nothing yet: before this is first shown"));
 			String checkpoint = (String) engine.checkpoints().create(op(), campaign, "before").get("checkpoint");
-			Map<String, Object> written = act(engine, campaign, Map.of("deed", "describe", "of", name, "looks",
-					"Grey at the temples.", "sample", "\"Mind the step.\""));
-			act(engine, campaign, Map.of("deed", "describe", "of", name, "matter",
+			Map<String, Object> written = act(engine, campaign,
+					Map.of("deed", "describe", "of", name, "topic", "looks", "text", "Grey at the temples."));
+			act(engine, campaign, Map.of("deed", "describe", "of", name, "topic", "matter", "text",
 					"Back in late December, in 3 days, with two of them."));
-			act(engine, campaign, Map.of("deed", "describe", "of", people, "greeting", "A hand on the heart."));
+			act(engine, campaign,
+					Map.of("deed", "describe", "of", people, "topic", "greeting", "text", "A hand on the heart."));
+			// Written again, a topic is replaced, and the result says what it held (CODE-DESIGN-POLISH 3).
+			Map<String, Object> again = act(engine, campaign,
+					Map.of("deed", "describe", "of", name, "topic", "looks", "text", "Bald, a scar on the chin."));
 			Map<String, Object> panel = view(engine, campaign, ask);
-			assertEquals(List.of(written.get("written"), "A hand on the heart."),
-					List.of(Map.of("looks", "Grey at the temples.", "sample", "\"Mind the step.\""),
-							get(panel, "written.their_people.greeting")));
-			assertEquals(List.of("Grey at the temples.", "\"Mind the step.\""),
-					List.of(get(panel, "written.looks"), get(panel, "written.sample")));
-			for (var refusal : List.of(List.of("past", "Served Zorblax once.", "'Zorblax'"),
-					List.of("past", "Came back in year 2.", "'2'"),
-					List.of("voice", "Owes 40 gp to a friend.", "'40 gp'"), List.of("tie",
-							"Her cousin rules " + ((String) reeve.get("office")).split(" of ")[1] + ".", "'rules'"),
-					List.of("looks", "Tall.", "already written"))) {
+			assertEquals(
+					List.of("Grey at the temples.", "Grey at the temples.", "Bald, a scar on the chin.",
+							"A hand on the heart."),
+					List.of(written.get("written"), again.get("replaced"), get(panel, "written.looks"),
+							get(panel, "written.of the " + people + ".greeting")));
+			for (var refusal : List.of(List.of("Served Zorblax once.", "'Zorblax'"),
+					List.of("Came back in year 2.", "'2'"), List.of("Owes 40 gp to a friend.", "'40 gp'"),
+					List.of("Her cousin rules " + ((String) reeve.get("office")).split(" of ")[1] + ".", "'rules'"))) {
 				assertTrue(refused(engine, campaign,
-						Map.of("deed", "describe", "of", name, refusal.get(0), refusal.get(1)))
-						.contains(refusal.get(2)), refusal::toString);
+						Map.of("deed", "describe", "of", name, "topic", "past", "text", refusal.get(0)))
+						.contains(refusal.get(1)), refusal::toString);
 			}
 			engine.checkpoints().restore(op(), campaign, checkpoint, "regret");
 			assertTrue(get(view(engine, campaign, ask), "written.none").toString().startsWith("Nothing yet"));

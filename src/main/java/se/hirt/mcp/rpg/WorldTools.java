@@ -37,7 +37,6 @@ import java.util.List;
 import java.util.Map;
 
 import lore.bridge.Bridge;
-import lore.bridge.Written;
 import se.hirt.mcp.rpg.rules.Money;
 
 /**
@@ -56,7 +55,7 @@ public class WorldTools {
 			+ "terms?: work|advance|rate|retainer|service|leave|hire|silence|peace|break, "
 			+ "share?, weeks?, days?, by?: openly|stealth|force, seen?, known_as?: company|strangers, how? (what was done, in words), "
 			+ "truth? (tell: false plants it), judged?: willing|hesitant|unwilling, skill? (urged with); "
-			+ "meet {to or role, place?} looks; describe {of, looks?, voice?, sample?, past?, tie?, matter?, sounds_and_smells?, known_for?, greeting?, saying?, custom?, speech?} writes}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
+			+ "meet {to or role, place?} looks; describe {of, topic, text} writes, and replaces what that topic held}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
 	ToolResponse world(@ToolArg(description = "GENERATE | VIEW | ACT")
 	String action, @ToolArg(description = "campaign:N")
 	String campaign, @ToolArg(description = "Idempotency key (required for mutating actions)", required = false)
@@ -82,23 +81,16 @@ public class WorldTools {
 				String op = ToolArgs.reqOp("world", act, operation_id);
 				ToolArgs a = ToolArgs.of("world", act, "WORLD", params,
 						"deed, to?, what?, coin?, amount?, terms?, share?, weeks?, days?, by?, seen?, known_as?, "
-								+ "how?, truth?, judged?, skill?, role?, place?, of?, looks?, voice?, sample?, past?, tie?, "
-								+ "matter?, sounds_and_smells?, known_for?, greeting?, saying?, custom?, speech?",
+								+ "how?, truth?, judged?, skill?, role?, place?, of?, topic?, text?",
 						"deed", "to", "what", "coin", "amount", "terms", "share", "weeks", "days", "by", "seen",
-						"known_as", "how", "truth", "judged", "skill", "role", "place", "of", "looks", "voice",
-						"sample", "past", "tie", "matter", "sounds_and_smells", "known_for", "greeting", "saying",
-						"custom", "speech");
+						"known_as", "how", "truth", "judged", "skill", "role", "place", "of", "topic", "text");
 				yield Bridge.act(engine.db(), engine.rules(), engine.roller(), op, c,
 						new Bridge.Act(a.reqStr("deed"), a.optStr("to"), a.optStr("what"),
 								a.optObj("coin") == null ? null : Money.parseCp(a.optObj("coin")), a.optInt("amount"),
 								a.optStr("terms"), a.optInt("share"), a.optInt("weeks"), a.optInt("days"),
 								a.optStr("by"), a.optBool("seen"), a.optStr("known_as"), a.optStr("how"),
 								a.optBool("truth"), a.optStr("judged"), a.optStr("skill"), a.optStr("role"),
-								a.optStr("place"), a.optStr("of"),
-								new Written(a.optStr("looks"), a.optStr("voice"), a.optStr("sample"), a.optStr("past"),
-										a.optStr("tie"), a.optStr("matter"), a.optStr("sounds_and_smells"),
-										a.optStr("known_for"), a.optStr("greeting"), a.optStr("saying"),
-										a.optStr("custom"), a.optStr("speech"))));
+								a.optStr("place"), a.optStr("of"), a.optStr("topic"), a.optStr("text")));
 			}
 			default -> throw new IllegalStateException(act);
 			};

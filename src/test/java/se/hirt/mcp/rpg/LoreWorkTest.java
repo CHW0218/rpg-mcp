@@ -63,21 +63,20 @@ class LoreWorkTest {
 			String id = id(k.paid(), paid);
 			Map<String, Object> paidLead = Map.of("id", id, "where", k.paid().name, "place",
 					ref(engine, campaign, "p" + k.paid().id + "/town"), "from", owner.name, "cause",
-					what(w, k.paid(), paid), "standing", 0, "pay",
-					LoreWantsTest.gives(bounty(paid), Worlds.rules(w, k.paid().id, "reeve"), 0));
+					what(w, k.paid(), paid), "regard", owner.name + " is indifferent to the band", "pay",
+					LoreWantsTest.gives(bounty(paid), Worlds.rules(w, k.paid().id, "reeve"), 0) + " gp");
 			// The twenty nearest are offered: each is listed, or twenty as near or nearer are.
 			for (var lead : List.of(Map.entry(paidLead, k.days()[k.paid().id]),
-					Map.entry(
-							Map.<String, Object> of("id", id(k.poor(), poor), "where", k.poor().name, "place",
-									ref(engine, campaign, "p" + k.poor().id + "/town"), "from",
-									"the town of " + k.poor().name, "cause", what(w, k.poor(), poor), "pay",
-									LoreWantsTest.gives(bounty(poor) / 2, Worlds.rules(w, k.poor().id, "reeve"), 0)),
+					Map.entry(Map.<String, Object> of("id", id(k.poor(), poor), "where", k.poor().name, "place",
+							ref(engine, campaign, "p" + k.poor().id + "/town"), "from", "the town of " + k.poor().name,
+							"cause", what(w, k.poor(), poor), "pay",
+							LoreWantsTest.gives(bounty(poor) / 2, Worlds.rules(w, k.poor().id, "reeve"), 0) + " gp"),
 							k.days()[k.poor().id]))) {
 				assertTrue(
 						leads.stream()
 								.anyMatch(l -> l.entrySet().containsAll(lead.getKey().entrySet())
-										&& lead.getValue().equals(l.get("days")))
-								|| leads.size() == 20 && (Integer) leads.getLast().get("days") <= lead.getValue(),
+										&& lead.getValue().equals(n(l.get("road"))))
+								|| leads.size() == 20 && n(leads.getLast().get("road")) <= lead.getValue(),
 						lead::toString);
 			}
 
@@ -87,7 +86,7 @@ class LoreWorkTest {
 			assertTrue(leads(engine, campaign, RANGE).stream()
 					.anyMatch(l -> paidLead.entrySet().stream()
 							.allMatch(e -> e.getKey().equals("cause") || e.getValue().equals(l.get(e.getKey())))
-							&& Integer.valueOf(0).equals(l.get("days"))));
+							&& "here".equals(l.get("road"))));
 			int treasury = treasury(engine, campaign, owner.name);
 			go(engine, campaign, LoreBindTest.outside(engine, campaign, w, k.paid()));
 			List<String> events = rout(engine, campaign, id);
@@ -124,7 +123,7 @@ class LoreWorkTest {
 			Map<String, Object> road = view(engine, campaign, Map.of("of", "road", "ref", k.far().name));
 			List<?> legs = (List<?>) road.get("legs");
 			assertEquals(List.of(2, k.days()[k.far().id]),
-					List.of(legs.size(), legs.stream().mapToInt(l -> (Integer) ((Map<?, ?>) l).get("days")).sum()));
+					List.of(legs.size(), legs.stream().mapToInt(l -> n(((Map<?, ?>) l).get("road"))).sum()));
 			assertTrue(legs.stream().anyMatch(l -> ((Map<?, ?>) l).containsKey("troubles")
 					&& !((List<?>) ((Map<?, ?>) l).get("troubles")).isEmpty()), legs.toString());
 		}

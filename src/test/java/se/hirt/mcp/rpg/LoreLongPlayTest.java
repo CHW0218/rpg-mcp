@@ -64,9 +64,9 @@ class LoreLongPlayTest {
 			advanceMonths(engine, campaign, found.months());
 			String matter = "The quarrel of " + house + " and its rival is all the talk.";
 			assertEquals(matter,
-					((Map<?, ?>) act(engine, campaign, Map.of("deed", "describe", "of",
-							ref(engine, campaign, "p" + town.id + "/town"), "matter", matter)).get("written"))
-							.get("matter"));
+					act(engine, campaign, Map.of("deed", "describe", "of",
+							ref(engine, campaign, "p" + town.id + "/town"), "topic", "matter", "text", matter))
+							.get("written"));
 		}
 	}
 
@@ -87,10 +87,11 @@ class LoreLongPlayTest {
 			String of = "person:" + crowned.heir(), name = w.person(crowned.heir()).name;
 			int year = crowned.month() / 12 + 1;
 			assertTrue(refused(engine, campaign,
-					Map.of("deed", "describe", "of", of, "past", "Crowned in year " + year + "."))
+					Map.of("deed", "describe", "of", of, "topic", "past", "text", "Crowned in year " + year + "."))
 					.contains("names the year '" + year + "', before " + name + ","));
 			// The play-test's Chinese year: "in year 1 he opened the inn".
-			assertTrue(refused(engine, campaign, Map.of("deed", "describe", "of", of, "past", "第1年起开了这间酒馆。"))
+			assertTrue(refused(engine, campaign,
+					Map.of("deed", "describe", "of", of, "topic", "past", "text", "第1年起开了这间酒馆。"))
 					.contains("names the year '1', which is not the year of anything"));
 		}
 	}
@@ -102,10 +103,10 @@ class LoreLongPlayTest {
 			long id = Ref.id(
 					(String) act(engine, campaign, Map.of("deed", "meet", "role", "innkeeper")).get("character"),
 					Ref.CHARACTER);
-			int met = (int) view(engine, campaign, Map.of("of", "who", "role", "innkeeper")).get("age");
+			int met = n(view(engine, campaign, Map.of("of", "who", "role", "innkeeper")).get("age"));
 			advanceYears(engine, campaign, 1);
 			assertEquals(List.of(met + 1, met + 1),
-					List.of(view(engine, campaign, Map.of("of", "who", "role", "innkeeper")).get("age"),
+					List.of(n(view(engine, campaign, Map.of("of", "who", "role", "innkeeper")).get("age")),
 							engine.db().read(tx -> tx.get("character", id).integer("age"))));
 		}
 	}

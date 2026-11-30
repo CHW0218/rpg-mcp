@@ -154,8 +154,9 @@ public final class WorldTimeline {
 			Long patrolDue = PatrolService.nextDue(tx, cid, target);
 			Long recoveryDue = se.hirt.mcp.rpg.rules.StableRecovery.nextDue(tx, cid, target);
 			Long deathSaveDue = se.hirt.mcp.rpg.rules.DyingProgression.nextDue(tx, cid, target);
+			Long comingDue = lore.bridge.Bridge.nextComing(tx, cid, target);
 			Long next = null;
-			for (Long due : java.util.Arrays.asList(eventDue, patrolDue, recoveryDue, deathSaveDue))
+			for (Long due : java.util.Arrays.asList(eventDue, patrolDue, recoveryDue, deathSaveDue, comingDue))
 				if (due != null && (next == null || due < next))
 					next = due;
 			long to = next == null ? target : Math.max(now, next);
@@ -196,6 +197,11 @@ public final class WorldTimeline {
 				consequences.add(cue);
 				if (event.bool("interrupting"))
 					interruptions.add(cue);
+			}
+			for (var coming : lore.bridge.Bridge.comings(tx, cid, now)) {
+				consequences.add(coming);
+				if (Boolean.TRUE.equals(coming.get("interrupting")))
+					interruptions.add(coming);
 			}
 			List<Map<String, Object>> patrolCues = PatrolService.advanceAt(tx, cid, now);
 			consequences.addAll(patrolCues);

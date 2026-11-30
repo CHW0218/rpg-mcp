@@ -230,7 +230,7 @@ final class WorldSync {
 		}
 		String size = place.kind() == PlaceKind.VAULT ? "" : ", " + Places.strength(place.tier());
 		return place.kind().label + " (" + WorldView.Scale.AGE.word(Places.years(w, place)) + size + "), made "
-				+ Dates.line(w, w.log.events().get(place.cause()));
+				+ Dates.record(w, w.log.events().get(place.cause()));
 	}
 
 	private static void bind(Tx tx, long cid, Map<String, Long> bound, String key, long locationId) {
@@ -258,7 +258,7 @@ final class WorldSync {
 		cols.put("created_at", Instant.now().toString());
 		cols.put("game_time", GameTime.render(seq));
 		cols.put("game_seq", seq);
-		cols.put("title", Dates.line(w, e));
+		cols.put("title", Dates.record(w, e));
 		cols.put("channels_json", Json.write(List.of("RUMOR")));
 		cols.put("affected_refs_json", Json.write(regions));
 		tx.insert("world_event", cols);

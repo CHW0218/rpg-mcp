@@ -4,16 +4,16 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import lore.strategic.model.Event;
 import lore.strategic.model.World;
-import lore.strategic.report.Chronicle;
+import lore.strategic.model.WorldTuning;
 import lore.strategic.report.ChronicleText;
 import se.hirt.mcp.rpg.session.Calendar;
 
 /**
  * One date (code design stage 7, A1.7 as reviewed): a month of play is named by the engine's
  * calendar at its middle, "mid December, year 202", and a deed by its own day; history before Day 1
- * keeps "Y… M…". Wording only: arrivals and the ledger keep the month's own minutes. The engine's
- * months have their own lengths and cannot be given 30 days, so the world's months are placed on
- * that calendar instead.
+ * names its month and year. Wording only: arrivals and the ledger keep the month's own minutes. The
+ * engine's months have their own lengths and cannot be given 30 days, so the world's months are
+ * placed on that calendar instead.
  */
 final class Dates {
 	static final int EARLY_DAYS = 10, MID_DAYS = 20;
@@ -31,18 +31,18 @@ final class Dates {
 		CALENDARS.put(w, calendar);
 	}
 
-	/**
-	 * A world month in the player's calendar; "Y… M…" before Day 1 or for a world with no campaign.
-	 */
+	/** A world month in the player's calendar; before Day 1, its month, year and how long ago. */
 	static String month(World w, int month) {
 		return day(w, month, MIDDLE);
 	}
 
-	/** A day of a world month, named so. */
+	/**
+	 * A day of a world month; before Day 1, month, year and how long ago ("Y162 M1" was misread).
+	 */
 	static String day(World w, int month, int day) {
 		Calendar calendar = CALENDARS.get(w);
 		if (calendar == null || month < WorldStore.month(0)) {
-			return Chronicle.date(month);
+			return year(month) + " (" + Say.ago(w, month) + ")";
 		}
 		Map<String, Object> d = calendar.dateOf(WorldStore.minute(month, day));
 		int of = ((Number) d.get("day")).intValue();
@@ -58,8 +58,18 @@ final class Dates {
 		return when(w, e) + ": " + ChronicleText.of(w, e);
 	}
 
+	/** The line as the engine's rows keep it: they do not age, so history has no "ago". */
+	static String record(World w, Event e) {
+		return (e.month() < WorldStore.month(0) ? year(e.month()) : when(w, e)) + ": " + ChronicleText.of(w, e);
+	}
+
 	/** An event's date: a deed's own day, else its month. */
 	static String when(World w, Event e) {
 		return day(w, e.month(), e instanceof Event.Deed d ? d.day() : MIDDLE);
+	}
+
+	private static String year(int month) {
+		return Calendar.MONTHS.get(month % WorldTuning.MONTHS_PER_YEAR) + " of the year "
+				+ (month / WorldTuning.MONTHS_PER_YEAR + 1);
 	}
 }

@@ -75,7 +75,7 @@ class LoreWantsTest {
 					panels.add(view(engine, campaign, Map.of("of", "person", "who", "person:" + r.ruler)));
 				}
 				panels.forEach(panel -> ((List<?>) panel.get("wants")).stream().map(x -> (Map<?, ?>) x).forEach(x -> {
-					shown.put((String) x.get("id"), (Integer) x.get("weight"));
+					shown.put((String) x.get("id"), n(x.get("weight")));
 					// An idle company within six road days of a trouble or lair may end it first.
 					if (List.of("settle", "clear").contains(x.get("ends_by"))) {
 						String id = (String) x.get("id");
@@ -141,23 +141,23 @@ class LoreWantsTest {
 			Map<String, Object> reeve = view(engine, campaign, Map.of("of", "who", "role", "reeve"));
 			String asks = reeve.get("known_as") + ", " + reeve.get("office") + " asks for the band: ";
 			assertEquals(gives(Math.min(base, owner.treasury / 3), rules, 0),
-					lead(engine, campaign, id(town, heavy)).get("pay"));
+					n(lead(engine, campaign, id(town, heavy)).get("pay")));
 			assertFalse(here(engine, campaign).stream().anyMatch(l -> l.contains(" asks for the band: ")));
 			go(engine, campaign, LoreBindTest.outside(engine, campaign, Found.IT.world(), town));
 			rout(engine, campaign, id(town, light));
 			assertEquals(gives(Math.min(base, owner.treasury / 3), rules, 1),
-					lead(engine, campaign, id(town, heavy)).get("pay"));
+					n(lead(engine, campaign, id(town, heavy)).get("pay")));
 			for (int left = treasury(engine, campaign, owner.name); left > 3 * owner.income; left = treasury(engine,
 					campaign, owner.name)) {
 				act(engine, campaign, Map.of("seen", false, "deed", "take", "by", "stealth", "to", "reeve", "coin",
 						Math.min(500, left - 3 * owner.income) + " gp"));
 			}
-			assertEquals(gives(owner.income, rules, 1), lead(engine, campaign, id(town, heavy)).get("pay"));
+			assertEquals(gives(owner.income, rules, 1), n(lead(engine, campaign, id(town, heavy)).get("pay")));
 			act(engine, campaign,
 					Map.of("seen", false, "deed", "take", "by", "stealth", "to", "reeve", "coin", "1 gp"));
 			Map<String, Object> thin = lead(engine, campaign, id(town, heavy));
 			assertEquals(List.of(gives(base / 2, rules, 1), "the town of " + town.name),
-					List.of(thin.get("pay"), thin.get("from")));
+					List.of(n(thin.get("pay")), thin.get("from")));
 			go(engine, campaign, ref(engine, campaign, "p" + town.id + "/town"));
 			assertTrue(
 					here(engine, campaign).stream()

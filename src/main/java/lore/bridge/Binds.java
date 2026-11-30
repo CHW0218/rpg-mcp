@@ -3,6 +3,7 @@ package lore.bridge;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -40,6 +41,12 @@ final class Binds {
 	static List<Bind> all(Tx tx, long cid, Kind kind) {
 		return tx.query("SELECT * FROM lore_bind WHERE campaign_id = ? AND kind = ? ORDER BY id", cid, kind.name())
 				.stream().map(Binds::of).toList();
+	}
+
+	/** The world keys of the people the band has met. */
+	static Set<String> met(Tx tx, long cid) {
+		return Stream.of(Kind.LOCAL, Kind.PERSON).flatMap(k -> all(tx, cid, k).stream()).map(Bind::worldRef)
+				.collect(Collectors.toCollection(TreeSet::new));
 	}
 
 	/** The bind of an engine thing, or null. */
@@ -108,7 +115,7 @@ final class Binds {
 			}
 		}
 		List<Map<String, Object>> leads = here == World.NONE ? List.of()
-				: Leads.of(Knowledge.party(tx, cid), WorldSync.bound(tx, cid), Integer.MAX_VALUE, 1);
+				: Leads.of(Knowledge.party(tx, cid), WorldSync.bound(tx, cid), Integer.MAX_VALUE, 1, met(tx, cid));
 		for (Row q : tx.query("SELECT id, title FROM quest WHERE campaign_id = ? ORDER BY id", cid)) {
 			leads.stream().filter(l -> q.str("title").equalsIgnoreCase((String) l.get("cause")))
 					.filter(l -> !bound.contains(Ref.of("quest", q.id()))).forEach(l -> out.add(

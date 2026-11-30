@@ -79,8 +79,8 @@ final class Leads {
 	private Leads() {
 	}
 
-	/** The leads of the towns within {@code range} road days of the party, wages for its swords. */
-	static List<Map<String, Object>> of(Knowledge k, Map<String, Long> bound, int range, int swords) {
+	/** The leads within {@code range} road days; a den told once its holder is {@code met}. */
+	static List<Map<String, Object>> of(Knowledge k, Map<String, Long> bound, int range, int swords, Set<String> met) {
 		World w = k.w();
 		int here = k.place();
 		int[][] roads = Seasons.roads(w, k.days());
@@ -92,8 +92,8 @@ final class Leads {
 			if (roads[here][p.id] > range) {
 				continue;
 			}
-			Wants.of(k, p.id).stream().filter(x -> x.end().lead() && reached(k, facts, x))
-					.forEach(x -> out.add(new Lead(roads[here][p.id], x.end(), lead(k, bound, standing, x, swords))));
+			Wants.of(k, p.id).stream().filter(x -> x.end().lead() && reached(k, facts, x)).forEach(
+					x -> out.add(new Lead(roads[here][p.id], x.end(), lead(k, bound, standing, x, swords, met))));
 			for (Place place : Ground.places(w, p.id)) {
 				if (DELVE.contains(place.kind()) && !Things.emptied(ledger, place)
 						&& (p.id == here || k.has(place.cause()))) {
@@ -104,7 +104,7 @@ final class Leads {
 					m.put("ends_by", "delve");
 					m.put("where", p.name);
 					m.put("place", Ref.ofNullable(Ref.LOCATION, bound.get(place.key())));
-					m.put("days", roads[here][p.id]);
+					m.put("road", Say.road(roads[here][p.id]));
 					m.put("said_of_it", Places.said(w, place));
 					out.add(new Lead(roads[here][p.id], Wants.End.DELVE, m));
 				}
@@ -121,23 +121,28 @@ final class Leads {
 	 * its holder tells it, exact once the band is there (code design people, section 3).
 	 */
 	private static Map<String, Object> lead(
-		Knowledge k, Map<String, Long> bound, Map<Integer, Integer> standing, Wants.Want x, int swords) {
+		Knowledge k, Map<String, Long> bound, Map<Integer, Integer> standing, Wants.Want x, int swords,
+		Set<String> met) {
 		World w = k.w();
 		Province p = w.provinces[x.where()];
 		Map<String, Object> m = x.view(w, swords);
 		m.put("where", p.name);
 		m.put("place", Ref.ofNullable(Ref.LOCATION, x.end() == Wants.End.CLEAR
 				? bound.get("p" + p.id + "/site" + p.lair().causeEvent()) : Long.valueOf(WorldSync.end(bound, p.id))));
-		m.put("days", Seasons.roads(k.w(), k.days())[k.place()][x.holder().province()]);
+		m.put("road", Say.road(Seasons.roads(k.w(), k.days())[k.place()][x.holder().province()]));
 		Realm r = x.holder().realm(w);
 		if (r != null) {
-			m.put("standing", standing.getOrDefault(r.id, 0));
+			m.put("regard",
+					r.name + " is " + WorldView.Scale.REGARD.word(standing.getOrDefault(r.id, 0)) + " to the band");
 		}
 		Troubles.of(p).stream()
-				.filter(t -> x.end() == Wants.End.SETTLE && t.kind() != TroubleKind.FEUD
-						&& t.kind().name().equalsIgnoreCase(Id.parse(x.id()).tag()))
-				.findFirst().ifPresent(t -> m.put("den",
-						p.id == k.place() ? Dens.of(w, p, t).view(w, bound) : Dens.of(w, p, t).said(w, bound)));
+				.filter(t -> x.end() == Wants.End.SETTLE
+						&& t.kind() != TroubleKind.FEUD && t.kind().name().equalsIgnoreCase(Id.parse(x.id()).tag()))
+				.findFirst()
+				.ifPresent(t -> m.put("den",
+						p.id == k.place() ? Dens.of(w, p, t).view(w, bound)
+								: met.contains(x.holder().key(w)) ? Dens.of(w, p, t).said(w, bound)
+										: "where and how many, " + x.holder().words(w) + " tells who asks"));
 		return m;
 	}
 

@@ -86,6 +86,8 @@ final class Consent {
 		}
 	}
 
+	static final String NO = "has said no; may be asked again from ";
+
 	private Consent() {
 	}
 
@@ -97,10 +99,9 @@ final class Consent {
 	 */
 	static Answer urge(
 		Tx tx, long cid, RulesData rules, RollService roller, Grounds g, String judged, String skill, int intelligence,
-		String barred) {
+		String barred, String again) {
 		if (barred != null) {
-			return new Answer(g, Lean.UNWILLING, null, false,
-					"the same was urged and refused: not again until " + barred);
+			return new Answer(g, Lean.UNWILLING, null, false, NO + barred);
 		}
 		if (judged == null) {
 			return new Answer(g, null, null, false, null);
@@ -120,12 +121,15 @@ final class Consent {
 		boolean won = Boolean.TRUE.equals(check.get("success"));
 		var shown = new LinkedHashMap<String, Object>();
 		Map<?, ?> roll = (Map<?, ?>) check.get("roll");
-		shown.put("dice", roll.get("dice"));
-		shown.put("dropped", roll.get("dropped"));
-		for (String k : List.of("skill", "modifier", "advantage", "total", "difficulty", "success")) {
-			shown.put(k, check.get(k));
-		}
-		shown.values().removeIf(v -> v == null);
-		return new Answer(g, l, shown, won, why);
+		shown.put("skill", check.get("skill"));
+		shown.put("rolled",
+				roll.get("dice") + (roll.get("dropped") == null ? "" : ", not " + roll.get("dropped")) + " on the die, "
+						+ (((Number) check.get("modifier")).intValue() < 0 ? "" : "+") + check.get("modifier") + ": "
+						+ check.get("total") + " against " + check.get("difficulty")
+						+ (check.get("advantage") == null || "NONE".equals(check.get("advantage")) ? ""
+								: ", with " + String.valueOf(check.get("advantage")).toLowerCase()));
+		shown.put("success", won);
+		// A refusal in words that can be spoken: "not again until" was told as a promise (POLISH 3).
+		return new Answer(g, l, shown, won, won ? why : why == null ? NO + again : why + "; " + NO + again);
 	}
 }

@@ -143,13 +143,18 @@ public final class ChronicleText {
 				case DRIVEN_OFF -> " and was driven off. ";
 				case DESTROYED -> " and was destroyed. ";
 				case WINTER -> " and left it for the winter. ";
-				} + x.losses() + " fell.";
+				} + fell(x.losses(), x.months());
 		case PowerEvents.Slain x -> realm(x.realm()) + " hunted " + power(x.power()) + " at " + province(x.province())
-				+ " for " + count(x.months(), "month") + " and slew it. " + x.losses() + " fell.";
+				+ " for " + count(x.months(), "month") + " and slew it. " + fell(x.losses(), x.months());
 		case PowerEvents.AgeTurned x -> capital(age(x.from(), x.power())) + " ended when " + realm(x.realm()) + " slew "
 				+ w.powers.get(x.power()).name + " at " + province(w.powers.get(x.power()).lair) + ". "
 				+ capital(age(x.to(), x.survivor())) + " began.";
 		};
+	}
+
+	/** The fallen of a hunt of many months are its running total, and said so. */
+	private static String fell(int losses, int months) {
+		return String.format("%,d", losses) + (months > 1 ? " fell in all." : " fell.");
 	}
 
 	/** "the hydra Gorrak". */

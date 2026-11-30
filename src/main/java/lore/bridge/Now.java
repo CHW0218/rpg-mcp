@@ -36,20 +36,37 @@ final class Now {
 	private record Key(World world, long clock, long location, long journal) {
 	}
 
-	private record Built(Key key, Map<String, Object> now) {
+	record Built(Key key, Map<String, Object> now) {
 	}
 
 	/**
 	 * The last `now` built, by campaign: a function of its key alone, kept so that a read costs
 	 * nothing. Used under the database lock.
 	 */
-	private static final Map<Long, Built> BUILT = new HashMap<>();
+	static final Map<Long, Built> BUILT = new HashMap<>();
 
 	private Now() {
 	}
 
-	/** Empty for a campaign without a world or a party outside it. */
-	static Optional<Map<String, Object>> of(Tx tx, long cid) {
+	/** What was last sent whole, by campaign: a session's first is whole (CODE-DESIGN-POLISH 3). */
+	private record Sent(World world, long location, long day, Object open, Object changed) {
+	}
+
+	private static final Map<Long, Sent> SENT = new HashMap<>();
+
+	/**
+	 * Whole when the place, the day, what is open or what changed differs from what was last sent
+	 * whole; else the date and the place in one line. Empty without a world or outside it.
+	 */
+	static Optional<Object> of(Tx tx, long cid) {
+		return built(tx, cid).map(now -> {
+			Sent sent = new Sent(BUILT.get(cid).key.world, BUILT.get(cid).key.location,
+					BUILT.get(cid).key.clock / WorldStore.MINUTES_PER_DAY, now.get("open"), now.get("changed"));
+			return sent.equals(SENT.put(cid, sent)) ? now.get("date") + "; " + now.get("at") : now;
+		});
+	}
+
+	private static Optional<Map<String, Object>> built(Tx tx, long cid) {
 		int here = WorldSync.here(tx, cid);
 		if (here == World.NONE) {
 			return Optional.empty();
@@ -254,7 +271,7 @@ final class Now {
 		return Ground.routes(w).stream().filter(r -> r.from() == here || r.to() == here).map(r -> {
 			int to = r.from() == here ? r.to() : r.from();
 			return w.provinces[to].name + (w.provinces[to].wild() ? ", the deep wild" : "") + " ("
-					+ Ref.of(Ref.LOCATION, WorldSync.end(bound, to)) + ") " + Seasons.days(w, here, to) + " days";
+					+ Ref.of(Ref.LOCATION, WorldSync.end(bound, to)) + ") " + Say.road(Seasons.days(w, here, to));
 		}).toList();
 	}
 
