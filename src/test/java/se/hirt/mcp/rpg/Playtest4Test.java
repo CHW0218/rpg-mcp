@@ -135,8 +135,8 @@ class Playtest4Test {
 							map("STR", 15, "DEX", 14, "CON", 13, "INT", 12, "WIS", 10, "CHA", 8), "background",
 							"Criminal", "background_ability_scores", map("DEX", 2, "CON", 1), "skills",
 							List.of("Acrobatics", "Perception", "Investigation", "Insight")));
-			Map<?, ?> offered = ((List<?>) drafted.get("decisions")).stream().map(d -> (Map<?, ?>) d)
-					.filter(d -> "expertise".equals(d.get("id"))).findFirst()
+			Map<?, ?> offered = ((List<?>) engine.characters().choices(campaign, "SKILLS", pc).get("decisions"))
+					.stream().map(d -> (Map<?, ?>) d).filter(d -> "expertise".equals(d.get("id"))).findFirst()
 					.orElseThrow(() -> new AssertionError(drafted));
 			assertEquals(6, ((List<?>) offered.get("options")).size(), offered::toString);
 			assertTrue(engine.characters().validateDraft(campaign, pc).get("violations").toString()

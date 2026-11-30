@@ -99,7 +99,7 @@ class LoreLongPlayTest {
 	@Test
 	void aMetHandAgesWithTheWorld() throws Exception {
 		try (Engine engine = engine(tempDb("lore-ages"))) {
-			String campaign = campaign(engine, 7, "Garewick");
+			String campaign = campaign(engine, 7, "Baermund");
 			long id = Ref.id(
 					(String) act(engine, campaign, Map.of("deed", "meet", "role", "innkeeper")).get("character"),
 					Ref.CHARACTER);

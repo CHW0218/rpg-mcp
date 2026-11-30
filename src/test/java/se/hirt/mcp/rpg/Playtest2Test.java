@@ -35,7 +35,6 @@ import static se.hirt.mcp.rpg.TestCampaigns.op;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.IntStream;
 import lore.bridge.Bridge;
 import lore.bridge.Worlds;
@@ -242,10 +241,10 @@ class Playtest2Test {
 
 			Map<String, Object> answered = engine.campaigns().updateSetup(op(), campaign, null, map("player_age", 34));
 			List<?> open = (List<?>) answered.get("decisions");
-			Map<?, ?> next = (Map<?, ?>) open.getFirst(), later = (Map<?, ?>) open.get(1);
-			assertEquals("content_profile", next.get("id"));
-			assertNotNull(next.get("options"), "the decision to ask now comes whole");
-			assertEquals(Set.of("id", "question"), later.keySet(), "a later one by id and question");
+			// The three questions, each whole, so they may be asked together.
+			assertEquals(List.of("tone", "player_character", "opening"),
+					open.stream().map(d -> ((Map<?, ?>) d).get("id")).toList());
+			assertNotNull(((Map<?, ?>) open.getFirst()).get("note"));
 		}
 	}
 

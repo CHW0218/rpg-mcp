@@ -34,6 +34,8 @@ public final class World {
 	public final TreeSet<String> takenNames = new TreeSet<>();
 	/** Names given in place of drawn ones; apart from takenNames, which steers the world's dice. */
 	public final TreeSet<String> redrawnNames = new TreeSet<>();
+	/** A town's place whose holder was hired away or died, by the holder's key: the month. */
+	public final java.util.Map<String, Integer> vacated = new java.util.HashMap<>();
 	public final double[] baseline = new double[Good.COUNT];
 	public final double[] priceRatio = new double[Good.COUNT];
 	public final EventLog log = new EventLog();

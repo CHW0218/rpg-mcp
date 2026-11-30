@@ -1,53 +1,37 @@
-# RPG MCP — Setup Guide (topic: SETUP)
+# RPG MCP — Setup Reference (topic: SETUP)
 
 ```text
-session:STATE → session:CREATE
-  campaign_setup:UPDATE (player_age, content_profile, experience, rules, continuation, adventure)
-  character_draft:CREATE → character_draft:GENERATE_ABILITIES → character_draft:UPDATE → character_draft:COMMIT
-  campaign_setup:PARTY_DESIGN → campaign_setup:VALIDATE → campaign_setup:COMMIT
-  ── context boundary: the setup conversation is disposable; open a fresh chat and call session:BOOTSTRAP ──
+session:CREATE                       → decisions: tone, player_character, opening
+  campaign_setup:UPDATE {experience: {tone, excluded_themes}, content_profile}
+  character_draft:CREATE {initial}   → proposed; (ROLL_4D6_DROP_LOWEST: character_draft:GENERATE_ABILITIES)
+  character_draft:UPDATE (amendments) → character_draft:COMMIT
+  world:GENERATE → campaign_setup:UPDATE {adventure: {opening_location, premise, immediate_goal}}
+  campaign_setup:COMMIT → session:BOOTSTRAP
 ```
 
-## Interview Rules
+## What is set at creation
 
-- Setup is an interview, not a form. Every setup response (`session:CREATE`, `campaign_setup:GET`,
-  `campaign_setup:UPDATE`) and character-draft response (`character_draft:CREATE`, `character_draft:UPDATE`,
-  `character_draft:CHOICES` with a draft) carries `decisions` in interview order.
-- Ask **`decisions[0]` only** — one question per turn — listing **every** option numbered with its description,
-  plus a custom answer where `allow_custom` is true; record the answer at the decision's `tool`, `action` and
-  `path`; then read the list again. Never invent or prune options, and never batch questions. A
-  `campaign_setup:UPDATE` result gives `decisions[0]` in full and the later ones by `id` and `question` only;
-  `campaign_setup:GET` gives every one in full.
-- For nearly every creative question, **"surprise me"** is valid (store `SURPRISE_ME`).
-- Ask the player's age early and pass it at `params.changes.player_age` — only the derived content cap is stored,
-  never the age.
-- For optional questions recorded by `campaign_setup:UPDATE`, send JSON `null` at the answer's path to accept its
-  default; omitted fields remain unanswered. An empty `experience: {}` or `rules: {}` object accepts that
-  section's remaining optional defaults without replacing explicit choices.
-- Mention that the default experience is a **Baldur's Gate-style fantasy epic** (`fantasy_style: EPIC`), written
-  for PEGI 18 (recommended for adult players); skipping or "surprise me" selects it, but the player's own answer
-  always wins.
+`session:CREATE` sets every rule to its default (`rules`: standard array, experience points, hit points, shared
+experience, the player levels companions, audited overrides), `content_profile` PEGI_16, `continuation`
+ENCOUNTER_RETRY, and companions met in play (`party`). `campaign_setup:GET` shows them; `campaign_setup:UPDATE`
+changes any when the player asks (`rules.ability_generation: POINT_BUY | ROLL_4D6_DROP_LOWEST`, `continuation:
+CHECKPOINT | IRONMAN`, `player_age` for a content cap that only stores the cap).
 
-## Character Creation Drafts
+## The character
 
-- Use `character_draft:CREATE` (`initial`, `player_controlled: true` for PC, `false` for authored companions);
-  companion drafts join the party at commit. For hired hands made from stat blocks, see CHARACTERS ("A band").
-- For rolled ability methods (`ROLL_4D6_DROP_LOWEST`), call `character_draft:GENERATE_ABILITIES` first so the
-  server rolls openly and returns every die; then assign with `character_draft:UPDATE`.
-- `character_draft:UPDATE` accepts `name`, `description`, `appearance`, `personality`, `backstory`, `goals`,
-  `alignment`, `age`, `presentation`, `species`, `class`, `background`, `background_ability_scores`,
-  `ability_scores`, `skills`, `species_skill`, `species_choice`, `origin_feat`, `feat_choices`,
-  `background_tool`, `starting_equipment`, `background_equipment`, `cantrips`, `spells`, `fighting_style` (a
-  Fighting Style feat, Fighter) and `weapon_mastery` (the weapon kinds; the sheet's `class_choices` shows the count).
-- Validate with `character_draft:VALIDATE`, read the sheet back in prose, and lock it in with
-  `character_draft:COMMIT`.
+`character_draft:CREATE` takes `initial` (`player_controlled: true` for the player's character): `name`,
+`species`, `class`, `background`, `personality`, `backstory`, `appearance`, `goals`, `age`, `presentation`,
+`alignment`, and any choice the player made. The engine answers every other choice and returns it as `proposed`:
+the rules' own recommendation (a fighter's Defense), the weapons in the kit for mastery, skills and scores by the
+abilities the class puts first, the first kit option. `character_draft:UPDATE` accepts any of `ability_scores`,
+`background_ability_scores`, `skills`, `species_skill`, `species_choice`, `origin_feat`, `feat_choices`,
+`background_tool`, `starting_equipment`, `background_equipment`, `cantrips`, `spells`, `fighting_style`,
+`weapon_mastery`, `expertise`; a change of class or species proposes again what depends on it. The sheet is in
+every result; `character_draft:COMMIT` locks it in.
 
-## Party Design, Adventure & World Map
+## The opening
 
-- Record companion preferences with `campaign_setup:PARTY_DESIGN` (`preferences` or `{"authorship": "SURPRISE_ME"}`).
-- Author `adventure` via `campaign_setup:UPDATE` (`premise`, `background_truth` (GM_ONLY), `opening_location`,
-  `immediate_goal`, optional `start_time`, `gm_notes`, and `world_map` from the premise, opening settlements,
-  key roads and geography). If `adventure.world_map` is omitted, commit stages a sourced REGION preparation with
-  `AUTHORING_REQUIRED` — review and author its geography before publishing (see topic `MAPS`).
-- Validate with `campaign_setup:VALIDATE`, read the compact review back to the player, then commit atomically
-  with `campaign_setup:COMMIT`. Afterward suggest starting a fresh conversation so play starts with a clean context.
+`world:GENERATE {seed?}` makes the world and offers its starting towns. Set `adventure.opening_location` to the
+chosen town, or `adventure.region` to it to open nearby, with a `premise` and an `immediate_goal` of your own from
+what the world is there. Realms, rulers, events, places and the map are the world's; companions are hired in play.
+`campaign_setup:VALIDATE` lists anything missing; `campaign_setup:COMMIT` starts the campaign.

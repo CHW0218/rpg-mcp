@@ -19,7 +19,9 @@ final class Traces {
 		int site = d.kind() == Deeds.Kind.TAKE && d.to() != null && d.to().startsWith(Noun.SITE) ? Noun.id(d.to())
 				: World.NONE;
 		// Coin given to a realm is had at its court at once, as a payment made there.
-		int at = d.kind() == Deeds.Kind.GIVE && d.coin() > 0 && d.realm() != World.NONE ? World.NONE : d.place();
+		int at = d.kind() == Deeds.Kind.GIVE && d.coin() > 0 && d.realm() != World.NONE ? World.NONE
+				// A town stirred up is where it happened, wherever the band stood.
+				: d.kind() == Deeds.Kind.HARM && d.to().startsWith(Noun.TOWN + ":") ? Noun.id(d.to()) : d.place();
 		return new Event.Deed(w.month, d.day(), at, realm, site, said ? d.text() : doer(d) + d.text(), !d.band());
 	}
 

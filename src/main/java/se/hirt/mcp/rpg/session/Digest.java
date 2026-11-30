@@ -30,10 +30,13 @@ public final class Digest {
 		var out = new LinkedHashMap<String, Object>();
 		Map<?, ?> from = (Map<?, ?>) result.get("from"), to = (Map<?, ?>) result.get("to");
 		long minutes = ((Number) to.get("sequence")).longValue() - ((Number) from.get("sequence")).longValue();
+		// Counted as the pay is: by the days that began (a day's keep and wages fall at its start).
+		long begun = ((Number) to.get("sequence")).longValue() / GameTime.MINUTES_PER_DAY
+				- ((Number) from.get("sequence")).longValue() / GameTime.MINUTES_PER_DAY;
 		out.put("passed",
-				(minutes >= GameTime.MINUTES_PER_DAY ? count(minutes / GameTime.MINUTES_PER_DAY, "day")
-						: count(minutes, "minute")) + " passed, from " + from.get("display") + " to "
-						+ to.get("display"));
+				(minutes >= 60 ? count(minutes / 60, "hour") : count(minutes, "minute"))
+						+ (begun > 0 ? " and " + count(begun, "new day") : "") + " passed, from " + from.get("display")
+						+ " to " + to.get("display"));
 		return digest(db, campaign, result, out, ((Number) from.get("sequence")).longValue(),
 				((Number) to.get("sequence")).longValue());
 	}

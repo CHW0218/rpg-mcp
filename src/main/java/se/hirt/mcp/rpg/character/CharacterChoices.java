@@ -156,9 +156,31 @@ public final class CharacterChoices {
 	 * Every decision this draft still needs, in creation order; a review decision when nothing is
 	 * missing.
 	 */
-	@SuppressWarnings("unchecked")
 	public List<Decision> decisionsFor(Tx tx, Row c, String abilityMethod) {
 		String ref = Ref.of(Ref.CHARACTER, c.id());
+		Optional<RulesData.Definition> cls = classOf(tx, c);
+		var out = new ArrayList<Decision>(owed(tx, c, abilityMethod).stream()
+				.filter(d -> !d.optional() && Proposals.of(rules, cls, c, d) == null).toList());
+		if (out.isEmpty()) {
+			out.add(Decision.of("character_review",
+					"Read back what was proposed in one short block; the player may change any of it in one reply. Lock it in?")
+					.recordedBy("character_draft", "COMMIT", "params.character")
+					.legal(List.of(
+							Option.of("COMMIT", "Lock it in",
+									"character_draft:COMMIT " + ref
+											+ " takes what was proposed for anything unchanged."),
+							Option.of("REVISE", "Change something",
+									"Apply the change with character_draft:UPDATE, then read it back again."))));
+		}
+		for (Decision d : out) {
+			d.detail("character", ref);
+		}
+		return out;
+	}
+
+	/** Every choice the draft still owes, in creation order; Proposals answers most of them. */
+	@SuppressWarnings("unchecked")
+	List<Decision> owed(Tx tx, Row c, String abilityMethod) {
 		var out = new ArrayList<Decision>();
 		Optional<RulesData.Definition> cls = classOf(tx, c);
 		Optional<RulesData.Definition> speciesDef = Origins.speciesOf(rules, c);
@@ -176,6 +198,10 @@ public final class CharacterChoices {
 					.recordedBy("character_draft", "UPDATE", "params.changes.background")
 					.legal(backgrounds(tx, c.lng("campaign_id")))
 					.note("A background grants +2/+1 or +1/+1/+1 among its three abilities, an Origin feat, two skills, a tool proficiency and starting equipment (SRD 5.2.1 \"Character Backgrounds\")."));
+		}
+		// The kit before what is chosen by it: a weapon's mastery (Proposals).
+		if (cls.isPresent() && !(c.map("creation_json").get("starting_equipment") instanceof Map<?, ?>)) {
+			out.add(equipmentDecision(cls.get()));
 		}
 		if (c.isNull("str_score")) {
 			out.add(abilityScores(c, cls.orElse(null), abilityMethod));
@@ -235,11 +261,6 @@ public final class CharacterChoices {
 					}
 				}
 			}
-			Map<String, Object> chosen = c.map("creation_json").get("starting_equipment") instanceof Map<?, ?> m
-					? (Map<String, Object>) m : null;
-			if (chosen == null) {
-				out.add(equipmentDecision(cls.get()));
-			}
 		}
 		backgroundDef.ifPresent(bg -> {
 			if (!(c.map("creation_json").get("background_equipment") instanceof Map<?, ?>)) {
@@ -257,30 +278,6 @@ public final class CharacterChoices {
 					.note("Also record backstory, appearance, goals, age and presentation in the same call when known.")
 					.custom().surpriseMe());
 		}
-		if (c.isNull("age")) {
-			out.add(Decision.of("age", "How old is the character, and how do they present themselves?")
-					.recordedBy("character_draft", "UPDATE", "params.changes.age").custom().surpriseMe().optional(null)
-					.note("Record age (a number) and presentation in the same call; both are tracked on the sheet and matter to how NPCs read them."));
-		}
-		if (c.isNull("alignment")) {
-			out.add(Decision.of("alignment", "Which alignment fits them?")
-					.recordedBy("character_draft", "UPDATE", "params.changes.alignment").legal(alignments())
-					.optional(null).note("Suggest one from the personality; the player may pick any."));
-		}
-		if (out.isEmpty()) {
-			out.add(Decision
-					.of("character_review",
-							"Read the sheet back in prose. Lock the character in, or change something first?")
-					.recordedBy("character_draft", "COMMIT", "params.character")
-					.legal(List.of(
-							Option.of("COMMIT", "Lock it in",
-									"character_draft:VALIDATE, then character_draft:COMMIT " + ref + "."),
-							Option.of("REVISE", "Change something",
-									"Apply the change with character_draft:UPDATE, then read it back again."))));
-		}
-		for (Decision d : out) {
-			d.detail("character", ref);
-		}
 		return out;
 	}
 
@@ -292,9 +289,12 @@ public final class CharacterChoices {
 				.filter(f -> "FIGHTING_STYLE".equals(f.payload().get("category"))).toList()
 				: MartialFeatures.masterable(tx, rules, c, cls, 1);
 		int count = style ? 1 : ClassFeatures.atLevel((Map<?, ?>) mastery.orElseThrow().spec().get("count"), 1);
+		Object recommended = ClassFeatures.mechanicAt(cls, 1, "FIGHTING_STYLE").map(m -> m.spec().get("recommended"))
+				.orElse(null);
 		return Decision.of(owed.path(), owed.message())
 				.recordedBy("character_draft", "UPDATE", "params.changes." + owed.path())
-				.legal(legal.stream().map(CharacterChoices::option).toList()).choose(count, count);
+				.legal(legal.stream().map(f -> option(f).recommended(style && f.id().equals(recommended))).toList())
+				.choose(count, count);
 	}
 
 	public Decision skillDecision(Tx tx, Row c, RulesData.Definition cls) {

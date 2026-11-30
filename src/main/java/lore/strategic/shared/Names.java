@@ -12,21 +12,31 @@ import lore.strategic.model.WorldTuning;
 /** Name tables and name generation (spec 2.1, 3 step 11). */
 public final class Names {
 	private static final List<String> PEOPLES = List.of("Aldmen", "Sylren", "Dwer", "Marshfolk", "Urgash");
-	private static final List<List<String>> STARTS = List.of(
-			List.of("Al", "Ber", "Cor", "Den", "Ed", "Gar", "Hal", "Mar", "Nor", "Os", "Ren", "Wil"),
-			List.of("Ae", "El", "Il", "La", "Lo", "Na", "Sa", "Ti", "Va", "Y"),
-			List.of("Bal", "Dur", "Gim", "Kaz", "Nor", "Thr", "Bro", "Kar", "Mor", "Ul"),
-			List.of("Bim", "Dob", "Fen", "Hob", "Pip", "Tam", "Wen", "Mil", "Tod", "Nib"),
-			List.of("Gor", "Ur", "Zag", "Krul", "Mog", "Sha", "Dur", "Rak", "Bol", "Vor"));
-	private static final List<List<String>> MIDS = List.of(List.of("a", "e", "i", "o", "an", "er", "or"),
-			List.of("la", "ri", "ne", "th", "sa", "li"), List.of("a", "i", "u", "o", "ak", "un"),
-			List.of("a", "o", "i", "er", "le"), List.of("a", "u", "o", "ga", "ru"));
+	/**
+	 * A name begins with an onset and a vowel of its people, so that each people has some hundreds
+	 * of beginnings of three letters (code design polish, section 5).
+	 */
+	private static final List<List<String>> ONSETS = List.of(
+			List.of("B", "C", "D", "G", "H", "L", "M", "N", "R", "S", "T", "W", "F", "P", "K", "J"),
+			List.of("F", "L", "N", "S", "T", "V", "Y", "R", "M", "C", "G", "H", "P", "D"),
+			List.of("B", "D", "G", "K", "M", "N", "T", "H", "V", "R", "S", "F", "Z", "L"),
+			List.of("B", "D", "F", "H", "M", "N", "P", "T", "W", "L", "S", "R"),
+			List.of("G", "K", "M", "R", "Z", "V", "B", "D", "N", "S", "T", "H", "P", "F"));
+	private static final List<List<String>> VOWELS = List.of(List.of("a", "e", "i", "o"), List.of("a", "e", "i", "y"),
+			List.of("a", "o", "u", "i"), List.of("a", "i", "o", "u", "e"), List.of("a", "u", "o", "i"));
+	private static final List<List<String>> MIDS = List.of(List.of("an", "er", "or", "el", "ul", "ad"),
+			List.of("la", "ri", "ne", "th", "sa", "li"), List.of("ak", "un", "ar", "om", "ir"),
+			List.of("er", "le", "im", "ob", "ad"), List.of("ga", "ru", "ok", "ur"));
 	private static final List<List<String>> ENDS = List.of(
-			List.of("d", "n", "r", "ric", "win", "mund", "ton", "ford", "wick", "burg"),
-			List.of("el", "iel", "ion", "wen", "dor", "ar", "is"),
-			List.of("in", "ur", "grim", "dun", "gar", "rak", "dal"),
-			List.of("wick", "by", "ham", "low", "mere", "ny", "kin"),
-			List.of("k", "sh", "g", "rak", "dush", "gol", "th"));
+			List.of("d", "n", "ric", "win", "mund", "ton", "ford", "wick", "burg", "helm", "wald", "ley", "bert",
+					"stan", "gar", "fred", "cot", "pin", "kin"),
+			List.of("el", "uel", "oth", "wen", "dor", "ar", "uin", "orn", "yra", "wyn", "lan", "mir", "ras", "fin",
+					"thas", "sil", "nor", "vel", "hael"),
+			List.of("ek", "ur", "grim", "dun", "gar", "rak", "dal", "bek", "rim", "nar", "kol", "mok", "thor", "lund",
+					"hild", "stur", "vor"),
+			List.of("wick", "by", "ham", "low", "mere", "ny", "kin", "ock", "le", "ton", "dle", "rey", "go", "sy"),
+			List.of("k", "sh", "g", "rak", "dush", "gol", "th", "nak", "lug", "mash", "zug", "rog", "bur", "tar", "vok",
+					"hug", "pash", "fang"));
 	private static final String SUFFIX = " II";
 	/** Names alike in this many first letters are too alike (code design sight, section 5). */
 	private static final int ALIKE_LETTERS = 3;
@@ -84,7 +94,7 @@ public final class Names {
 	/** Start, a mid with chance 0.5 if it may have one, end. */
 	private static List<String> parts(Dice dice, int people, boolean mayHaveMid) {
 		List<String> parts = new ArrayList<>();
-		parts.add(dice.pick(STARTS.get(people)));
+		parts.add(dice.pick(ONSETS.get(people)) + dice.pick(VOWELS.get(people)));
 		if (mayHaveMid && dice.chance(WorldTuning.NAME_MID_CHANCE)) {
 			parts.add(dice.pick(MIDS.get(people)));
 		}

@@ -411,8 +411,9 @@ public final class SessionService {
 			}
 		}
 		String own = words.isEmpty() ? null : "The player's own words, which win: " + String.join("; ", words);
-		c.put("experience_guidance",
-				style == null ? own : own == null ? style.guidance() : style.guidance() + " " + own);
+		c.put("experience_guidance", style == null ? Objects.requireNonNullElse(own,
+				"Play what the world is: it moves without the band, which is no chosen one and has no plot made for it.")
+				: own == null ? style.guidance() : style.guidance() + " " + own);
 		c.put("party_preferences", prefs.get("party"));
 		c.put("rules", prefs.get("rules"));
 		c.put("house_rules", houseRules(campaign));

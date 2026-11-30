@@ -7,6 +7,7 @@ import java.util.Map;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import se.hirt.mcp.rpg.narrative.NarrativeService;
+import se.hirt.mcp.rpg.economy.AccountService;
 import se.hirt.mcp.rpg.economy.CashFlowService;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
@@ -111,6 +112,16 @@ final class Promises {
 	/** The quest's status and rewards rewritten. */
 	static void set(Tx tx, long cid, Work x, String status) {
 		NarrativeService.applyOne(tx, cid, "QUEST", x.quest, Map.of("status", status, "rewards", x.rewards()), BY_RULE);
+		if (!status.equals("ACCEPTED") || x.doneAt() != World.NONE) {
+			ended(tx, cid, x.quest());
+		}
+	}
+
+	/** A promise kept, broken or lapsed takes its daily wage with it. */
+	static void ended(Tx tx, long cid, String quest) {
+		tx.query("SELECT id FROM cash_flow WHERE campaign_id = ? AND active = 1 AND "
+				+ "json_extract(condition_json, '$.quest') = ?", cid, quest)
+				.forEach(f -> tx.update(AccountService.CASH_FLOW, f.id(), Map.of("active", 0)));
 	}
 
 	/**
@@ -163,6 +174,9 @@ final class Promises {
 		if (status.equals("COMPLETED") && (x.doneAt() == World.NONE || x.cp() > x.paid())) {
 			throw RpgException.notAllowed("This quest is the band's promise on " + x.want()
 					+ ": it is completed when its holder has paid for the work done.");
+		}
+		if (!status.equals("ACCEPTED")) {
+			ended(tx, cid, x.quest());
 		}
 		if (x.doneAt() == World.NONE && (status.equals("FAILED") || status.equals("ABANDONED"))) {
 			World w = WorldStore.world(tx, cid);

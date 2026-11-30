@@ -147,9 +147,7 @@ final class Redress {
 
 	/** A person or a local by their key; null for any other. */
 	private static People.Who who(World w, String key) {
-		return key == null ? null
-				: key.startsWith(Noun.PERSON + ":") ? new People.Who(null, w.person(Noun.id(key)))
-						: Locals.all(w).stream().filter(l -> l.worldRef().equals(key)).findFirst()
-								.map(l -> new People.Who(l, null)).orElse(null);
+		return key == null ? null : key.startsWith(Noun.PERSON + ":") ? new People.Who(null, w.person(Noun.id(key)))
+				: Hands.find(w, key).map(l -> new People.Who(l, null)).orElse(null);
 	}
 }

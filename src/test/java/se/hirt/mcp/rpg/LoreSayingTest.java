@@ -45,7 +45,7 @@ class LoreSayingTest {
 	@Test
 	void theStateIsSentWholeOnlyWhenItChanged() throws Exception {
 		try (Engine engine = engine(tempDb("lore-saying-now"))) {
-			String c = campaign(engine, 7, "Gimur");
+			String c = campaign(engine, 7, "Baunthor");
 			Map<String, Object> view = Map.of("of", "market");
 			List<Object> sent = new ArrayList<>();
 			for (ToolResponse r : List.of(tools(engine).world("VIEW", c, null, view),
@@ -53,7 +53,7 @@ class LoreSayingTest {
 				sent.add(((Map<?, ?>) Json.readMap(((TextContent) r.firstContent()).text()).get("meta")).get("now"));
 			}
 			assertEquals(List.of(true, false, true), sent.stream().map(n -> n instanceof Map).toList());
-			assertTrue(((String) sent.get(1)).startsWith("Tuesday 1 December, year 200; Gimur, "), sent::toString);
+			assertTrue(((String) sent.get(1)).startsWith("Tuesday 1 December, year 200; Baunthor, "), sent::toString);
 		}
 	}
 

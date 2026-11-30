@@ -29,9 +29,9 @@ final class Foes {
 		Dens.Den den = den(w, d);
 		String away = Kernel.away(c, d);
 		if (den == null || away != null) {
-			return Kernel.nothing(away != null ? away
-					: d.trouble() == TroubleKind.FEUD ? "a feud is two houses, not foes: their heads make peace"
-							: d.name(w) + " has no foes the world counts: fight them as told");
+			return Kernel.nothing(away != null ? away : d.trouble() == TroubleKind.FEUD
+					? "a feud is two houses, not foes: their heads make peace"
+					: d.name(w) + " has no foes the world counts: fight them as told (for you, not the player)");
 		}
 		List<String> made = new ArrayList<>();
 		long at = c.tx().get("campaign", c.cid()).lng("current_location_id");

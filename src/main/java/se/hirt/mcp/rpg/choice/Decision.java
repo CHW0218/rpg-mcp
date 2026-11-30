@@ -81,6 +81,31 @@ public final class Decision {
 	}
 
 	/** The tool and the field (a dotted path into its arguments) that record the answer. */
+	public String path() {
+		return path;
+	}
+
+	public List<Option> options() {
+		return options;
+	}
+
+	/** How many to choose: at least, and at most. */
+	public int min() {
+		return min;
+	}
+
+	public int max() {
+		return max;
+	}
+
+	public boolean optional() {
+		return optional;
+	}
+
+	public Object detail(String key) {
+		return details.get(key);
+	}
+
 	public Decision recordedBy(String tool, String path) {
 		this.tool = tool;
 		this.action = null;

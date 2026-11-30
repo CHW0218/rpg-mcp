@@ -168,8 +168,8 @@ final class Places {
 	 * site the band has not emptied, travellers fleeing a town taken within the month.
 	 */
 	static List<String> hooks(Tx tx, long cid, long fromLocationId, long toLocationId) {
-		int p = WorldSync.province(tx, cid, toLocationId);
-		p = p != World.NONE ? p : WorldSync.province(tx, cid, fromLocationId);
+		int p = province(tx, cid, toLocationId);
+		p = p != World.NONE ? p : province(tx, cid, fromLocationId);
 		World w = WorldStore.world(tx, cid);
 		return p == World.NONE ? List.of()
 				: hooks(w, WorldSync.bound(tx, cid), p, place -> Things.emptied(WorldStore.ledger(tx, cid), place));
@@ -272,5 +272,26 @@ final class Places {
 				.iterate(log.size() - 1, i -> i >= 0, i -> i - 1).filter(i -> log.get(i) instanceof Event.TroubleBegan b
 						&& b.province() == p.id && b.kind() == t.kind() && b.month() == t.since())
 				.findFirst().orElse(World.NONE);
+	}
+
+	/** A location's province by its lineage, else where the roads to it lead; NONE if nowhere. */
+	static int province(Tx tx, long cid, long location) {
+		return province(tx, cid, location, new java.util.HashSet<>());
+	}
+
+	private static int province(Tx tx, long cid, long at, java.util.Set<Long> seen) {
+		for (long id : seen.add(at) ? WorldService.lineage(tx, at) : List.<Long> of()) {
+			int p = tx.queryOne("SELECT place_key FROM lore_place WHERE campaign_id = ? AND location_id = ?", cid, id)
+					.map(r -> r.str("place_key").split("/")[0].substring(1)).map(Integer::parseInt).orElse(World.NONE);
+			p = p != World.NONE ? p
+					: tx.query("SELECT location_a_id AS a, location_b_id AS b FROM location_connection WHERE "
+							+ "campaign_id = ? AND (location_a_id = ? OR location_b_id = ?)", cid, id, id).stream()
+							.mapToInt(c -> province(tx, cid, c.lng("a") == id ? c.lng("b") : c.lng("a"), seen))
+							.filter(x -> x != World.NONE).findFirst().orElse(World.NONE);
+			if (p != World.NONE) {
+				return p;
+			}
+		}
+		return World.NONE;
 	}
 }

@@ -75,6 +75,7 @@ public class RpgException extends RuntimeException {
 		error.put("message", getMessage());
 		error.put("retryable", retryable);
 		error.put("details", details);
+		error.put("for", "you, not the player: in the story there is only what it means there");
 		return Map.of("error", error);
 	}
 

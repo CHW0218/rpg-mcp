@@ -97,7 +97,7 @@ final class Locals {
 		}
 
 		String worldRef() {
-			return "local:p" + province + ":" + role.name().toLowerCase() + (index > 0 ? index : "") + ":" + since;
+			return Hands.key(province, role, index, since);
 		}
 	}
 
@@ -137,12 +137,12 @@ final class Locals {
 	static List<Local> set(World w, Province p) {
 		Drawn drawn = new Drawn(w, p);
 		List<Local> out = new ArrayList<>();
-		Arrays.stream(Role.values()).filter(r -> r.ordinal() < Role.HEAD.ordinal())
-				.forEach(r -> out.add(local(w, p, r, 0, since(w, p, r, w.month), List.of(r.block), null, drawn)));
-		Hands.of(w, p, drawn.causes())
-				.forEach(o -> out.add(local(w, p, o.role(), o.index(),
-						o.since() != World.NONE ? Math.max(o.since(), took(p)) : since(w, p, o.role(), w.month),
-						o.blocks(), o.cause(), drawn)));
+		Arrays.stream(Role.values()).filter(r -> r.ordinal() < Role.HEAD.ordinal()).forEach(r -> out.add(
+				local(w, p, r, 0, Hands.filled(w, p, r, 0, since(w, p, r, w.month)), List.of(r.block), null, drawn)));
+		Hands.of(w, p, drawn.causes()).forEach(o -> out.add(local(w, p, o.role(), o.index(),
+				Hands.filled(w, p, o.role(), o.index(),
+						o.since() != World.NONE ? Math.max(o.since(), took(p)) : since(w, p, o.role(), w.month)),
+				o.blocks(), o.cause(), drawn)));
 		return out;
 	}
 
@@ -152,7 +152,7 @@ final class Locals {
 	}
 
 	/** Read once for a town: names made, its events, those that count, causes, and those drawn. */
-	private record Drawn(Map<String, Integer> made, List<Integer> here, List<Integer> lived, List<Integer> causes,
+	record Drawn(Map<String, Integer> made, List<Integer> here, List<Integer> lived, List<Integer> causes,
 			Map<String, Self> selves) {
 		Drawn(World w, Province p) {
 			this(new HashMap<>(), IntStream.range(0, w.log.size())
@@ -172,7 +172,7 @@ final class Locals {
 	}
 
 	/** The holder of a place for the term begun at {@code since}, as they are now. */
-	private static Local local(
+	static Local local(
 		World w, Province p, Role r, int index, int since, List<String> blocks, String cause, Drawn drawn) {
 		Self s = self(w, p, r, index, since, drawn);
 		return new Local(r, p.id, since, index, s.name(), s.age() + (w.month - since) / WorldTuning.MONTHS_PER_YEAR,

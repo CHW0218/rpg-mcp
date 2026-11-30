@@ -63,9 +63,8 @@ a GM call. `effect` fields by `kind`:
   `level_up:VALIDATE` → `level_up:COMMIT` (or `level_up:ABANDON`). Hit points are fixed by `rules.hp_progression`
   at `BEGIN` (abandoning and restarting retains the original hit die). A stat-block companion's first level-up is
   their class promotion (`choices.class`, plus species/background/skills/feat follow-ups).
-- **A band** (hired swords, retainers) is made in play, one member at a time: find a stat block with `rules:SEARCH`
-  (`kind: CREATURE`, e.g. guard, scout, veteran) → `character:MATERIALIZE` (name, personality) →
-  `character:MEMBERSHIP` `JOIN` → a weekly wage `economy:DEFINE_CASH_FLOW` from the payer to the member (ECONOMY).
+- **A band** grows in play: a hand of the world is hired by `world:ACT {deed: promise, to: the hand, days}`
+  (topic WORLD), which makes the character, joins them and sets the wage.
 
 ## Chronicle Chapters & Synopses
 

@@ -78,9 +78,7 @@ final class Binds {
 		for (Bind b : Stream.concat(all(tx, cid, Kind.PERSON).stream(), all(tx, cid, Kind.LOCAL).stream()).toList()) {
 			String[] ref = b.worldRef.split(":");
 			Integer age = b.kind == Kind.PERSON ? Integer.valueOf(w.person(Integer.parseInt(ref[1])).age(w.month))
-					: Locals.set(w, w.provinces[Integer.parseInt(ref[1].substring(1))]).stream()
-							.filter(l -> l.worldRef().equals(b.worldRef)).findFirst().map(Locals.Local::age)
-							.orElse(null);
+					: Hands.find(w, b.worldRef).map(Locals.Local::age).orElse(null);
 			Row c = tx.get("character", Ref.id(b.engineRef, Ref.CHARACTER));
 			if (age != null && !"DEAD".equals(c.str("life_state")) && !age.equals(c.integer("age"))) {
 				tx.update("character", c.id(), Map.of("age", age, "revision", c.lng("revision") + 1));

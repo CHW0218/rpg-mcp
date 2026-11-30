@@ -53,7 +53,8 @@ class ClassStartingEquipmentTest {
 					map("class", "Fighter", "fighting_style", "Great Weapon Fighting", "weapon_mastery", MASTERY));
 			Map<String, Object> sheet = m(updated.get("sheet"));
 			Map<String, Object> preview = m(sheet.get("starting_equipment"));
-			List<Map<String, Object>> decisions = list(updated.get("decisions"));
+			List<Map<String, Object>> decisions = list(
+					engine.characters().choices(campaign, "EQUIPMENT", pc).get("decisions"));
 			Map<String, Object> creation = engine.db()
 					.read(tx -> tx.get("character", Ref.id(pc, Ref.CHARACTER)).map("creation_json"));
 

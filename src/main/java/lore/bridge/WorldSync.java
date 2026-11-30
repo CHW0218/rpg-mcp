@@ -163,19 +163,6 @@ final class WorldSync {
 		return out;
 	}
 
-	/** The province a location lies in, through its lineage, or World.NONE. */
-	static int province(Tx tx, long cid, long locationId) {
-		for (long id : WorldService.lineage(tx, locationId)) {
-			Row r = tx.queryOne("SELECT place_key FROM lore_place WHERE campaign_id = ? AND location_id = ?", cid, id)
-					.orElse(null);
-			if (r != null) {
-				String key = r.str("place_key");
-				return Integer.parseInt(key.substring(1, key.contains("/") ? key.indexOf('/') : key.length()));
-			}
-		}
-		return World.NONE;
-	}
-
 	private static void places(Tx tx, long cid, World w, Map<String, Long> bound, Row opening) {
 		for (Province p : w.provinces) {
 			String key = "p" + p.id;
@@ -268,7 +255,7 @@ final class WorldSync {
 	static int here(Tx tx, long cid) {
 		Row campaign = tx.get("campaign", cid);
 		return campaign.isNull("current_location_id") ? World.NONE
-				: province(tx, cid, campaign.lng("current_location_id"));
+				: Places.province(tx, cid, campaign.lng("current_location_id"));
 	}
 
 	/** The place a location ref names; else refused with those of its province or the party's. */
@@ -284,7 +271,7 @@ final class WorldSync {
 	/** By name or by the ref of a location in it; else refused with the nearest names. */
 	static int province(Tx tx, long cid, World w, String ref) {
 		if (ref != null && ref.startsWith(Ref.LOCATION + ":")) {
-			return require(province(tx, cid, Ref.id(ref, Ref.LOCATION)), "The province of " + ref);
+			return require(Places.province(tx, cid, Ref.id(ref, Ref.LOCATION)), "The province of " + ref);
 		}
 		return Optional.of(provinceNamed(w, ref)).filter(p -> p != World.NONE)
 				.orElseThrow(() -> Refs.refused("ref", "a town or province name, or a location:N in it", ref,

@@ -327,7 +327,9 @@ class LoreBindTest {
 			Realm owner = w.realm(t.owner);
 			if (t.wild() || owner == null || !owner.kind.landed() || owner.capital != t.id || paid(w, t) == null
 					|| Troubles.of(t).size() > 1 || owner.kin.stream().filter(id -> w.person(id).alive).count() < 2
-					|| w.armies.stream().anyMatch(a -> a.leader == owner.ruler)) {
+					|| w.armies.stream().anyMatch(a -> a.leader == owner.ruler)
+					|| Ground.places(w, t.id).stream().noneMatch(s -> s.kind() != lore.ground.PlaceKind.TOWN
+							&& s.cause() != World.NONE && !Worlds.things(w, s).isEmpty())) {
 				continue;
 			}
 			// The nearest such province whose trouble's news has come (8 road days, two months), with no

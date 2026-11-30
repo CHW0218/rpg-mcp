@@ -147,8 +147,8 @@ class Playtest5Test {
 			String violations = engine.characters().validateDraft(campaign, pc).get("violations").toString();
 			assertTrue(violations.contains("fighting_style, rule=REQUIRED")
 					&& violations.contains("weapon_mastery, rule=REQUIRED"), violations);
-			List<?> decisions = (List<?>) engine.characters()
-					.updateDraft(op(), campaign, pc, null, map("personality", "Grim.")).get("decisions");
+			engine.characters().updateDraft(op(), campaign, pc, null, map("personality", "Grim."));
+			List<?> decisions = (List<?>) engine.characters().choices(campaign, "FEAT", pc).get("decisions");
 			assertTrue(
 					decisions.toString().contains("id=fighting_style") && decisions.toString().contains("Longsword"));
 			engine.characters().updateDraft(op(), campaign, pc, null, map("fighting_style", "Great Weapon Fighting",

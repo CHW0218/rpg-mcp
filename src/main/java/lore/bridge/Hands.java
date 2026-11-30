@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import lore.ground.Ground;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
@@ -11,6 +12,7 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.Trait;
 import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
+import lore.strategic.model.WorldTuning;
 import lore.strategic.troubles.Troubles;
 import se.hirt.mcp.rpg.rules.Money;
 import java.util.stream.IntStream;
@@ -141,5 +143,35 @@ final class Hands {
 
 	private static List<String> blocks(String ... names) {
 		return Arrays.stream(names).map(n -> Locals.BLOCKS + n).toList();
+	}
+
+	/**
+	 * A place whose holder was hired away or died is held anew a season later: a new term, as an
+	 * office's, and a new person drawn for it.
+	 */
+	static int filled(World w, Province p, Locals.Role r, int index, int since) {
+		for (Integer v; (v = w.vacated.get(key(p.id, r, index, since))) != null
+				&& w.month >= v + WorldTuning.MONTHS_PER_SEASON;) {
+			since = v + WorldTuning.MONTHS_PER_SEASON;
+		}
+		return since;
+	}
+
+	static String key(int province, Locals.Role role, int index, int since) {
+		return "local:p" + province + ":" + role.name().toLowerCase() + (index > 0 ? index : "") + ":" + since;
+	}
+
+	/** A local by key: the present holder, or one whose place was held anew after them. */
+	static Optional<Locals.Local> find(World w, String key) {
+		if (key == null || !key.startsWith("local:p")) {
+			return Optional.empty();
+		}
+		Province p = w.provinces[Integer.parseInt(key.split(":")[1].substring(1))];
+		List<Locals.Local> set = Locals.set(w, p);
+		int since = Integer.parseInt(key.substring(key.lastIndexOf(':') + 1));
+		return set.stream().filter(l -> l.worldRef().equals(key)).findFirst()
+				.or(() -> set.stream().filter(l -> key.equals(key(p.id, l.role(), l.index(), since))).findFirst()
+						.map(l -> Locals.local(w, p, l.role(), l.index(), since, List.of(l.block()), l.cause(),
+								new Locals.Drawn(w, p))));
 	}
 }

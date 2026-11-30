@@ -194,14 +194,16 @@ public final class CampaignService {
 					cols.put("ruleset_namespace", ns[0]);
 					cols.put("ruleset_version", ns[1]);
 					cols.put("status", "SETUP");
-					cols.put("harness_state", HarnessState.SETUP_CONTENT_PROFILE.name());
+					cols.put("harness_state", HarnessState.SETUP_EXPERIENCE.name());
 					cols.put("revision", 0);
 					cols.put("created_at", Instant.now().toString());
 					long id = tx.insert("campaign", cols);
 					tx.bindCampaign(id);
 					tx.insert("policy_state", Map.of("campaign_id", id, "revision", 0));
-					tx.insert("campaign_setup_draft",
-							Map.of("campaign_id", id, "payload_json", "{}", "status", "OPEN", "revision", 0));
+					SetupDraft draft = new SetupDraft(SetupDraft.defaults());
+					tx.insert("campaign_setup_draft", Map.of("campaign_id", id, "payload_json",
+							Json.write(draft.payload()), "status", "OPEN", "revision", 0));
+					syncPolicy(tx, id, draft);
 					tx.touched(Ref.of(Ref.CAMPAIGN, id), 0);
 					return setupStateOf(tx, tx.get("campaign", id));
 				});
@@ -290,12 +292,10 @@ public final class CampaignService {
 		constraints.put("progression", SetupDraft.PROGRESSION);
 		constraints.put("gm_override_policy", SetupDraft.OVERRIDE_POLICIES);
 		constraints.put("continuation_policy", SetupDraft.CONTINUATION);
-		constraints.put("fantasy_style", SetupDraft.FANTASY_STYLES);
 		constraints.put("surprise_me", "Any creative field may hold the value SURPRISE_ME to delegate it to the GM.");
 		m.put("constraints", constraints);
-		m.put("interview", "Ask decisions[0] only: put its question to the player with every option and description, "
-				+ "numbered, plus a custom answer where allow_custom is true; record the answer; read the decisions again. "
-				+ "For an optional question recorded by campaign_setup:UPDATE, send JSON null at its path to accept the default.");
+		m.put("interview", "Ask what the decisions ask, in the player's own words, and record each answer where it "
+				+ "says; everything else is set already and changes only when the player raises it.");
 		m.put("meta", Harness.meta(campaign, null));
 		return m;
 	}
@@ -332,12 +332,6 @@ public final class CampaignService {
 			tx.update("campaign", campaignId, campaignCols);
 			tx.touched(Ref.of(Ref.CAMPAIGN, campaignId), campaign.lng("revision") + 1);
 			Map<String, Object> state = setupStateOf(tx, tx.get("campaign", campaignId));
-			// One answer at a time: the next decision in full, the later ones by id and question (stage 7, B7).
-			var open = new ArrayList<Map<?, ?>>();
-			for (Object d : (List<?>) state.get("decisions"))
-				open.add(open.isEmpty() ? (Map<?, ?>) d
-						: Map.of("id", ((Map<?, ?>) d).get("id"), "question", ((Map<?, ?>) d).get("question")));
-			state.put("decisions", open);
 			state.remove("outstanding");
 			if (!warnings.isEmpty()) {
 				@SuppressWarnings("unchecked")
@@ -371,8 +365,8 @@ public final class CampaignService {
 			Map<String, Object> cp = draft.sectionOrCreate("content_profile");
 			cp.put("player_constraints", new LinkedHashMap<>(Map.of("max_profile", cap)));
 			if (draft.profile() != null && SetupDraft.exceedsCap(draft.profile(), cap)) {
-				throw RpgException.policyDenied("The selected profile " + draft.profile() + " exceeds the cap " + cap
-						+ " derived from the player's age; choose a lower profile.");
+				cp.put("profile", cap);
+				warnings.add("The content profile is lowered to " + cap + ", the most the player's age allows.");
 			}
 		}
 		case "content_profile" -> {

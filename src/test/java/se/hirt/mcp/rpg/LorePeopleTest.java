@@ -63,10 +63,18 @@ class LorePeopleTest {
 			String campaign = campaign(engine, peace.seed(), peace.it().name);
 			advanceMonths(engine, campaign, peace.months());
 			List<?> hands = (List<?>) view(engine, campaign, Map.of("of", "who", "role", "sellsword")).get("hands");
-			assertEquals(Worlds.hands(peace.world(), peace.it().id).stream().map(Worlds.Hand::cause).toList(),
-					hands.stream().map(h -> ((Map<?, ?>) ((Map<?, ?>) h).get("nature")).get("mark")).toList());
-			assertEquals(2, hands.stream().filter(h -> "warrior-infantry".equals(((Map<?, ?>) h).get("is"))
-					&& Json.write(h).contains("disbanded from the levy after the peace: ")).count());
+			// The cause, before its date (which the views give by the calendar).
+			assertEquals(
+					Worlds.hands(peace.world(), peace.it().id).stream().map(h -> h.cause().split(": ")[0]).toList(),
+					hands.stream().map(
+							h -> String.valueOf(((Map<?, ?>) ((Map<?, ?>) h).get("nature")).get("mark")).split(": ")[0])
+							.toList());
+			assertEquals(2,
+					hands.stream()
+							.filter(h -> "warrior-infantry".equals(((Map<?, ?>) h).get("is"))
+									&& Json.write(h).contains("disbanded from the levy after the peace: "))
+							.count(),
+					hands::toString);
 		}
 	}
 
@@ -235,24 +243,32 @@ class LorePeopleTest {
 	void newsAheadOfTheRoadIsPaidForOnce() throws Exception {
 		var found = find("a ruler at a court that claims a neighbour", 24,
 				w -> w.landed().stream().filter(r -> r.capital != World.NONE && Worlds.where(w, r.ruler) == r.capital
+						&& r.treasury >= 3 * r.income
 						&& r.claims.keySet().stream()
 								.anyMatch(q -> w.provinces[q].owner != r.id
 										&& Arrays.stream(w.provinces[r.capital].neighbors).anyMatch(n -> n == q)))
 						.findFirst().orElse(null));
 		Realm r = found.it();
-		int q = r.claims.keySet().stream()
-				.filter(x -> found.world().provinces[x].owner != r.id
-						&& Arrays.stream(found.world().provinces[r.capital].neighbors).anyMatch(n -> n == x))
-				.findFirst().orElseThrow();
+		List<Integer> claimed = r.claims.keySet().stream().filter(x -> found.world().provinces[x].owner != r.id
+				&& Arrays.stream(found.world().provinces[r.capital].neighbors).anyMatch(n -> n == x)).toList();
 		try (Engine engine = engine(tempDb("lore-people-tell"))) {
 			String campaign = campaign(engine, found.seed(), found.world().provinces[r.capital].name);
 			advanceMonths(engine, campaign, found.months());
-			String line = lines(act(engine, campaign,
-					Map.of("deed", "harm", "to", found.world().provinces[q].name, "amount", 5, "seen", false))
-					.get("events")).getFirst();
-			Map<String, Object> tell = Map.of("deed", "tell", "to", "person:" + r.ruler, "what", line);
+			Map<String, Object> tell = null, told = Map.of();
 			long purse = LoreBindTest.purse(engine, campaign);
-			assertTrue(lines(act(engine, campaign, tell).get("then")).getFirst().endsWith(" for news."));
+			// News of a claimed neighbour that the court wants and has not had.
+			for (int q : claimed) {
+				String line = lines(act(engine, campaign,
+						Map.of("deed", "harm", "to", found.world().provinces[q].name, "amount", 5, "seen", false))
+						.get("events")).getFirst();
+				tell = Map.of("deed", "tell", "to", "person:" + r.ruler, "what", line);
+				told = act(engine, campaign, tell);
+				if (told.get("then") != null) {
+					break;
+				}
+			}
+			assertNotNull(told.get("then"), told::toString);
+			assertTrue(lines(told.get("then")).getFirst().endsWith(" for news."), told::toString);
 			assertTrue(LoreBindTest.purse(engine, campaign) > purse);
 			assertNull(act(engine, campaign, tell).get("then"));
 		}

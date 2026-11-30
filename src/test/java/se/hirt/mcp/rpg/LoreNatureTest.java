@@ -173,7 +173,7 @@ class LoreNatureTest {
 				Map<?, ?> holds = (Map<?, ?>) view.get("holds");
 				List<String> things = lines(holds.get("things"));
 				Event made = w.log.events().get(site.cause());
-				assertEquals(coin(w, site) + " gp", holds.get("coin"), view::toString);
+				assertEquals(coin(w, site) == 0 ? "none" : coin(w, site) + " gp", holds.get("coin"), view::toString);
 				switch (made) {
 				case Event.Battle b -> {
 					int pieces = Math.max(1, b.losses() / 200);
@@ -269,8 +269,11 @@ class LoreNatureTest {
 	 * null.
 	 */
 	private static List<Place> sites(World w) {
+		// A vault a power of the wild left is a lair, not an uncovered vault.
 		List<Place> all = java.util.Arrays.stream(w.provinces).flatMap(p -> Ground.places(w, p.id).stream())
-				.filter(s -> s.cause() != World.NONE).toList();
+				.filter(s -> s.cause() != World.NONE
+						&& (s.kind() != PlaceKind.VAULT || w.log.events().get(s.cause()) instanceof Event.Uncovered))
+				.toList();
 		List<Place> out = new ArrayList<>();
 		for (PlaceKind kind : List.of(PlaceKind.BATTLEFIELD, PlaceKind.FALLEN_COURT)) {
 			all.stream().filter(s -> s.kind() == kind).findFirst().ifPresent(out::add);
@@ -300,7 +303,8 @@ class LoreNatureTest {
 		case Event.Battle b -> b.losses() / 100;
 		case Event.SiegeWon x -> site.wealth() * 20 / (x.sacked() ? 10 : 1);
 		case Event.RealmFell _ -> Math.max(0, site.wealth());
-		default -> site.tier() * 20;
+		case Event.Plague _,Event.Uncovered _ -> site.tier() * 20;
+		default -> 0; // a lair a power of the wild left holds no coin
 		};
 		return figure * new SeededDice(Objects.hash(w.seed, place.cause())).d(6) / 3;
 	}

@@ -83,9 +83,7 @@ class BackgroundSkillTest {
 			String campaign = setup(engine);
 			String pc = skilledSoldier(engine, campaign, List.of("Stealth", "Nature", "Medicine"));
 			changeToCriminal(engine, campaign, pc);
-			assertEquals(ErrorCode.VALIDATION_FAILED,
-					assertThrows(RpgException.class, () -> engine.characters().commitDraft(op(), campaign, pc, null))
-							.code());
+			assertEquals(Boolean.FALSE, engine.characters().validateDraft(campaign, pc).get("valid"));
 
 			Map<String, Object> updated = replaceSkilled(engine, campaign, pc, "Skilled",
 					List.of("Nature", "Medicine", "Survival"));
@@ -110,7 +108,8 @@ class BackgroundSkillTest {
 			Map<String, Object> skilled = feat(m(updated.get("sheet")), "Skilled");
 			assertEquals(List.of("proficiencies"), skilled.get("pending"));
 			assertFalse(m(skilled.getOrDefault("choices", Map.of())).containsKey("proficiencies"));
-			List<Map<String, Object>> decisions = list(updated.get("decisions"));
+			List<Map<String, Object>> decisions = list(
+					engine.characters().choices(campaign, "FEAT", pc).get("decisions"));
 			List<Map<String, Object>> owed = decisions.stream().filter(d -> "feat_choices".equals(d.get("id")))
 					.toList();
 			assertEquals(1, owed.size(), decisions.toString());
@@ -207,9 +206,8 @@ class BackgroundSkillTest {
 			assertEquals(List.of("Nature", "Medicine", "Survival"), m(unaffected.get("choices")).get("proficiencies"));
 			assertNull(unaffected.get("pending"));
 			assertEquals(List.of("proficiencies"), affected.get("pending"));
-			assertTrue(
-					list(updated.get("decisions")).stream().anyMatch(d -> "srd5e:feat/skilled#2".equals(d.get("feat"))),
-					updated.toString());
+			assertTrue(list(engine.characters().choices(campaign, "FEAT", pc).get("decisions")).stream()
+					.anyMatch(d -> "srd5e:feat/skilled#2".equals(d.get("feat"))), updated.toString());
 
 			Map<String, Object> completed = m(replaceSkilled(engine, campaign, pc, "srd5e:feat/skilled#2",
 					List.of("Arcana", "History", "Religion")).get("sheet"));

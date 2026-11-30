@@ -146,7 +146,7 @@ public class RpgTools {
 
 	// ── Campaign setup & house rules ───────────────────────────────────
 
-	@Tool(name = "campaign_setup", description = "Resumable campaign setup interview and standing house rules (see get_instructions topic SETUP). Actions: "
+	@Tool(name = "campaign_setup", description = "Campaign setup, begun in three questions with the rest at defaults, and standing house rules (see get_instructions topic SETUP). Actions: "
 			+ "GET (read) {}; "
 			+ "UPDATE (mut) {changes, expected_revision?} (legal choices come from returned decisions); "
 			+ "VALIDATE (read) {}; " + "COMMIT (mut) {expected_revision?}; "
@@ -202,8 +202,8 @@ public class RpgTools {
 	// ── Character creation draft ───────────────────────────────────────
 
 	@Tool(name = "character_draft", description = "Character creation draft workflow during setup (see get_instructions topic SETUP). Actions: "
-			+ "CREATE (mut) {initial?, player_controlled?}; " + "CHOICES (read) {scope?, character?}; "
-			+ "GENERATE_ABILITIES (mut) {character, method?}; "
+			+ "CREATE (mut) {initial?, player_controlled?}: what the player said; the engine proposes the rest; "
+			+ "CHOICES (read) {scope?, character?}; " + "GENERATE_ABILITIES (mut) {character, method?}; "
 			+ "UPDATE (mut) {character, changes, expected_revision?}; " + "VALIDATE (read) {character}; "
 			+ "COMMIT (mut) {character, expected_revision?}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
 	ToolResponse characterDraft(

@@ -193,4 +193,15 @@ public final class Worlds {
 		return Locals.set(w, w.provinces[province]).stream().filter(l -> l.role() == Locals.Role.HEAD)
 				.map(Locals.Local::name).toList();
 	}
+
+	/** The band's work on {@code quest} done here, as a deed that ends its cause marks it. */
+	public static void done(Database db, long cid, String quest) {
+		db.mutate(Database.Mutation.of("test_work_done", cid, "done-" + quest, "GM", Map.of()), tx -> {
+			Promises.Work x = Promises.of(tx, cid).stream().filter(q -> q.quest().equals(quest)).findFirst()
+					.orElseThrow();
+			Promises.set(tx, cid, new Promises.Work(x.quest(), x.want(), x.status(), x.cp(), x.paid(), x.payer(),
+					x.from(), x.standing(), x.event(), WorldSync.here(tx, cid)), "ACCEPTED");
+			return Map.of();
+		});
+	}
 }

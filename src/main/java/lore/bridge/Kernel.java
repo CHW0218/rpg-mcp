@@ -142,9 +142,9 @@ final class Kernel {
 	static Map<String, Object> uncovered(Call c, Deeds.Kind kind, Noun n) {
 		if (c.a().how() == null || c.a().how().isBlank()) {
 			return nothing("no rule of the world answers " + kind.name().toLowerCase() + " on " + n.name(c.w())
-					+ ": say what was done (how) and who saw (seen), and it is recorded as done");
+					+ ": say what was done (how) and who saw (seen), and it is kept as done (for you, not the player)");
 		}
-		return carry(c, "done, as told: the world knows it as those who saw it tell it",
+		return carry(c, "done, as told; those who saw it tell it so",
 				c.deed(kind, n, null, 0, 0, World.NONE, 0, " " + c.a().how() + "."));
 	}
 
@@ -275,5 +275,20 @@ final class Kernel {
 			out.add(n);
 		}
 		return out;
+	}
+
+	/**
+	 * A hook after the engine's own act: if the world cannot follow it, the act stands, the hook's
+	 * writes are undone, the world is rebuilt from its rows, and the game master is told so.
+	 */
+	static List<String> after(Tx tx, long cid, java.util.function.Supplier<List<String>> hook) {
+		List<List<String>> out = new ArrayList<>(List.of(List.of()));
+		try {
+			tx.undoneIfRefused(() -> out.set(0, hook.get()));
+		} catch (RuntimeException e) {
+			WorldStore.forget(cid);
+			return List.of("The world did not follow this (for you, not the player): " + e.getMessage());
+		}
+		return out.getFirst();
 	}
 }

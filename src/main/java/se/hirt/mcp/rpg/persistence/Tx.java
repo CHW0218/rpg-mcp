@@ -99,6 +99,34 @@ public final class Tx {
 		return checkpointMarker;
 	}
 
+	/** Runs {@code act}; if it is refused, its writes are undone before the refusal goes on. */
+	public void undoneIfRefused(Runnable act) {
+		int mark = undo.size();
+		try {
+			act.run();
+		} catch (RuntimeException e) {
+			while (undo.size() > mark) {
+				applyUndo(undo.removeLast());
+			}
+			throw e;
+		}
+	}
+
+	/** What {@code trial} returns, its writes undone: an answer as if it were done. */
+	public <T> T tried(java.util.function.Supplier<T> trial) {
+		int mark = undo.size();
+		var before = new LinkedHashMap<>(touched);
+		try {
+			return trial.get();
+		} finally {
+			while (undo.size() > mark) {
+				applyUndo(undo.removeLast());
+			}
+			touched.clear();
+			touched.putAll(before);
+		}
+	}
+
 	public List<Map<String, Object>> undoOps() {
 		return undo;
 	}

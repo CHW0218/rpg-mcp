@@ -113,7 +113,7 @@ class RpgToolsTest {
 		String guide = (String) result.get("guide");
 		assertNotNull(guide);
 		assertEquals("CORE", result.get("topic"));
-		assertTrue(guide.contains("engine owns the truth"));
+		assertTrue(guide.contains("holds every canonical fact"));
 		assertEquals(text(resources.guide()), guide);
 
 		ToolResponse mapsTopic = tools.getInstructions("MAPS", null, null);
@@ -207,7 +207,7 @@ class RpgToolsTest {
 
 	@Test
 	void resourcesAreServedAndCompactSurfaceIsBounded() {
-		assertTrue(text(resources.guide()).contains("engine owns the truth"));
+		assertTrue(text(resources.guide()).contains("holds every canonical fact"));
 		assertTrue(text(resources.fullGuide()).contains("Final graphics & mood pass"));
 		assertTrue(text(resources.rulesets()).contains("CC-BY-4.0"));
 		assertTrue(text(resources.mapCatalog()).contains("\"table_round\""));

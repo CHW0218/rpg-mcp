@@ -55,7 +55,6 @@ public final class SetupDraft {
 	public static final List<String> PROGRESSION = Described.names(Progression.class);
 	public static final List<String> OVERRIDE_POLICIES = Described.names(GmOverridePolicy.class);
 	public static final List<String> CONTINUATION = Described.names(ContinuationPolicy.class);
-	public static final List<String> FANTASY_STYLES = Described.names(FantasyStyle.class);
 	public static final Set<String> SECTIONS = Set.of("title", "player_age", "content_profile", "experience", "rules",
 			"continuation", "party", "adventure", "player_character");
 	/** The experience fields the engine reads (DESIGN.md; code design stage 7, B7). */
@@ -66,8 +65,7 @@ public final class SetupDraft {
 	public static final Set<String> ADVENTURE_KEYS = Set.of("premise", "background_truth", "opening_location",
 			"immediate_goal", "start_time", "gm_notes", "region", "tone_notes", "seeds", "story_beats", "factions",
 			"world_events", "locations", "quests", "world_map");
-	private static final Map<String, Object> OPTIONAL_DEFAULTS = Map.of("experience.fantasy_style",
-			Described.recommended(FantasyStyle.class), "experience.relationship_focus", "CENTRAL",
+	private static final Map<String, Object> OPTIONAL_DEFAULTS = Map.of("experience.relationship_focus", "PRESENT",
 			"experience.excluded_themes", List.of(), "rules.ability_generation",
 			Described.recommended(AbilityGeneration.class), "rules.progression",
 			Described.recommended(Progression.class), "rules.hp_progression",
@@ -89,6 +87,26 @@ public final class SetupDraft {
 		return OPTIONAL_DEFAULTS.get(path);
 	}
 
+	/**
+	 * What a campaign begins with, each changed only when the player says so (code design polish,
+	 * section 5): every rule at its default, the recommended content profile and death, and
+	 * companions met in the world.
+	 */
+	static Map<String, Object> defaults() {
+		var rules = new LinkedHashMap<String, Object>();
+		OPTIONAL_DEFAULTS.forEach((k, v) -> {
+			if (k.startsWith("rules.")) {
+				rules.put(k.substring("rules.".length()), v);
+			}
+		});
+		var out = new LinkedHashMap<String, Object>();
+		out.put("content_profile", new LinkedHashMap<>(Map.of("profile", Described.recommended(ContentProfile.class))));
+		out.put("rules", rules);
+		out.put("continuation", new LinkedHashMap<>(Map.of("policy", Described.recommended(ContinuationPolicy.class))));
+		out.put("party", new LinkedHashMap<>(Map.of("authorship", SURPRISE_ME)));
+		return out;
+	}
+
 	/** Explicit null accepts an optional default; omitted answers remain pending. */
 	Map<String, Object> normalizeAnswers(String section, Map<String, Object> incoming) {
 		var answers = new LinkedHashMap<>(incoming);
@@ -103,11 +121,6 @@ public final class SetupDraft {
 			boolean acceptSectionDefaults = ("rules".equals(section) || "experience".equals(section))
 					&& incoming.isEmpty() && (current == null || current.get(field) == null);
 			if (!skipped && !acceptSectionDefaults) {
-				continue;
-			}
-			Object tone = incoming.containsKey("tone") ? incoming.get("tone")
-					: current == null ? null : current.get("tone");
-			if ("experience.fantasy_style".equals(entry.getKey()) && tone != null && !SURPRISE_ME.equals(tone)) {
 				continue;
 			}
 			answers.put(field, entry.getValue());
@@ -149,7 +162,7 @@ public final class SetupDraft {
 
 	/**
 	 * The experience section as the campaign will run it, including applicable defaults (DESIGN.md
-	 * §4.2). A player who described the flavour in their own words is never overridden.
+	 * §4.2). No style is assumed: the player's words, else what the world is.
 	 */
 	public Map<String, Object> effectiveExperience() {
 		return effectiveExperience(section("experience"));
@@ -162,14 +175,8 @@ public final class SetupDraft {
 			return null;
 		}
 		var out = new LinkedHashMap<>((Map<String, Object>) experience);
-		Object style = out.get("fantasy_style");
-		Object tone = out.get("tone");
-		if (style == null || SURPRISE_ME.equals(style)) {
-			if (tone == null || SURPRISE_ME.equals(tone)) {
-				out.put("fantasy_style", optionalDefault("experience.fantasy_style"));
-			} else if (SURPRISE_ME.equals(style)) {
-				out.remove("fantasy_style");
-			}
+		if (SURPRISE_ME.equals(out.get("fantasy_style"))) {
+			out.remove("fantasy_style");
 		}
 		for (String field : List.of("relationship_focus", "excluded_themes")) {
 			if (out.get(field) == null || SURPRISE_ME.equals(out.get(field))) {
@@ -285,11 +292,10 @@ public final class SetupDraft {
 	public List<String> outstanding(Tx tx, long campaignId) {
 		var out = new ArrayList<String>();
 		if (profile() == null) {
-			out.add("content_profile.profile — choose a PEGI content profile (optionally record player_age first)");
+			out.add("content_profile.profile — the PEGI content profile the player's words imply");
 		}
 		if (section("experience") == null) {
-			out.add("experience — fantasy_style, tone, themes, authorship preferences (SURPRISE_ME is a valid answer; "
-					+ "the default is EPIC, a Baldur's Gate-style fantasy epic)");
+			out.add("experience — the tone and limits in the player's own words (tone, excluded_themes)");
 		}
 		if (section("rules") == null) {
 			out.add("rules — ability_generation, progression, gm_override_policy (defaults apply if left empty)");

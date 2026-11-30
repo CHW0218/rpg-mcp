@@ -204,6 +204,8 @@ class LoreSecondTest {
 					.findFirst().orElse(null);
 			if (!p.wild() && owner != null && owner.kind.landed() && t != null && !calm.isEmpty()
 					&& owner.treasury >= 3 * 50 * t.severity() && !sites(w, p, t).isEmpty()
+					&& lore.bridge.Worlds.hands(w, p.id).stream().skip(1)
+							.anyMatch(h -> h.rules().stream().noneMatch(r -> r.contains("offers less")))
 					&& w.realms.stream().filter(r -> r.name.contains(part(owner))).count() == 1) {
 				return new Town(w, p, t, calm);
 			}

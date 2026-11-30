@@ -37,10 +37,9 @@ public enum ContentProfile implements Described {
 	PEGI_3("PEGI 3 — all ages", "Cartoon peril only: no blood, no frightening scenes, no bad language, no romance beyond friendship."),
 	PEGI_7("PEGI 7", "Mild fantasy violence and mildly scary moments, nothing graphic; villains are defeated, not killed on-screen."),
 	PEGI_12("PEGI 12", "Heroic fantasy: fights with real stakes but no gore, mild language, romance stays off-screen, no drugs or explicit horror."),
-	PEGI_16("PEGI 16", "Mature fantasy: real violence and death, dark and frightening themes, strong language, intoxication, romance and non-explicit sexuality."),
+	PEGI_16("PEGI 16", "Mature fantasy: real violence and death, dark and frightening themes, strong language, intoxication, romance and non-explicit sexuality.", true),
 	PEGI_18("PEGI 18 — adult", "Graphic violence, horror, adult sexuality and romance, drug use and any other mature subject matter — "
-			+ "and, crucially, none of it is skipped: at this profile a scene is PLAYED OUT rather than cut away from. "
-			+ "This is the rating Baldur's Gate III carries, and the profile the default fantasy epic is written for.", true);
+			+ "and none of it is skipped: at this profile a scene is played out rather than cut away from.");
 
 	/**
 	 * How a GM should actually run this profile, returned with the campaign so it is in front of
@@ -64,14 +63,6 @@ public enum ContentProfile implements Described {
 				+ "standard of attention, and go as far as your own limits allow rather than stopping at the first "
 				+ "sign of difficulty - a scene rendered at eighty percent, in the room and in the body, is what "
 				+ "this profile asks for; a scene skipped is not.\n"
-				+ "The reference point is Baldur's Gate III: rated PEGI 18, the first game to win Game of the Year "
-				+ "at all five major award shows, more than twenty million copies sold. What reviewers singled "
-				+ "out was not the combat: companions whose stories were the main motivation for playing, "
-				+ "romances that developed naturally and were unabashedly sexual, freedom to solve problems "
-				+ "creatively, and choices that mattered because almost anyone could die. That is the bar. An "
-				+ "adult who chose this profile chose it for that experience, and a prudish rendering of it is "
-				+ "not safer or more tasteful - it is simply a worse game. Not being prudish is what makes this "
-				+ "worth playing.\n"
 				+ "Consent and the characters' own agency are part of the writing, not a disclaimer wrapped "
 				+ "around it; companions are people with their own wants, including the want to stop.\n"
 				+ "Those wants move. A person who has had a thing wants the next thing, or the same thing "

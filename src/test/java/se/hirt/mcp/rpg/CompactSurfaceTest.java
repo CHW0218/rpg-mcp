@@ -272,8 +272,8 @@ class CompactSurfaceTest {
 	void modularProtocolGuideCoversAllTopicsAndFitsCompactCoreBudget() {
 		String core = ProtocolGuide.read("CORE");
 		assertTrue(core.length() < 12_000, "CORE guide should stay lean (~8-10 KB), got " + core.length());
-		assertTrue(core.contains("engine owns the truth"));
-		assertTrue(core.contains("Baldur's Gate"));
+		assertTrue(core.contains("holds every canonical fact"));
+		assertFalse(core.contains("Baldur's Gate"));
 		for (String topic : ProtocolGuide.TOPICS) {
 			String text = ProtocolGuide.read(topic);
 			assertFalse(text.isBlank(), "Empty guide topic: " + topic);

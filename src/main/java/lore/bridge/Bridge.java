@@ -142,17 +142,17 @@ public final class Bridge {
 
 	/** An encounter ended: a den whose foes are all dead or fled is harmed. */
 	public static List<String> onFightEnd(Tx tx, long cid, long encounter) {
-		return Foes.fought(tx, cid, encounter);
+		return Kernel.after(tx, cid, () -> Foes.fought(tx, cid, encounter));
 	}
 
 	/** Before the clock's cash flows run: the keep priced here, rations eaten on the road. */
 	public static List<String> onDays(Tx tx, long cid, long fromMinutes, long toMinutes) {
-		return Market.days(tx, cid, fromMinutes, toMinutes);
+		return Kernel.after(tx, cid, () -> Market.days(tx, cid, fromMinutes, toMinutes));
 	}
 
 	/** A character's life state became dead in the engine (code design stage 5a, section 3). */
 	public static void onDeath(Tx tx, long cid, long characterId, Long by, String cause) {
-		People.onDeath(tx, cid, characterId, by, cause);
+		Kernel.after(tx, cid, () -> People.onDeath(tx, cid, characterId, by, cause));
 	}
 
 	/** A location the world made, as world:VIEW place shows it; empty for any other. */
@@ -173,7 +173,8 @@ public final class Bridge {
 		}
 		boolean month = WorldStore.month(fromMinutes) != WorldStore.month(toMinutes);
 		int first = month ? advance(tx, cid, toMinutes) : Integer.MAX_VALUE;
-		return News.advance(tx, cid, WorldStore.world(tx, cid), fromMinutes, toMinutes, first);
+		return Kernel.after(tx, cid,
+				() -> News.advance(tx, cid, WorldStore.world(tx, cid), fromMinutes, toMinutes, first));
 	}
 
 	/** What a stride or journey brought the band (POLISH 3, 4); empty outside the world. */

@@ -89,6 +89,10 @@ final class Deeds {
 	 */
 	static int apply(World w, Deed d) {
 		int event = d.logged() ? w.log(Traces.of(w, d)) : World.NONE;
+		if (d.to != null && d.to.startsWith("local:")
+				&& (Promises.Term.HIRE.word().equals(d.how) || d.kind == Kind.HARM && FATE.equals(d.doer))) {
+			w.vacated.putIfAbsent(d.to, d.month);
+		}
 		Realm r = w.realm(d.realm);
 		if ((d.kind == Kind.GIVE || d.kind == Kind.TAKE) && r != null && d.coin > 0) {
 			// A realm's treasury is the simulation's coin, one to one with gold (code design kernel, A0).

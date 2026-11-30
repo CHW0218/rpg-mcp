@@ -76,6 +76,27 @@ class LoreHandsTest {
 	}
 
 	/**
+	 * Code design polish, section 5: a hand's place is held again a season after the hand was
+	 * hired, by someone new.
+	 */
+	@Test
+	void aHandsPlaceIsHeldAgainASeasonAfterTheyWereHired() throws Exception {
+		String name = hireable(Found.IT.world(), Found.IT.it()).getFirst();
+		try (Engine engine = engine(tempDb("lore-hands-again"))) {
+			String campaign = at(engine);
+			long cid = se.hirt.mcp.rpg.protocol.Ref.id(campaign, "campaign");
+			String cause = Worlds.hands(Worlds.world(engine.db(), cid), Found.IT.it().id).stream()
+					.filter(h -> h.name().equals(name)).findFirst().orElseThrow().cause();
+			String known = knownAs(engine, campaign, name);
+			hire(engine, campaign, known, 120);
+			advanceMonths(engine, campaign, 4);
+			List<String> there = Worlds.hands(Worlds.world(engine.db(), cid), Found.IT.it().id).stream()
+					.filter(h -> h.cause().equals(cause)).map(Worlds.Hand::name).toList();
+			assertFalse(there.isEmpty() || there.contains(name), there::toString);
+		}
+	}
+
+	/**
 	 * The names of the town's hands the band could hire, in their order, past the rough one (half a
 	 * wage).
 	 */

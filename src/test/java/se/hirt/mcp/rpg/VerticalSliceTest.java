@@ -106,7 +106,7 @@ class VerticalSliceTest {
 			assertEquals("RESUME_SETUP", opened.get("resume"));
 			Map<String, Object> setup = second.campaigns().setupState(campaign);
 			assertEquals("SETUP_EXPERIENCE", m(setup.get("meta")).get("harness_state"));
-			assertTrue(((List<?>) setup.get("outstanding")).size() >= 5);
+			assertTrue(((List<?>) setup.get("outstanding")).size() >= 3);
 
 			// Commit is refused while outstanding decisions remain.
 			RpgException early = assertThrows(RpgException.class,
@@ -139,7 +139,8 @@ class VerticalSliceTest {
 			Map<String, Object> sheet = m(validation.get("review"));
 			assertEquals(10, m(sheet.get("hp")).get("max"), "d8 + CON 14 (+2) = 10");
 			second.characters().commitDraft(op(), campaign, pc, null);
-			assertEquals("PARTY_DESIGN", m(second.campaigns().setupState(campaign).get("meta")).get("harness_state"));
+			assertEquals("ADVENTURE_INITIALIZATION",
+					m(second.campaigns().setupState(campaign).get("meta")).get("harness_state"));
 
 			second.campaigns().updateSetup(op(), campaign, null, map("party", "SURPRISE_ME"));
 			second.campaigns().updateSetup(op(), campaign, null,

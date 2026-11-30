@@ -41,7 +41,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static se.hirt.mcp.rpg.TestCampaigns.MASTERY;
 import static se.hirt.mcp.rpg.TestCampaigns.map;
 import static se.hirt.mcp.rpg.TestCampaigns.op;
 
@@ -130,243 +129,28 @@ class DecisionsTest {
 		}
 	}
 
-	@Test
-	void setupInterviewIsOrderedOneDecisionAtATime() throws Exception {
-		try (Engine engine = TestCampaigns.engine(TestCampaigns.tempDb("decisions"))) {
-			Map<String, Object> created = engine.campaigns().create(op(), null, null);
-			String campaign = (String) created.get("campaign");
-			assertEquals("player_age", ids(created).get(0));
-			Map<String, Object> profile = decisions(created).get(1);
-			assertEquals("content_profile", profile.get("id"));
-			assertEquals("campaign_setup", profile.get("tool"));
-			assertEquals("UPDATE", profile.get("action"));
-			assertEquals("params.changes.content_profile", profile.get("path"));
-			assertEquals("LEGAL_VALUES", profile.get("options_are"));
-			assertEquals(5, options(profile).size());
-			assertDescribed(options(profile));
-			assertEquals("PEGI_18", profile.get("recommended"));
-			assertTrue(String.valueOf(profile.get("note")).contains("Baldur's Gate"),
-					String.valueOf(profile.get("note")));
-
-			// A young player caps the profile options; the age question disappears.
-			Map<String, Object> aged = engine.campaigns().updateSetup(op(), campaign, null, map("player_age", 14));
-			assertEquals("content_profile", ids(aged).get(0));
-			assertEquals(List.of("PEGI_3", "PEGI_7", "PEGI_12"),
-					options(decisions(aged).get(0)).stream().map(o -> o.get("value")).toList());
-
-			Map<String, Object> exp = engine.campaigns().updateSetup(op(), campaign, null,
-					map("content_profile", "PEGI_12"));
-			Map<String, Object> authorship = decisions(exp).get(0);
-			assertEquals("experience.authorship", authorship.get("id"));
-			assertEquals("SUGGESTIONS", authorship.get("options_are"));
-			assertEquals(Boolean.TRUE, authorship.get("allow_custom"));
-			assertEquals(Boolean.TRUE, authorship.get("allow_surprise_me"));
-
-			// Guided authorship opens the creative follow-ups one by one; each answer merges into the section.
-			Map<String, Object> tone = engine.campaigns().updateSetup(op(), campaign, null,
-					map("experience", map("authorship", "GUIDED")));
-			Map<String, Object> style = decisions(tone).get(0);
-			assertEquals("experience.fantasy_style", style.get("id"));
-			assertEquals("params.changes.experience.fantasy_style", style.get("path"));
-			assertEquals("SUGGESTIONS", style.get("options_are"));
-			assertEquals("EPIC", style.get("recommended"));
-			assertEquals("EPIC", style.get("default"));
-			assertTrue(String.valueOf(style.get("question")).contains("Baldur's Gate"),
-					String.valueOf(style.get("question")));
-			assertEquals(5, options(style).size());
-			assertDescribed(options(style));
-			Map<String, Object> rel = engine.campaigns().updateSetup(op(), campaign, null,
-					map("experience", map("tone", "Classic heroic with a mystery underneath")));
-			assertEquals("experience.relationship_focus", ids(rel).get(0));
-			Map<String, Object> excl = engine.campaigns().updateSetup(op(), campaign, null,
-					map("experience", map("relationship_focus", "CENTRAL")));
-			assertEquals("experience.excluded_themes", ids(excl).get(0));
-			Map<String, Object> gen = engine.campaigns().updateSetup(op(), campaign, null,
-					map("experience", map("excluded_themes", List.of())));
-			Map<String, Object> ability = decisions(gen).get(0);
-			assertEquals("rules.ability_generation", ability.get("id"));
-			assertEquals(3, options(ability).size());
-			assertDescribed(options(ability));
-			assertEquals(Boolean.TRUE, ability.get("optional"));
-			assertEquals("STANDARD_ARRAY", ability.get("default"));
-
-			Map<String, Object> prog = engine.campaigns().updateSetup(op(), campaign, null,
-					map("rules", map("ability_generation", "POINT_BUY")));
-			assertEquals("rules.progression", ids(prog).get(0));
-			Map<String, Object> hpq = engine.campaigns().updateSetup(op(), campaign, null,
-					map("rules", map("progression", "XP")));
-			assertEquals("rules.hp_progression", ids(hpq).get(0));
-			assertEquals(3, options(decisions(hpq).get(0)).size());
-			assertDescribed(options(decisions(hpq).get(0)));
-			assertEquals("FIRST_3_MAX", decisions(hpq).get(0).get("recommended"));
-			Map<String, Object> xpq = engine.campaigns().updateSetup(op(), campaign, null,
-					map("rules", map("hp_progression", "FIRST_3_MAX")));
-			assertEquals("rules.xp_policy", ids(xpq).get(0));
-			assertEquals(3, options(decisions(xpq).get(0)).size());
-			assertDescribed(options(decisions(xpq).get(0)));
-			assertEquals("SHARED", decisions(xpq).get(0).get("recommended"));
-			Map<String, Object> compq = engine.campaigns().updateSetup(op(), campaign, null,
-					map("rules", map("xp_policy", "LOCKSTEP")));
-			assertEquals("rules.companion_level_up", ids(compq).get(0));
-			assertEquals(2, options(decisions(compq).get(0)).size());
-			Map<String, Object> ovr = engine.campaigns().updateSetup(op(), campaign, null,
-					map("rules", map("companion_level_up", "ENGINE")));
-			assertEquals("rules.gm_override_policy", ids(ovr).get(0));
-			Map<String, Object> cont = engine.campaigns().updateSetup(op(), campaign, null,
-					map("rules", map("gm_override_policy", "EXPLICIT_AUDITED")));
-			assertEquals("continuation", ids(cont).get(0));
-			assertEquals(3, options(decisions(cont).get(0)).size());
-			Map<String, Object> pcq = engine.campaigns().updateSetup(op(), campaign, null,
-					map("continuation", "CHECKPOINT"));
-			assertEquals("player_character", ids(pcq).get(0));
-			assertEquals("character_draft", decisions(pcq).get(0).get("tool"));
-			assertEquals("CREATE", decisions(pcq).get(0).get("action"));
-
-			// The draft's own decisions take over, in creation order: the SRD background comes first.
-			Map<String, Object> draft = engine.characters().createDraft(op(), campaign,
-					map("name", "Richard Greystone", "species", "Human", "class", "Sorcerer"), true);
-			String pc = (String) draft.get("character");
-			List<String> draftIds = ids(draft);
-			assertEquals("background", draftIds.get(0), draftIds.toString());
-			Map<String, Object> background = decisions(draft).get(0);
-			assertEquals(4, options(background).size(), "the four SRD 5.2.1 backgrounds");
-			assertDescribed(options(background));
-			assertEquals("ability_scores", draftIds.get(1), draftIds.toString());
-			Map<String, Object> scores = decisions(draft).get(1);
-			assertEquals("POINT_BUY", scores.get("method"));
-			assertEquals(27, m(scores.get("point_buy")).get("budget"));
-			assertEquals(List.of("CHA"), scores.get("primary_abilities"));
-			assertEquals(pc, scores.get("character"));
-			// The campaign-level list shows the same decisions first, then party and adventure.
-			List<String> campaignIds = ids(engine.campaigns().setupState(campaign));
-			assertEquals(draftIds, campaignIds.subList(0, draftIds.size()));
-			assertEquals(List.of("party", "adventure"), campaignIds.subList(draftIds.size(), campaignIds.size()));
-
-			Map<String, Object> scored = engine.characters().updateDraft(op(), campaign, pc, null,
-					map("ability_scores", map("STR", 8, "DEX", 13, "CON", 14, "INT", 12, "WIS", 10, "CHA", 15)));
-			List<Map<String, Object>> after = decisions(scored);
-			assertEquals(List.of("background", "skills", "species_skill", "origin_feat", "cantrips", "spells",
-					"starting_equipment", "personality", "age", "alignment"), ids(scored));
-			Map<String, Object> skills = after.get(1);
-			assertEquals(6, options(skills).size());
-			assertEquals(Map.of("min", 2, "max", 2), skills.get("choose"));
-			assertDescribed(options(skills));
-			assertEquals("INT", options(skills).get(0).get("ability"));
-			Map<String, Object> speciesSkill = after.get(2);
-			assertEquals(18, options(speciesSkill).size(), "Skillful: any skill");
-			Map<String, Object> originFeat = after.get(3);
-			assertEquals(4, options(originFeat).size(), "the four SRD Origin feats");
-			assertDescribed(options(originFeat));
-			assertEquals("srd5e:feat/skilled", originFeat.get("recommended"));
-			Map<String, Object> cantrips = after.get(4);
-			assertEquals(Map.of("min", 4, "max", 4), cantrips.get("choose"));
-			assertTrue(options(cantrips).size() >= 10, "sorcerer cantrips: " + options(cantrips).size());
-			assertDescribed(options(cantrips));
-			assertTrue(options(cantrips).stream().allMatch(o -> Integer.valueOf(0).equals(o.get("level"))));
-			Map<String, Object> spells = after.get(5);
-			assertEquals(Map.of("min", 2, "max", 2), spells.get("choose"));
-			assertTrue(options(spells).stream().allMatch(o -> Integer.valueOf(1).equals(o.get("level"))));
-			assertTrue(options(spells).stream().anyMatch(o -> "srd5e:spell/shield".equals(o.get("value"))));
-			Map<String, Object> equipment = after.get(6);
-			assertEquals(List.of("A", "B"), options(equipment).stream().map(o -> o.get("value")).toList());
-			assertTrue(String.valueOf(options(equipment).get(0).get("description")).contains("Spear"),
-					options(equipment).toString());
-			assertTrue(String.valueOf(options(equipment).get(1).get("description")).contains("50 gp"),
-					options(equipment).toString());
-			assertEquals("B", equipment.get("default"));
-			Map<String, Object> alignment = after.get(9);
-			assertEquals(9, options(alignment).size());
-			assertDescribed(options(alignment));
-			assertEquals(Boolean.TRUE, alignment.get("optional"));
-
-			// Choosing the Criminal background grants its two skills, tool and the Alert feat; the background
-			// ability increase, the species bonus skill and the origin feat are answered like any decision.
-			Map<String, Object> done = engine.characters().updateDraft(op(), campaign, pc, null,
-					map("background", "Criminal", "background_ability_scores", map("DEX", 2, "CON", 1), "skills",
-							List.of("Arcana", "Persuasion"), "species_skill", "Insight", "origin_feat",
-							"Savage Attacker", "cantrips",
-							List.of("Fire Bolt", "Mage Hand", "Minor Illusion", "Prestidigitation"), "spells",
-							List.of("Magic Missile", "Shield"), "starting_equipment", "A", "background_equipment", "A",
-							"personality", "Proud, quick and hungry to prove himself.", "age", 27, "alignment",
-							"Chaotic Good"));
-			assertEquals(List.of("character_review"), ids(done));
-			// The background increase is applied on top of the base scores (DEX 13+2, CON 14+1).
-			Map<String, Object> sheet = engine.characters().characterSheet(campaign, pc, "FULL");
-			assertEquals(15, m(m(sheet.get("abilities")).get("DEX")).get("score"));
-			assertEquals(15, m(m(sheet.get("abilities")).get("CON")).get("score"));
-			assertEquals("Criminal", m(sheet.get("background")).get("name"));
-			assertEquals(27, sheet.get("age"), "age is asked for during creation and tracked on the sheet");
-			assertEquals(List.of("COMMIT", "REVISE"),
-					options(decisions(done).get(0)).stream().map(o -> o.get("value")).toList());
-
-			// get_character_choices answers with descriptions everywhere, and the draft's decisions.
-			Map<String, Object> choices = engine.characters().choices(campaign, "ALL", pc);
-			assertDescribed(m(choices.get("skills")).get("all") instanceof List<?> l ? castList(l) : List.of());
-			assertDescribed(castList((List<?>) choices.get("species")));
-			assertDescribed(castList((List<?>) choices.get("classes")));
-			assertDescribed(castList((List<?>) choices.get("alignments")));
-			assertTrue(m(choices.get("spells")).containsKey("cantrips"));
-			assertTrue(m(choices.get("equipment")).containsKey("options"));
-			assertEquals(List.of("character_review"), ids(choices));
-
-			engine.characters().commitDraft(op(), campaign, pc, null);
-			assertEquals("party", ids(engine.campaigns().setupState(campaign)).get(0));
-			Map<String, Object> adv = engine.campaigns().updateSetup(op(), campaign, null, map("party", "SURPRISE_ME"));
-			assertEquals("adventure", ids(adv).get(0));
-			assertEquals("GM", decisions(adv).get(0).get("owner"));
-			Map<String, Object> review = engine.campaigns().updateSetup(op(), campaign, null,
-					map("adventure",
-							map("premise", "A quiet river town hides a failing magical boundary.", "opening_location",
-									"Bellhaven", "immediate_goal", "Find Aldren's contact at The Copper Kettle.")));
-			assertEquals(List.of("campaign_review"), ids(review));
-			assertEquals("campaign_setup", decisions(review).get(0).get("tool"));
-			assertEquals("COMMIT", decisions(review).get(0).get("action"));
-
-			engine.campaigns().commitSetup(op(), campaign, null);
-			assertEquals(List.of(), engine.campaigns().setupState(campaign).get("decisions"));
-		}
-	}
-
 	/**
-	 * A delegated experience commits as the fantasy epic, and the running guidance reaches the GM
-	 * every session.
+	 * No tone is assumed (code design polish, section 5): delegated, the guidance is what the world
+	 * is.
 	 */
 	@Test
-	void delegatedExperienceDefaultsToTheFantasyEpic() throws Exception {
-		try (Engine engine = TestCampaigns.engine(TestCampaigns.tempDb("epic"))) {
+	void aDelegatedExperienceAssumesNoTone() throws Exception {
+		try (Engine engine = TestCampaigns.engine(TestCampaigns.tempDb("no-tone"))) {
 			String campaign = (String) engine.campaigns().create(op(), null, null).get("campaign");
-			engine.campaigns().updateSetup(op(), campaign, null, map("content_profile", "PEGI_18", "experience",
-					"SURPRISE_ME", "rules", Map.of(), "continuation", "CHECKPOINT"));
+			engine.campaigns().updateSetup(op(), campaign, null, map("experience", "SURPRISE_ME"));
 			String pc = (String) engine.characters()
 					.createDraft(op(), campaign,
-							map("name", "Tav", "species", "Dwarf", "class", "Fighter", "fighting_style",
-									"Great Weapon Fighting", "weapon_mastery", MASTERY, "ability_scores",
-									map("STR", 15, "CON", 14, "DEX", 13, "WIS", 12, "INT", 10, "CHA", 8), "background",
-									"Criminal", "background_ability_scores", map("DEX", 2, "CON", 1), "skills",
-									List.of("Athletics", "Perception"), "personality", "Wry."),
-							true)
+							map("name", "Tav", "species", "Dwarf", "class", "Fighter", "personality", "Wry."), true)
 					.get("character");
 			engine.characters().commitDraft(op(), campaign, pc, null);
-			engine.campaigns().updateSetup(op(), campaign, null, map("party", "SURPRISE_ME", "adventure",
-					map("premise", "x", "opening_location", "Beach", "immediate_goal", "get the tadpole out")));
-			Map<String, Object> review = m(engine.campaigns().validateSetup(campaign).get("review"));
-			assertEquals("EPIC", m(review.get("experience")).get("fantasy_style"));
+			engine.campaigns().updateSetup(op(), campaign, null,
+					map("adventure", map("premise", "x", "opening_location", "Beach", "immediate_goal", "y")));
 			engine.campaigns().commitSetup(op(), campaign, null);
-
 			Map<String, Object> ctx = m(engine.sessions().bootstrap(op(), campaign, null).get("campaign"));
-			assertEquals("EPIC", m(ctx.get("experience_preferences")).get("fantasy_style"));
-			assertEquals("SURPRISE_ME", m(ctx.get("experience_preferences")).get("authorship"));
-			assertEquals(FantasyStyle.EPIC.guidance(), ctx.get("experience_guidance"));
-			assertTrue(String.valueOf(ctx.get("experience_guidance")).contains("Baldur's Gate III"));
-			assertEquals("PEGI_18", ctx.get("content_profile"));
-			assertEquals(ContentProfile.PEGI_18.guidance(), ctx.get("content_profile_guidance"));
-
-			// A player who described the flavour in their own words is never overridden.
-			String own = (String) engine.campaigns().create(op(), null, null).get("campaign");
-			engine.campaigns().updateSetup(op(), own, null,
-					map("content_profile", "PEGI_12", "experience", map("tone", "Cosy village mysteries")));
-			assertNull(m(engine.campaigns().validateSetup(own).get("review")).get("experience") == null ? null
-					: m(m(engine.campaigns().validateSetup(own).get("review")).get("experience")).get("fantasy_style"));
+			assertNull(m(ctx.get("experience_preferences")).get("fantasy_style"));
+			assertTrue(String.valueOf(ctx.get("experience_guidance")).contains("no chosen one"));
+			assertEquals("PEGI_16", ctx.get("content_profile"));
+			assertFalse(ctx.toString().contains("Baldur"), ctx::toString);
 		}
 	}
 

@@ -87,10 +87,11 @@ final class People {
 	 * A bound character died in the engine: the person dies in the world, by the party's hand if a
 	 * party member did it or fought in the same encounter, else of the engine's cause.
 	 */
-	static void onDeath(Tx tx, long cid, long characterId, Long by, String cause) {
+	static List<String> onDeath(Tx tx, long cid, long characterId, Long by, String cause) {
 		Binds.Bind b = Binds.byEngine(tx, cid, Ref.of(Ref.CHARACTER, characterId));
 		World w = b == null ? null : WorldStore.world(tx, cid);
 		Person p = b == null || b.kind() != Binds.Kind.PERSON ? null : w.person(Noun.id(b.worldRef()));
+		Hire.died(tx, cid, w, b, cause);
 		if (p != null && p.alive) {
 			boolean party = party(tx, cid, characterId, by);
 			int first = w.log.size();
@@ -101,6 +102,7 @@ final class People {
 							cause, party ? " slew " + p.name + "." : p.name + " " + cause + ".", Deeds.Seen.NAMED));
 			WorldSync.months(tx, cid, w, first);
 		}
+		return List.of();
 	}
 
 	/** Whether a party member did it, or fought in the same encounter. */

@@ -121,6 +121,7 @@ public final class CharacterService {
 					if (initial != null && !initial.isEmpty()) {
 						applyChanges(tx, draft, tx.get("character", id), initial);
 					}
+					Map<String, Object> proposed = tx.tried(() -> propose(tx, draft, id));
 					refreshHarness(tx, campaignId, campaign);
 					Row created = tx.get("character", id);
 					tx.touched(Ref.of(Ref.CHARACTER, id), created.lng("revision"));
@@ -131,6 +132,7 @@ public final class CharacterService {
 					result.put("revision", created.lng("revision"));
 					result.put("sheet", sheet(tx, created, "PLAY"));
 					result.put("next_steps", nextSteps(tx, created));
+					result.put("proposed", proposed);
 					result.put("decisions",
 							Decision.render(choices.decisionsFor(tx, created, draft.abilityGeneration())));
 					result.put("meta", Harness.meta(tx.get("campaign", campaignId), null));
@@ -218,7 +220,7 @@ public final class CharacterService {
 						Map.of("note", "Pass a character with a class to list its starting equipment options.")));
 			}
 			if (c != null && "DRAFT".equals(c.str("lifecycle"))) {
-				result.put("decisions", Decision.render(choices.decisionsFor(tx, c, draft.abilityGeneration())));
+				result.put("decisions", Decision.render(choices.owed(tx, c, draft.abilityGeneration())));
 			}
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
@@ -298,6 +300,7 @@ public final class CharacterService {
 					tx.update("character", c.id(),
 							Map.of("creation_json", Json.write(creation), "revision", c.lng("revision") + 1));
 					tx.touched(Ref.of(Ref.CHARACTER, c.id()), c.lng("revision") + 1);
+					result.put("proposed", tx.tried(() -> propose(tx, draft, c.id())));
 					result.put("revision", c.lng("revision") + 1);
 					result.put("meta", Harness.meta(campaign, null));
 					return result;
@@ -337,6 +340,7 @@ public final class CharacterService {
 					}
 					SetupDraft draft = new SetupDraft(setupDraftRow(tx, campaignId).map("payload_json"));
 					applyChanges(tx, draft, c, changes);
+					Map<String, Object> proposed = tx.tried(() -> propose(tx, draft, c.id()));
 					refreshHarness(tx, campaignId, campaign);
 					Row updated = tx.get("character", c.id());
 					tx.touched(Ref.of(Ref.CHARACTER, c.id()), updated.lng("revision"));
@@ -345,6 +349,7 @@ public final class CharacterService {
 					result.put("revision", updated.lng("revision"));
 					result.put("sheet", sheet(tx, updated, "PLAY"));
 					result.put("next_steps", nextSteps(tx, updated));
+					result.put("proposed", proposed);
 					result.put("decisions",
 							"DRAFT".equals(updated.str("lifecycle"))
 									? Decision.render(choices.decisionsFor(tx, updated, draft.abilityGeneration()))
@@ -352,6 +357,34 @@ public final class CharacterService {
 					result.put("meta", Harness.meta(tx.get("campaign", campaignId), null));
 					return result;
 				});
+	}
+
+	/**
+	 * Answers every choice the engine may propose (Proposals), each once; what it chose, by
+	 * decision, to read back.
+	 */
+	private Map<String, Object> propose(Tx tx, SetupDraft draft, long id) {
+		var proposed = new LinkedHashMap<String, Object>();
+		var asked = new HashSet<String>();
+		for (Proposals.Proposal p = null;; p = null) {
+			Row c = tx.get("character", id);
+			for (Decision d : choices.owed(tx, c, draft.abilityGeneration())) {
+				if (asked.add(d.id() + d.detail("pending"))
+						&& (p = Proposals.of(rules, classOf(tx, c), c, d)) != null) {
+					proposed.merge(d.id(), p.said(), (a, b) -> List.of(a, b));
+					break;
+				}
+			}
+			if (p == null) {
+				return proposed;
+			}
+			Proposals.Proposal chosen = p;
+			try {
+				tx.undoneIfRefused(() -> applyChanges(tx, draft, c, chosen.change()));
+			} catch (RpgException refused) {
+				proposed.remove(proposed.lastEntry().getKey()); // the rules refused it: it is asked instead
+			}
+		}
 	}
 
 	@SuppressWarnings("unchecked")
@@ -751,6 +784,9 @@ public final class CharacterService {
 					Row c = draftCharacter(tx, campaignId, characterRef);
 					Harness.requireRevision(c, characterRef, expectedRevision);
 					SetupDraft draft = new SetupDraft(setupDraftRow(tx, campaignId).map("payload_json"));
+					// What the player did not choose is what was proposed and read back.
+					Map<String, Object> proposed = propose(tx, draft, c.id());
+					c = tx.get("character", c.id());
 					List<Violation> violations = validate(tx, draft, c);
 					if (!violations.isEmpty()) {
 						throw RpgException.validation(violations);
@@ -765,6 +801,7 @@ public final class CharacterService {
 					result.put("lifecycle", "FINALIZED_DRAFT");
 					result.put("revision", finalized.lng("revision"));
 					result.put("sheet", sheet(tx, finalized, "FULL"));
+					result.put("proposed", proposed);
 					result.put("warnings", warnings(finalized));
 					result.put("meta", Harness.meta(tx.get("campaign", campaignId), null));
 					return result;

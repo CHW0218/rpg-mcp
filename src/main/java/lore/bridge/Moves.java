@@ -92,6 +92,7 @@ final class Moves {
 					+ "(world ACT promise, terms hire).");
 		}
 		Promising.wages(tx, cid);
+		Market.keep(tx, cid, w); // the keep is for those with the band that day
 	}
 
 	/**
@@ -142,8 +143,7 @@ final class Moves {
 			return null;
 		}
 		return b.kind() == Binds.Kind.PERSON ? new People.Who(null, w.person(Noun.id(b.worldRef())))
-				: Locals.all(w).stream().filter(l -> l.worldRef().equals(b.worldRef())).findFirst()
-						.map(l -> new People.Who(l, null)).orElse(null);
+				: Hands.find(w, b.worldRef()).map(l -> new People.Who(l, null)).orElse(null);
 	}
 
 	private static boolean band(Tx tx, long cid, String ref) {

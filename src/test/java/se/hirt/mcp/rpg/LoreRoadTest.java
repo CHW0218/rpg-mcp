@@ -238,6 +238,17 @@ class LoreRoadTest {
 					+ "JOIN cash_flow f ON f.id = r.cash_flow_id WHERE json_extract(f.condition_json, '$.quest') = ? "
 					+ "AND r.status = 'PAID'", promised.get("quest")));
 			assertEquals(2 * 3 * 150, paid);
+			// Work done is paid no longer (play-test 6): its wage ends with it.
+			Worlds.done(engine.db(), se.hirt.mcp.rpg.protocol.Ref.id(campaign, "campaign"),
+					(String) promised.get("quest"));
+			engine.sessions().advanceTime(op(), campaign, 2 * MINUTES_PER_DAY, "two days after");
+			assertEquals(paid,
+					(long) engine.db()
+							.read(tx -> tx.count(
+									"SELECT COALESCE(SUM(r.amount_cp), 0) FROM "
+											+ "cash_flow_run r JOIN cash_flow f ON f.id = r.cash_flow_id WHERE "
+											+ "json_extract(f.condition_json, '$.quest') = ? AND r.status = 'PAID'",
+									promised.get("quest"))));
 		}
 	}
 

@@ -5,7 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import lore.strategic.model.Province;
 import lore.strategic.model.Trait;
 import lore.strategic.model.World;
 import se.hirt.mcp.rpg.economy.AccountService;
@@ -111,6 +110,9 @@ final class Hire {
 				Map.of("name", "Wage of " + h.name() + " (" + ref + ")", "kind", "MONEY", "from", purse, "to", ref,
 						"amount", wage, "schedule", Map.of("kind", "DAILY", "minute_of_day", 0), "start", on));
 		PartyService.membership(tx, c.rules(), campaign, cid, ref, "JOIN", "hired");
+		// The town's place is empty, and held anew a season later (Hands.filled).
+		WorldStore.act(tx, cid, Deeds.of(tx, cid, w, Deeds.Kind.PROMISE, null, h.worldRef(), "hire", wage, days,
+				World.NONE, 0, Promises.Term.HIRE.word(), " hired " + h.name() + ".", Deeds.Seen.NAMED));
 		AccountService.transfer(tx, cid, purse, ref, wage * days, days + " days' wage in hand");
 		var m = new LinkedHashMap<String, Object>();
 		m.put("character", ref);
@@ -178,15 +180,13 @@ final class Hire {
 	}
 
 	/**
-	 * The hands the band hired, the latest first; a hand whose town's term moved on is no longer
-	 * one.
+	 * The hands the band hired, the latest first; a hand whose place no longer is is no longer one.
 	 */
 	private static List<Gone> hands(Tx tx, long cid, World w) {
 		List<Gone> out = new ArrayList<>();
 		for (Binds.Bind b : Binds.all(tx, cid, Binds.Kind.LOCAL)) {
-			Province p = w.provinces[Integer.parseInt(b.worldRef().split(":")[1].substring(1))];
 			long id = Ref.id(b.engineRef(), Ref.CHARACTER);
-			Locals.hands(w, p).stream().filter(h -> h.worldRef().equals(b.worldRef())).findFirst()
+			Hands.find(w, b.worldRef()).filter(h -> h.role() == Locals.Role.SELLSWORD)
 					.ifPresent(h -> tx.queryOne("SELECT m.id, m.state, f.id AS flow FROM party_membership m JOIN "
 							+ "cash_flow f ON f.to_ref = ? WHERE m.character_id = ? ORDER BY m.id DESC, f.id DESC LIMIT 1",
 							Ref.of(Ref.CHARACTER, id), id)
@@ -241,5 +241,15 @@ final class Hire {
 
 	private static int level(Tx tx, Row pc) {
 		return (int) tx.count("SELECT COALESCE(SUM(level), 0) FROM character_class WHERE character_id = ?", pc.id());
+	}
+
+	/** A local's place is held anew a season after their death (Hands.filled). */
+	static void died(Tx tx, long cid, World w, Binds.Bind b, String cause) {
+		if (b != null && b.kind() == Binds.Kind.LOCAL && !w.vacated.containsKey(b.worldRef())) {
+			WorldStore.act(tx, cid,
+					Deeds.of(tx, cid, w, Deeds.Kind.HARM, Deeds.FATE, b.worldRef(), null, 0, 0, World.NONE, 0, cause,
+							tx.get("character", Ref.id(b.engineRef(), Ref.CHARACTER)).str("name") + " died.",
+							Deeds.Seen.NAMED));
+		}
 	}
 }

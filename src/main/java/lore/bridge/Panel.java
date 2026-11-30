@@ -276,7 +276,7 @@ final class Panel {
 		m.put("pronoun", l.she() ? "she" : "he");
 		m.put("people", Names.people(l.people()));
 		m.put("office", l.office(w));
-		if (l.past() != null) {
+		if (l.role() == Locals.Role.SELLSWORD) {
 			m.put("is", l.block().substring(Locals.BLOCKS.length()));
 			m.put("asks", Money.format(Hands.asks(w, l)) + " a day");
 		} else {
