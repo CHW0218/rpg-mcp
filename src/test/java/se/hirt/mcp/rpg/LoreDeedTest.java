@@ -186,7 +186,7 @@ class LoreDeedTest {
 			Realm realm = capitalRealm(engine, campaign);
 			act(engine, campaign, Map.of("deed", "harm", "to", fresh(1, 0).person(realm.ruler).name));
 			engine.sessions().advanceTime(op(), campaign, 120 * MINUTES_PER_DAY, "four months");
-			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", 2000));
+			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", "2000 gp"));
 			engine.sessions().advanceTime(op(), campaign, 120 * MINUTES_PER_DAY, "four months");
 			act(engine, campaign, Map.of("deed", "harm", "to", town(engine, campaign), "amount", 20));
 			engine.sessions().advanceTime(op(), campaign, 120 * MINUTES_PER_DAY, "four months");
@@ -219,7 +219,7 @@ class LoreDeedTest {
 			String owner = Party.FOUND.it().w().realm(Party.FOUND.it().town().owner).name;
 			int treasury = treasury(engine, campaign, owner);
 			String checkpoint = (String) engine.checkpoints().create(op(), campaign, "before").get("checkpoint");
-			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", 300));
+			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", "300 gp"));
 			engine.checkpoints().restore(op(), campaign, checkpoint, "back");
 			assertEquals(0L, (long) engine.db().read(tx -> tx.count("SELECT COUNT(*) FROM lore_deed")));
 			assertEquals(treasury, treasury(engine, campaign, owner));
@@ -233,8 +233,8 @@ class LoreDeedTest {
 			String campaign = party(engine);
 			LoreBargainTest.rich(engine, campaign);
 			String owner = Party.FOUND.it().w().realm(Party.FOUND.it().town().owner).name;
-			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", 1000));
-			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", 399));
+			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", "1000 gp"));
+			act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", "399 gp"));
 			assertEquals(13, view(engine, campaign, Map.of("of", "realm", "ref", owner)).get("standing"));
 		}
 	}
@@ -358,6 +358,18 @@ class LoreDeedTest {
 	 */
 	static void go(Engine engine, String campaign, String ref) {
 		engine.world().move(op(), campaign, ref, null, false, 1, "to see it");
+	}
+
+	/**
+	 * A den ended by doing it (CODE-DESIGN-POLISH 2): its foes met where it is, fought, and fled;
+	 * what the world made of it.
+	 */
+	static List<String> rout(Engine engine, String campaign, String den) {
+		List<String> foes = lines(act(engine, campaign, Map.of("deed", "meet", "to", den)).get("foes"));
+		String fight = (String) engine.encounters().start(op(), campaign,
+				map("party", List.of(LoreBindTest.pcRef(engine, campaign)), "foes", foes), null, null, null, null, null)
+				.get("encounter");
+		return lines(engine.encounters().end(op(), campaign, fight, "ENEMIES_FLED", "they fled").get("world"));
 	}
 
 	static Map<String, Object> view(Engine engine, String campaign, Map<String, Object> params) {

@@ -16,6 +16,7 @@ import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.RpgException;
 import se.hirt.mcp.rpg.protocol.Violation;
+import se.hirt.mcp.rpg.rules.Money;
 import se.hirt.mcp.rpg.session.GameTime;
 
 /**
@@ -26,7 +27,7 @@ import se.hirt.mcp.rpg.session.GameTime;
 final class Deeds {
 	static final int STANDING_LIMIT = 100;
 	/** The doer of a death the engine caused without the band. */
-	static final String FATE = "fate";
+	static final String FATE = "fate", GM = "the game master";
 
 	enum Kind {
 		GIVE, TAKE, HARM, PROMISE, TELL
@@ -40,13 +41,13 @@ final class Deeds {
 	/**
 	 * A deed: {@code who} the player character's name; {@code doer} null for the band, else the key
 	 * of the one who did it; {@code to} the key of whom or what it was done to; {@code what} a
-	 * thing, a want or an event; {@code coin} gp that passed or are owed; {@code amount} how far
+	 * thing, a want or an event; {@code coin} copper that passed or is owed; {@code amount} how far
 	 * (unrest, siege months) or a term's figure; {@code place} the province it was done in;
 	 * {@code realm} whose treasury or regard it moves, by {@code standing} once that realm's court
 	 * knows it; {@code how} the game master's words or a promise's term; {@code text} its words
 	 * after the doer.
 	 */
-	record Deed(Kind kind, int month, int day, String who, String doer, String to, String what, int coin, int amount,
+	record Deed(Kind kind, int month, int day, String who, String doer, String to, String what, long coin, int amount,
 			int place, int realm, int standing, String how, String text, Seen seen) {
 		boolean band() {
 			return doer == null;
@@ -73,7 +74,7 @@ final class Deeds {
 
 	/** A deed of {@code doer} (null: the band) in the world's current month, today, done here. */
 	static Deed of(
-		Tx tx, long cid, World w, Kind kind, String doer, String to, String what, int coin, int amount, int realm,
+		Tx tx, long cid, World w, Kind kind, String doer, String to, String what, long coin, int amount, int realm,
 		int standing, String how, String text, Seen seen) {
 		int day = (int) (Math.floorMod(GameTime.currentSeq(tx, cid), WorldStore.MINUTES_PER_MONTH)
 				/ WorldStore.MINUTES_PER_DAY);
@@ -90,7 +91,9 @@ final class Deeds {
 		int event = d.logged() ? w.log(Traces.of(w, d)) : World.NONE;
 		Realm r = w.realm(d.realm);
 		if ((d.kind == Kind.GIVE || d.kind == Kind.TAKE) && r != null && d.coin > 0) {
-			r.treasury += d.kind == Kind.TAKE || !d.band() ? -d.coin : d.coin;
+			// A realm's treasury is the simulation's coin, one to one with gold (code design kernel, A0).
+			int gp = (int) (d.coin / Money.GP);
+			r.treasury += d.kind == Kind.TAKE || !d.band() ? -gp : gp;
 		}
 		String[] k = d.kind == Kind.HARM ? d.to.split(":") : new String[] {""};
 		switch (k[0]) {
@@ -140,9 +143,10 @@ final class Deeds {
 	static Deed of(Row r) {
 		Map<String, Object> p = r.map("payload_json");
 		return new Deed(Kind.valueOf(r.str("kind")), r.integer("month"), number(p, "day"), (String) p.get("who"),
-				(String) p.get("doer"), (String) p.get("to"), (String) p.get("what"), number(p, "coin"),
-				number(p, "amount"), number(p, "place"), number(p, "realm"), number(p, "standing"),
-				(String) p.get("how"), (String) p.get("text"), Seen.valueOf((String) p.get("seen")));
+				(String) p.get("doer"), (String) p.get("to"), (String) p.get("what"),
+				((Number) p.get("coin")).longValue(), number(p, "amount"), number(p, "place"), number(p, "realm"),
+				number(p, "standing"), (String) p.get("how"), (String) p.get("text"),
+				Seen.valueOf((String) p.get("seen")));
 	}
 
 	/** A deed that moves a realm's regard; work is counted by its pay (code design kernel, A3). */

@@ -6,6 +6,7 @@ import java.util.Map;
 import lore.ground.Ground;
 import lore.ground.Place;
 import lore.strategic.model.Province;
+import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import se.hirt.mcp.rpg.content.ContentService;
 import se.hirt.mcp.rpg.inventory.InventoryService;
@@ -113,6 +114,36 @@ final class Things {
 				List.of(), "MECHANICAL_CONSEQUENCE");
 		InventoryService.grant(c.tx(), c.rules(), campaign, c.cid(), pc, List.of(Map.of("item", name, "quantity", 1)),
 				null, "WORLD", "taken from " + t.lies.replace("lies in ", ""));
+	}
+
+	/**
+	 * What a site holds, or one thing of it: each becomes an engine item and the coin loot found;
+	 * unowned it is anyone's, owned it is a wrong to its owner.
+	 */
+	static Map<String, Object> empty(Kernel.Call c, Place site, Thing t) {
+		World w = c.w();
+		if (emptied(c.ledger(), site)) {
+			return Kernel.nothing("nothing is left in the " + site.name() + ": the band emptied it");
+		}
+		Holds holds = Holds.of(w, site, false);
+		long coin = t == null ? holds.coin() * Money.GP : 0;
+		List<Thing> taken = inSite(w, site).stream().filter(x -> t == null || x.id.equals(t.id)).toList();
+		Thing owned = taken.stream().filter(x -> x.owner.startsWith(Noun.PERSON)).findFirst().orElse(null);
+		Realm r = owned == null ? null : People.serving(w, w.person(Noun.id(owned.owner)));
+		Map<String, Object> m = Kernel.carry(c, t == null ? "emptied" : "taken",
+				c.deed(Deeds.Kind.TAKE, new Noun.Site(site), t == null ? null : t.id, coin, 0,
+						r == null ? World.NONE : r.id, r == null ? 0 : Follow.wronged(w.person(r.ruler).temper),
+						t == null
+								? " emptied the " + site.name()
+										+ (c.a().how() == null ? "." : " (" + c.a().how() + ").")
+								: " took " + t.what + " from the " + site.name() + "."));
+		taken.forEach(x -> found(c, x, Dealing.pc(c)));
+		if (coin > 0) {
+			InventoryService.grant(c.tx(), c.rules(), Dealing.campaign(c), c.cid(), Dealing.pc(c), List.of(), coin,
+					"WORLD", "found in the " + site.name());
+		}
+		m.put("found", t == null ? holds.view() : Map.of("things", List.of(t.what)));
+		return m;
 	}
 
 	/** The event by which the band last took it out of another's hands, or NONE. */

@@ -136,9 +136,21 @@ public final class AccountService {
 		return db.mutate(Database.Mutation.of("transfer_money", campaignId, operationId, "GM", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "transfer_money");
 			Map<String, Object> result = transfer(tx, campaignId, from, to, money, reason);
+			world(result, lore.bridge.Bridge.onPassed(tx, campaignId, (String) result.get("from"),
+					(String) result.get("to"), Money.parseCp(money), null, null));
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
+	}
+
+	/**
+	 * What the world made of a move of the engine's tools, if anything (lore: CODE-DESIGN-POLISH
+	 * 2).
+	 */
+	public static void world(Map<String, Object> result, java.util.List<String> lines) {
+		if (!lines.isEmpty()) {
+			result.put("world", lines);
+		}
 	}
 
 	/** transfer_money in the caller's transaction. */

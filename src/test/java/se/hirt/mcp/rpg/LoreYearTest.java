@@ -45,7 +45,7 @@ class LoreYearTest {
 				} else if (step.equals("pay")) {
 					World w = Worlds.world(engine.db(), cid);
 					realm = w.realm(w.provinces[province(w, "Garewick")].owner).name;
-					act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", 10));
+					act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", "10 gp"));
 				} else {
 					String town = (String) step;
 					Map<String, Object> leg = ok(travel.worldTravel("MOVE_PARTY", campaign, op(),

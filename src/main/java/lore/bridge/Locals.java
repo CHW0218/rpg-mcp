@@ -267,7 +267,7 @@ final class Locals {
 	/**
 	 * Whether the name begins as the town's or one {@code before} does: their first three letters.
 	 */
-	private static boolean near(String town, String name, List<String> before) {
+	static boolean near(String town, String name, List<String> before) {
 		String start = name.substring(0, Math.min(APART, name.length()));
 		return Stream.concat(Stream.of(town), before.stream())
 				.anyMatch(n -> n.regionMatches(true, 0, start, 0, start.length()));

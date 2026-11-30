@@ -169,4 +169,10 @@ public final class Worlds {
 	public static boolean thin(World w, int realm) {
 		return Far.thin(w.realm(realm));
 	}
+
+	/** The heads of a feuding province's two houses, by name. */
+	public static List<String> heads(World w, int province) {
+		return Locals.set(w, w.provinces[province]).stream().filter(l -> l.role() == Locals.Role.HEAD)
+				.map(Locals.Local::name).toList();
+	}
 }

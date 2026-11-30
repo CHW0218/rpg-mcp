@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lore.ground.Ground;
+import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
 import lore.strategic.model.World;
@@ -14,7 +15,6 @@ import se.hirt.mcp.rpg.economy.AccountService;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
 import se.hirt.mcp.rpg.protocol.Ref;
-import se.hirt.mcp.rpg.rules.Money;
 
 /**
  * One pipeline for every deed (code design kernel, A3): check, carry out, follow, report. A deed on
@@ -41,18 +41,17 @@ final class Kernel {
 
 		/** A deed of the band on {@code to}, as this call states how and who saw. */
 		Deeds.Deed deed(
-			Deeds.Kind kind, Noun to, String what, int coin, int amount, int realm, int standing, String text) {
+			Deeds.Kind kind, Noun to, String what, long coin, int amount, int realm, int standing, String text) {
 			return Deeds.of(tx, cid, w, kind, null, to == null ? null : to.key(), what, coin, amount, realm, standing,
 					a.how(), text, seen());
 		}
 
 		/**
 		 * Kernel A3 row 1: those who witness it know it, by the name they have for the band. Openly
-		 * or by force it is seen; by stealth only if the game master says so, or a roll was lost.
+		 * or by force it is seen; by stealth only if the game master says so.
 		 */
 		Deeds.Seen seen() {
-			boolean stealth = "stealth".equalsIgnoreCase(a.by());
-			boolean seen = a.seen() != null ? a.seen() : !stealth || "lost".equalsIgnoreCase(a.roll());
+			boolean seen = a.seen() != null ? a.seen() : !"stealth".equalsIgnoreCase(a.by());
 			return !seen ? Deeds.Seen.UNSEEN
 					: "strangers".equalsIgnoreCase(a.knownAs()) ? Deeds.Seen.STRANGERS : Deeds.Seen.NAMED;
 		}
@@ -78,8 +77,15 @@ final class Kernel {
 
 	/** Carry out, follow, report: the rows, the months they close, the rules that follow. */
 	static Map<String, Object> carry(Call c, String did, Deeds.Deed ... deeds) {
+		return since(c, c.w().log.size(), did, deeds);
+	}
+
+	/**
+	 * As carry, with the events since {@code first}: those an engine operation of the deed
+	 * recorded.
+	 */
+	static Map<String, Object> since(Call c, int first, String did, Deeds.Deed ... deeds) {
 		World w = c.w();
-		int first = w.log.size();
 		for (Deeds.Deed d : deeds) {
 			WorldStore.act(c.tx(), c.cid(), d);
 		}
@@ -87,7 +93,7 @@ final class Kernel {
 		var m = new LinkedHashMap<String, Object>();
 		m.put("did", did);
 		m.put("events", w.log.events().subList(first, w.log.size()).stream().filter(WorldView::shown)
-				.map(e -> Dates.line(w, e)).toList());
+				.map(e -> said(c, e)).toList());
 		List<String> then = new ArrayList<>(
 				java.util.Arrays.stream(deeds).filter(d -> !d.band()).map(Deeds.Deed::text).toList());
 		then.addAll(Follow.run(c.tx(), c.cid(), w));
@@ -99,6 +105,16 @@ final class Kernel {
 		}
 		m.values().removeIf(v -> v instanceof List<?> l && l.isEmpty());
 		return m;
+	}
+
+	/**
+	 * An event as it is known: a deed of the band's that was not seen by its name, as others tell
+	 * it.
+	 */
+	private static String said(Call c, Event e) {
+		return c.ledger().done.stream().filter(d -> d.deed().band() && d.event() == c.w().log.events().indexOf(e))
+				.findFirst().map(d -> Dates.when(c.w(), e) + ": " + Traces.told(c.w(), d.deed(), (Event.Deed) e))
+				.orElse(Dates.line(c.w(), e));
 	}
 
 	/** An answer that changed nothing, and why. */
@@ -129,16 +145,10 @@ final class Kernel {
 				c.deed(kind, n, null, 0, 0, World.NONE, 0, " " + c.a().how() + "."));
 	}
 
-	/** A roll stated as lost: the attempt is recorded, and nothing else comes of it. */
-	static Map<String, Object> failed(Call c, Deeds.Kind kind, Noun n) {
-		return carry(c, NOTHING + ": the attempt failed",
-				Deeds.of(c.tx(), c.cid(), c.w(), Deeds.Kind.HARM, null, "", null, 0, 0, World.NONE, 0, c.a().how(),
-						" tried to " + kind.name().toLowerCase() + " " + n.name(c.w()) + ", and failed.", c.seen()));
-	}
-
 	/**
-	 * harm: a person slain; a den or a lair ended (the want it caused with it); the peace of a town
-	 * troubled by {@code amount}; a host held back or a siege hastened; a thing destroyed.
+	 * harm: a person slain; the peace of a town troubled by {@code amount}; a host held back or a
+	 * siege hastened. A den is not ended by saying so: its foes die or flee (Foes), a feud's heads
+	 * promise peace (Promising).
 	 */
 	static Map<String, Object> harm(Call c) {
 		World w = c.w();
@@ -150,9 +160,6 @@ final class Kernel {
 		if (away != null) {
 			return nothing(away);
 		}
-		if ("lost".equalsIgnoreCase(c.a().roll())) {
-			return failed(c, Deeds.Kind.HARM, n);
-		}
 		return switch (n) {
 		case Noun.Someone s when s.who().person() != null -> {
 			Realm r = People.serving(w, s.who().person());
@@ -161,7 +168,9 @@ final class Kernel {
 							Follow.wronged(r == null ? null : w.person(r.ruler).temper),
 							" slew " + s.who().person().name + "."));
 		}
-		case Noun.Den d -> Work.harm(c, d);
+		case Noun.Den d -> nothing(d.trouble() == lore.strategic.model.TroubleKind.FEUD
+				? "a feud ends when each of its two heads has promised peace (terms: peace)"
+				: d.name(w) + " end when their foes are dead or have fled: meet them, and fight");
 		case Noun.Town t when t.province() == c.here() || near(w.provinces[c.here()]).contains(t.province()) -> {
 			Deeds.check(c.a().amount() != null && c.a().amount() > 0 && c.a().amount() <= Work.MAX_STIR, "amount",
 					"amount is how far the peace of " + n.name(w) + " is troubled: 1 to " + Work.MAX_STIR + ".");
@@ -178,7 +187,7 @@ final class Kernel {
 
 	/**
 	 * tell: what the band knows, said to a person here or to the town; a want's id reports work by
-	 * the day to its holder; {@code truth} false plants what is said as news.
+	 * the day to its holder; {@code truth} false is a lie, weighed by the one who hears it.
 	 */
 	static Map<String, Object> tell(Call c) {
 		World w = c.w();
@@ -192,8 +201,7 @@ final class Kernel {
 		}
 		String what = String.valueOf(c.a().what());
 		if (Boolean.FALSE.equals(c.a().truth())) {
-			return carry(c, "said, and believed as news",
-					c.deed(Deeds.Kind.TELL, n, Noun.LIE + what, 0, 0, World.NONE, 0, what));
+			return Work.lie(c, n, what);
 		}
 		if (what.matches("[a-z]+:p\\d+:.+")) {
 			return Work.report(c, n, what);
@@ -212,16 +220,15 @@ final class Kernel {
 	}
 
 	/**
-	 * The one place where the world's coin and the band's meet (code design kernel, A0): {@code gp}
+	 * The one place where the world's coin and the band's meet (code design kernel, A0): {@code cp}
 	 * into the player character's purse from {@code from}, or out of it, by the engine's own
-	 * transfer. The simulation's coin counts one to one as gp here, as before; its scale is a later
-	 * job.
+	 * transfer. The simulation's coin counts one to one as gp (Deeds.apply).
 	 */
-	static void credit(Tx tx, long cid, int gp, String from) {
+	static void credit(Tx tx, long cid, long cp, String from) {
 		String pc = Ref.of(Ref.CHARACTER, pc(tx, cid).id());
-		if (gp != 0) {
-			AccountService.transfer(tx, cid, gp > 0 ? "WORLD" : pc, gp > 0 ? pc : "WORLD",
-					(long) Math.abs(gp) * Money.GP, (gp > 0 ? "from " : "to ") + from);
+		if (cp != 0) {
+			AccountService.transfer(tx, cid, cp > 0 ? "WORLD" : pc, cp > 0 ? pc : "WORLD", Math.abs(cp),
+					(cp > 0 ? "from " : "to ") + from);
 		}
 	}
 
@@ -240,9 +247,9 @@ final class Kernel {
 				People.where(w, p));
 	}
 
-	/** The band's coin in gp. */
+	/** The band's coin in copper. */
 	static long purse(Tx tx, long cid) {
-		return pc(tx, cid).lng("money_cp") / Money.GP;
+		return pc(tx, cid).lng("money_cp");
 	}
 
 	/** The Intelligence of the one urged: their engine character's, else their stat block's. */

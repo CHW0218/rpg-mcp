@@ -119,9 +119,13 @@ final class Consent {
 				"Influence");
 		boolean won = Boolean.TRUE.equals(check.get("success"));
 		var shown = new LinkedHashMap<String, Object>();
-		for (String k : List.of("skill", "advantage", "total", "difficulty", "success")) {
+		Map<?, ?> roll = (Map<?, ?>) check.get("roll");
+		shown.put("dice", roll.get("dice"));
+		shown.put("dropped", roll.get("dropped"));
+		for (String k : List.of("skill", "modifier", "advantage", "total", "difficulty", "success")) {
 			shown.put(k, check.get(k));
 		}
+		shown.values().removeIf(v -> v == null);
 		return new Answer(g, l, shown, won, why);
 	}
 }

@@ -67,9 +67,10 @@ class LoreHandsTest {
 			int owed = owed(engine, campaign, hand);
 			assertTrue(owed > 0);
 			LoreBargainTest.rich(engine, campaign);
-			act(engine, campaign, Map.of("deed", "give", "to", hand, "coin", owed / 2, "judged", "willing"));
+			act(engine, campaign, Map.of("deed", "give", "to", hand, "coin", owed / 2 + " gp", "judged", "willing"));
 			assertEquals(owed - owed / 2, owed(engine, campaign, hand));
-			act(engine, campaign, Map.of("deed", "give", "to", hand, "coin", owed - owed / 2, "judged", "willing"));
+			act(engine, campaign,
+					Map.of("deed", "give", "to", hand, "coin", owed - owed / 2 + " gp", "judged", "willing"));
 			assertEquals(0, owed(engine, campaign, hand));
 		}
 	}

@@ -90,6 +90,16 @@ final class Far {
 				WorldSync.require(place, "The realm's capital"), minute, World.NONE, null, false);
 	}
 
+	/** HISTORY of a realm by its name, else of a province. */
+	static Map<String, Object> history(Tx tx, long cid, World w, String ref) {
+		Realm realm = People.realm(w, ref).orElse(null);
+		if (realm != null && WorldSync.provinceNamed(w, ref) == World.NONE) {
+			return history(known(tx, cid, realm.capital), Answer.Of.realm(w, realm));
+		}
+		int p = WorldSync.province(tx, cid, w, ref);
+		return history(known(tx, cid, p), Answer.Of.province(w, p));
+	}
+
 	/** HISTORY: the last lines known here that name a realm or a province, oldest first. */
 	static Map<String, Object> history(Knowledge k, Answer.Of of) {
 		var m = new LinkedHashMap<String, Object>();

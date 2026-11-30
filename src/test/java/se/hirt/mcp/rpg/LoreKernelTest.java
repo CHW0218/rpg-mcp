@@ -68,7 +68,7 @@ class LoreKernelTest {
 					Map<String, Object> p = new LinkedHashMap<>(Map.of("deed", deed, "to", t.getValue(), "amount", 1,
 							"how", "did as told", "judged", "hesitant", "days", 1));
 					p.putAll(switch (deed) {
-					case "give", "take" -> Map.of("coin", 1);
+					case "give", "take" -> Map.of("coin", "1 gp");
 					case "promise" -> Map.of("what", to.get("a den"));
 					case "tell" -> Map.of("what", line);
 					default -> Map.of();
@@ -76,9 +76,9 @@ class LoreKernelTest {
 					table.add(deed + " / " + t.getKey() + ": " + answer(engine, campaign, p));
 				}
 				for (var t : what.entrySet()) {
-					Map<String, Object> p = new LinkedHashMap<>(
-							Map.of("deed", deed, "to", "reeve", "how", "did as told", "judged", "hesitant", "terms",
-									deed.equals("promise") && t.getValue() != null ? "silence" : "work", "coin", 1));
+					Map<String, Object> p = new LinkedHashMap<>(Map.of("deed", deed, "to", "reeve", "how",
+							"did as told", "judged", "hesitant", "terms",
+							deed.equals("promise") && t.getValue() != null ? "silence" : "work", "coin", "1 gp"));
 					if (t.getValue() != null) {
 						p.put(deed.equals("harm") ? "to" : "what", t.getValue());
 					}
@@ -101,24 +101,6 @@ class LoreKernelTest {
 		return m.get("did") + (why == null ? "" : " (" + why + ")");
 	}
 
-	/** Kernel A5: news that strangers did it pays nothing; the band's own telling does. */
-	@Test
-	void armedStrangersAreNotPaidUntilTheBandTellsItsOwn() throws Exception {
-		LoreBindTest.Bind k = LoreBindTest.Found.IT.it();
-		try (Engine engine = engine(tempDb("lore-kernel-strangers"))) {
-			String campaign = LoreBindTest.at(engine);
-			String id = LoreBindTest.lead(k.town(), LoreBindTest.paid(k.w(), k.town()));
-			go(engine, campaign, LoreBindTest.outside(engine, campaign, k.w(), k.town()));
-			String done = lines(
-					act(engine, campaign, Map.of("deed", "harm", "to", id, "known_as", "strangers")).get("events"))
-					.getFirst();
-			go(engine, campaign, ref(engine, campaign, "p" + k.town().id + "/town"));
-			assertNull(act(engine, campaign, Map.of("deed", "give", "to", "reeve", "coin", 1)).get("then"));
-			assertTrue(lines(act(engine, campaign, Map.of("deed", "tell", "to", "reeve", "what", done)).get("then"))
-					.getFirst().startsWith("The band was paid "));
-		}
-	}
-
 	/**
 	 * Kernel A3: the den's foes met and killed in the engine's fight end its trouble, with no call.
 	 */
@@ -131,13 +113,15 @@ class LoreKernelTest {
 			String id = LoreBindTest.lead(k.town(), t);
 			List<String> foes = lines(act(engine, campaign, Map.of("deed", "meet", "to", id)).get("foes"));
 			assertEquals(Worlds.foes(k.w(), k.town().id, t).split(" ")[0], String.valueOf(foes.size()));
-			engine.encounters().start(op(), campaign,
-					map("party", List.of(LoreBindTest.pcRef(engine, campaign)), "foes", foes), null, null, null, null,
-					null);
+			String fight = (String) engine.encounters()
+					.start(op(), campaign, map("party", List.of(LoreBindTest.pcRef(engine, campaign)), "foes", foes),
+							null, null, null, null, null)
+					.get("encounter");
 			for (String foe : foes) {
 				engine.runtime().applyRuntimeChange(op(), campaign, foe,
 						Map.of("kind", "DAMAGE", "amount", 1000, "reason", "a blade"));
 			}
+			engine.encounters().end(op(), campaign, fight, "PARTY_VICTORY", "they fell");
 			assertFalse(leads(engine, campaign, 0).stream().anyMatch(l -> id.equals(l.get("id"))));
 		}
 	}
@@ -186,12 +170,12 @@ class LoreKernelTest {
 				String campaign = LoreBindTest.at(engine);
 				LoreBargainTest.rich(engine, campaign);
 				String robbed = lines(
-						act(engine, campaign, Map.of("deed", "take", "to", "reeve", "coin", 1, "by", "force"))
+						act(engine, campaign, Map.of("deed", "take", "to", "reeve", "coin", "1 gp", "by", "force"))
 								.get("events"))
 						.getFirst();
 				if (hushed) {
 					act(engine, campaign, Map.of("deed", "promise", "to", "reeve", "terms", "silence", "what", robbed,
-							"coin", 50, "judged", "willing"));
+							"coin", "50 gp", "judged", "willing"));
 				}
 				engine.sessions().advanceTime(op(), campaign, (days[k.town().id][next.id] + 1) * 1440, "the road");
 				called.add(view(engine, campaign, Map.of("of", "person", "role", "reeve", "place", next.name))

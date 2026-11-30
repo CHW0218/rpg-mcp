@@ -167,6 +167,7 @@ public final class WorldTimeline {
 			}
 			expired += Effects.expireByTime(tx, cid, to / 60);
 			if (to / 60 > beforeMinutes) {
+				consequences.addAll(lore.bridge.Bridge.onDays(tx, cid, beforeMinutes, to / 60));
 				consequences.addAll(Scheduler.onClockAdvance(tx, cid, beforeMinutes, to / 60));
 				consequences.addAll(lore.bridge.Bridge.onClockAdvance(tx, cid, beforeMinutes, to / 60));
 			}

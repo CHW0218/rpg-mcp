@@ -8,6 +8,7 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.Trait;
 import lore.strategic.model.World;
 import se.hirt.mcp.rpg.persistence.Tx;
+import se.hirt.mcp.rpg.rules.Money;
 import se.hirt.mcp.rpg.world.WorldService;
 
 /**
@@ -47,17 +48,17 @@ final class Follow {
 					: ledger.done.stream().filter(d -> d.event() == x.event()).findFirst()
 							.map(d -> Knowledge.knows(Knowledge.of(tx, cid, here, World.NONE, null, false), d))
 							.orElse(false);
-			int gp = r == null ? x.due() : Math.min(x.due(), r.treasury);
-			if (x.due() == 0 || r != null && !r.alive || !before || !knows || gp <= 0) {
+			long cp = r == null ? x.due() : Math.min(x.due(), r.treasury * Money.GP);
+			if (x.due() == 0 || r != null && !r.alive || !before || !knows || cp <= 0) {
 				continue;
 			}
-			String line = "The band was paid " + gp + " gp by " + x.from() + " for " + x.want()
-					+ (gp < x.due() ? ", short of " + (x.due() - gp) : "") + ".";
+			String line = "The band was paid " + Money.format(cp) + " by " + x.from() + " for " + x.want()
+					+ (cp < x.due() ? ", short of " + Money.format(x.due() - cp) : "") + ".";
 			int first = w.log.size();
 			WorldStore.act(tx, cid,
-					pay(tx, cid, w, h.key(w), x.want(), gp, x.payer(), gp == x.due() ? x.standing() : 0, line));
+					pay(tx, cid, w, h.key(w), x.want(), cp, x.payer(), cp == x.due() ? x.standing() : 0, line));
 			WorldSync.months(tx, cid, w, first);
-			Promises.Work paid = new Promises.Work(x.quest(), x.want(), x.status(), x.gp(), x.paid() + gp, x.payer(),
+			Promises.Work paid = new Promises.Work(x.quest(), x.want(), x.status(), x.cp(), x.paid() + cp, x.payer(),
 					x.from(), x.standing(), x.event(), x.doneAt());
 			Promises.set(tx, cid, paid, paid.due() == 0 ? "COMPLETED" : "ACCEPTED");
 			out.add(line);
@@ -69,15 +70,15 @@ final class Follow {
 	 * Rows 5 and 6: one who is given what they want, or told what they want to know, gives what
 	 * their want gives, there and then: the deed of their giving, the coin in the band's purse.
 	 */
-	static Deeds.Deed gives(Kernel.Call c, String holder, int gp, Realm payer, String from, String about) {
-		return pay(c.tx(), c.cid(), c.w(), holder, null, payer == null ? gp : Math.min(gp, payer.treasury),
+	static Deeds.Deed gives(Kernel.Call c, String holder, long cp, Realm payer, String from, String about) {
+		return pay(c.tx(), c.cid(), c.w(), holder, null, payer == null ? cp : Math.min(cp, payer.treasury * Money.GP),
 				payer == null ? World.NONE : payer.id, 0, "The band was paid by " + from + " for " + about + ".");
 	}
 
 	private static Deeds.Deed pay(
-		Tx tx, long cid, World w, String holder, String want, int gp, int payer, int standing, String line) {
-		Kernel.credit(tx, cid, gp, line);
-		return Deeds.of(tx, cid, w, Deeds.Kind.GIVE, holder, Things.BAND, want, gp, 0, payer, standing, null, line,
+		Tx tx, long cid, World w, String holder, String want, long cp, int payer, int standing, String line) {
+		Kernel.credit(tx, cid, cp, line);
+		return Deeds.of(tx, cid, w, Deeds.Kind.GIVE, holder, Things.BAND, want, cp, 0, payer, standing, null, line,
 				Deeds.Seen.NAMED);
 	}
 

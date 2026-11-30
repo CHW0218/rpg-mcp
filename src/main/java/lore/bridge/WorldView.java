@@ -21,6 +21,8 @@ import lore.strategic.model.War;
 import lore.strategic.model.World;
 import lore.strategic.model.WorldTuning;
 import se.hirt.mcp.rpg.persistence.Tx;
+import se.hirt.mcp.rpg.session.Calendar;
+import se.hirt.mcp.rpg.session.GameTime;
 import se.hirt.mcp.rpg.protocol.Ref;
 
 /** The maps returned to the model (code design stage 2, section 6). */
@@ -111,6 +113,14 @@ final class WorldView {
 		m.put("deep_wild", provinceNames(w, Province::wild));
 		m.put("starting_towns", startingTowns(w));
 		return m;
+	}
+
+	/** HERE: the party's province, today's date and the news. */
+	static Map<String, Object> here(Tx tx, long cid, World w, Map<String, Long> bound, int here) {
+		Map<String, Object> view = province(w, bound, WorldSync.require(here, "The party's province"));
+		view.put("date", Calendar.forCampaign(tx, cid).dateOf(GameTime.currentSeq(tx, cid)).get("display"));
+		view.put("news", News.news(Knowledge.party(tx, cid), News.NEWS_ITEMS));
+		return view;
 	}
 
 	/** HERE and PROVINCE: a province as it stands, with location refs from {@code bound}. */

@@ -111,6 +111,14 @@ final class Dens {
 		return new Den(p.id, site, toward, beast.many, BEASTS.get(s - 1), Locals.BLOCKS + beast.block, null, 0);
 	}
 
+	/** A lair's beasts: the terrain's, as many as its tier gives, in its province. */
+	static Den lair(World w, Province p) {
+		Dice dice = new SeededDice(Objects.hash(w.seed, p.id, p.lair().monthCreated()));
+		Beast beast = dice.pick(beasts(p.terrain));
+		return new Den(p.id, null, World.NONE, beast.many, BEASTS.get(Math.min(p.lair().tier(), BEASTS.size()) - 1),
+				Locals.BLOCKS + beast.block, null, 0);
+	}
+
 	/** The beasts of a terrain, all of the installed content. */
 	static List<Beast> beasts(Terrain t) {
 		return switch (t) {
@@ -131,7 +139,11 @@ final class Dens {
 	/** A feud's two houses, and the one that has the reeve's ear. */
 	static List<String> houses(World w, Province p, Trouble t) {
 		Dice dice = new SeededDice(Objects.hash(w.seed, p.id, t.kind().ordinal(), t.since()));
-		String a = "House " + Names.person(dice, p.majority()), b = "House " + Names.person(dice, p.majority());
-		return List.of(a, b, dice.d(2) == 1 ? a : b);
+		String a = Names.person(dice, p.majority()), b = Names.person(dice, p.majority());
+		// The two houses are named apart, by the rule the town's people are (Locals.near).
+		for (int tries = 0; tries < Locals.NAME_TRIES && Locals.near(p.name, b, List.of(a)); tries++) {
+			b = Names.person(dice, p.majority());
+		}
+		return List.of("House " + a, "House " + b, dice.d(2) == 1 ? "House " + a : "House " + b);
 	}
 }

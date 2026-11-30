@@ -169,8 +169,10 @@ class Playtest4Test {
 		try (Engine engine = engine(tempDb("pt4-table"))) {
 			String campaign = LoreBridgeTest.campaign(engine, 1, null);
 			RpgTools rpg = rpg(engine);
-			ok(rpg.inventory("GRANT_LOOT", campaign, op(), Map.of("to", "character:1", "items",
-					List.of(Map.of("item", "Rations", "quantity", 2)), "reason", "supplies")));
+			// In the world, supplies are bought, not granted from nowhere.
+			LoreBargainTest.rich(engine, campaign);
+			ok(rpg.inventory("TRADE", campaign, op(),
+					Map.of("character", "character:1", "kind", "BUY", "item", "Rations", "quantity", 2)));
 			Map<String, Object> eaten = ok(rpg.character("RUNTIME_CHANGE", campaign, op(),
 					Map.of("character", "character:1", "change", Map.of("kind", "USE_ITEM", "item", "Rations"))));
 			assertEquals(true, eaten.get("consumed"));

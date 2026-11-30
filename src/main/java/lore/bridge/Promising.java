@@ -7,13 +7,14 @@ import java.util.Map;
 import lore.strategic.model.Realm;
 import lore.strategic.model.Trait;
 import lore.strategic.model.World;
+import se.hirt.mcp.rpg.economy.AccountService;
 import se.hirt.mcp.rpg.economy.CashFlowService;
 import se.hirt.mcp.rpg.narrative.NarrativeService;
 import se.hirt.mcp.rpg.persistence.Tx;
+import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.session.Calendar;
 import se.hirt.mcp.rpg.session.GameTime;
 import se.hirt.mcp.rpg.protocol.Ref;
-import se.hirt.mcp.rpg.protocol.RpgException;
 import se.hirt.mcp.rpg.rules.Money;
 
 /**
@@ -47,7 +48,8 @@ final class Promising {
 				: Arrays.stream(Promises.Term.values()).filter(t -> t.word().equalsIgnoreCase(c.a().terms()))
 						.findFirst()
 						.orElseThrow(() -> Refs.refused("terms",
-								"work, advance, rate, retainer, service, leave, hire, silence or break", c.a().terms(),
+								"work, advance, rate, retainer, service, leave, hire, silence, peace or break",
+								c.a().terms(),
 								Arrays.stream(Promises.Term.values()).map(Promises.Term::word).toList()));
 		String away = term == Promises.Term.BREAK ? null : Kernel.away(c, new Noun.Someone(who));
 		if (away != null) {
@@ -56,6 +58,7 @@ final class Promising {
 		return switch (term) {
 		case HIRE -> Hire.hire(c, who);
 		case SILENCE -> Dealing.silence(c, who);
+		case PEACE -> Work.peace(c, who);
 		case BREAK -> broken(c, who);
 		default -> work(c, who, term);
 		};
@@ -76,9 +79,11 @@ final class Promising {
 	}
 
 	/**
-	 * The Influence rule on {@code who} for {@code request}, a failed urging barring it for a day.
+	 * The Influence rule on {@code who} for {@code request}, as {@code judged} (null: only the
+	 * grounds), urged with {@code skill}; a failed urging bars it for a day.
 	 */
-	static Consent.Answer urge(Kernel.Call c, People.Who who, String key, String request, Consent.Grounds g) {
+	static Consent.Answer urge(
+		Kernel.Call c, People.Who who, String key, String request, Consent.Grounds g, String judged, String skill) {
 		long now = se.hirt.mcp.rpg.session.GameTime.currentSeq(c.tx(), c.cid());
 		String barred = c.ledger().done.stream().map(Ledger.Done::deed)
 				.filter(d -> URGED.equals(d.how()) && key.equals(d.to()) && request.equals(d.what())
@@ -86,8 +91,8 @@ final class Promising {
 				.map(d -> (String) se.hirt.mcp.rpg.session.Calendar.forCampaign(c.tx(), c.cid())
 						.dateOf(WorldStore.minute(d.month(), d.day() + 1)).get("display"))
 				.findFirst().orElse(null);
-		return Consent.urge(c.tx(), c.cid(), c.rules(), c.roller(), g, c.a().judged(), c.a().skill(),
-				Kernel.intelligence(c, who), barred);
+		return Consent.urge(c.tx(), c.cid(), c.rules(), c.roller(), g, judged, skill, Kernel.intelligence(c, who),
+				barred);
 	}
 
 	/** A no, or only the grounds: what they would be willing for; a failed check is remembered. */
@@ -126,13 +131,13 @@ final class Promising {
 		if (served != null) {
 			g.serves().add(served.cause() + " (weighs " + served.weight() + ")");
 		}
-		int figure = figure(c, term, want, g, r, holder);
+		long figure = figure(c, term, want, g, r, holder);
 		Noun.Someone n = new Noun.Someone(who);
-		Consent.Answer ans = urge(c, who, n.key(), term.word() + " " + c.a().what(), g);
+		Consent.Answer ans = urge(c, who, n.key(), term.word() + " " + c.a().what(), g, c.a().judged(), c.a().skill());
 		if (!ans.yes()) {
 			return no(c, ans, n.key(), term.word() + " " + c.a().what(), holder);
 		}
-		int gp = want == null ? 0 : term == Promises.Term.RATE ? figure : want.gp();
+		long cp = want == null ? 0 : term == Promises.Term.RATE ? figure : want.gp() * Money.GP;
 		if (bare) {
 			NarrativeService.applyOne(c.tx(), c.cid(), "QUEST", null,
 					Map.of("title", term.word() + " of " + (r == null ? holder.words(w) : r.name), "objective",
@@ -140,20 +145,22 @@ final class Promising {
 					Promises.BY_RULE);
 			return answered(c, "promised", ans);
 		}
-		String quest = Promises.quest(c.tx(), c.cid(), w, want, gp, "ACCEPTED");
-		int advance = term == Promises.Term.ADVANCE ? figure * want.gp() / PERCENT : 0;
+		String quest = Promises.quest(c.tx(), c.cid(), w, want, cp, "ACCEPTED");
+		long advance = term == Promises.Term.ADVANCE ? figure * want.gp() * Money.GP / PERCENT : 0;
 		Map<String, Object> m = advance == 0 ? Kernel.carry(c, "promised")
-				: Kernel.carry(c, "promised, " + advance + " gp paid ahead",
+				: Kernel.carry(c, "promised, " + Money.format(advance) + " paid ahead",
 						Follow.gives(c, holder.key(w), advance, want.payer(), want.from(), "work ahead"));
 		if (advance > 0) {
 			Promises.Work open = Promises.open(c.tx(), c.cid(), want.id());
-			Promises.set(c.tx(), c.cid(), new Promises.Work(open.quest(), open.want(), open.status(), open.gp(),
+			Promises.set(c.tx(), c.cid(), new Promises.Work(open.quest(), open.want(), open.status(), open.cp(),
 					advance, open.payer(), open.from(), 0, World.NONE, World.NONE), "ACCEPTED");
 		}
 		if (want.end().daily()) {
-			wage(c, want, gp, quest, term == Promises.Term.RETAINER ? figure : 0);
+			wage(c, want, cp, quest, term == Promises.Term.RETAINER ? figure : 0);
 		}
 		m.put("quest", quest);
+		m.put("terms",
+				Promises.terms(want.end().daily(), cp, want.from(), holder.words(w), Work.swords(c.tx(), c.cid())));
 		m.put("consent", ans.view(List.of()));
 		return m;
 	}
@@ -166,28 +173,40 @@ final class Promising {
 
 	/**
 	 * Work by the day is a wage from its payer while the quest stands (code design kernel, A0): a
-	 * daily cash flow for the band's swords; a retainer runs its weeks whether needed or not.
+	 * daily cash flow for the swords with the band (re-priced as they come and go: wages); a
+	 * retainer runs its weeks whether needed or not.
 	 */
-	private static void wage(Kernel.Call c, Wants.Want want, int gp, String quest, int weeks) {
+	private static void wage(Kernel.Call c, Wants.Want want, long cp, String quest, long weeks) {
 		long now = GameTime.currentSeq(c.tx(), c.cid());
 		var spec = new LinkedHashMap<String, Object>(Map.of("name", want.cause() + " (" + quest + ")", "kind", "MONEY",
 				"from", "WORLD", "to", Ref.of(Ref.CHARACTER, Kernel.pc(c.tx(), c.cid()).id()), "amount",
-				(long) gp * Work.swords(c.tx(), c.cid()) * Money.GP, "schedule",
-				Map.of("kind", "DAILY", "minute_of_day", 0)));
+				cp * Work.swords(c.tx(), c.cid()), "schedule", Map.of("kind", "DAILY", "minute_of_day", 0), "condition",
+				Map.of("quest", quest, "status", "ACCEPTED")));
 		if (weeks > 0) {
 			spec.put("end", Calendar.forCampaign(c.tx(), c.cid())
-					.dateOf(now + (long) weeks * Promises.DAYS_A_WEEK * WorldStore.MINUTES_PER_DAY));
-		} else {
-			spec.put("condition", Map.of("quest", quest, "status", "ACCEPTED"));
+					.dateOf(now + weeks * Promises.DAYS_A_WEEK * WorldStore.MINUTES_PER_DAY));
 		}
 		CashFlowService.define(c.tx(), c.tx().get("campaign", c.cid()), c.cid(), spec);
+	}
+
+	/** Each day's wage for work by the day, for the swords with the band now (point 6). */
+	static void wages(Tx tx, long cid) {
+		for (Promises.Work x : Promises.of(tx, cid)) {
+			if (x.id().end().daily() && x.status().equals("ACCEPTED")) {
+				tx.query(
+						"SELECT id FROM cash_flow WHERE campaign_id = ? AND json_extract(condition_json, '$.quest') = ?",
+						cid, x.quest())
+						.forEach(f -> tx.update(AccountService.CASH_FLOW, f.id(),
+								Map.of("amount_json", Json.write(Map.of("fixed_cp", x.cp() * Work.swords(tx, cid))))));
+			}
+		}
 	}
 
 	/**
 	 * A term's figure, and what it costs them in words: an advance's share of the sum, a rate's
 	 * sum, a retainer's weeks; past a hard limit, a limit.
 	 */
-	private static int figure(
+	private static long figure(
 		Kernel.Call c, Promises.Term term, Wants.Want want, Consent.Grounds g, Realm r, Holder holder) {
 		World w = c.w();
 		List<String> rules = Nature.rules(holder.temper(w));
@@ -195,23 +214,27 @@ final class Promising {
 		switch (term) {
 		case ADVANCE -> {
 			Deeds.check(a.share() != null && a.share() > 0, "share", "share is the part paid now, in hundredths.");
-			int gp = a.share() * want.gp() / PERCENT;
-			g.worsens().add("an advance of " + gp + " gp before the work is done");
+			long cp = a.share() * want.gp() * Money.GP / PERCENT;
+			g.worsens().add("an advance of " + Money.format(cp) + " before the work is done");
 			bearing(g, rules, Trait.TRUSTING);
 			if (a.share() > MAX_SHARE || want.end() != Wants.End.SETTLE && want.end() != Wants.End.CLEAR) {
 				g.limits().add("an advance is at most half, and only on a trouble or a lair");
-			} else if (want.payer() != null && want.payer().treasury < gp) {
-				g.limits().add("the purse does not hold " + gp + " gp");
+			} else if (want.payer() != null && want.payer().treasury * Money.GP < cp) {
+				g.limits().add("the purse does not hold " + Money.format(cp));
 			}
 			return a.share();
 		}
 		case RATE -> {
-			Deeds.check(a.coin() != null && a.coin() > 0, "coin", "coin is the sum asked for the work.");
-			g.worsens().add(a.coin() + " gp in place of " + want.gp());
-			bearing(g, rules, Trait.GRASPING);
-			if (rules.contains(Nature.rule(Trait.PROUD))) {
+			Deeds.check(a.coin() != null && a.coin() > 0, "coin",
+					"coin is the sum asked for the work (by the day, a sword's day): money, '1 gp 5 sp'.");
+			long posted = want.gp() * Money.GP;
+			if (a.coin() > posted) {
+				g.worsens().add(Money.format(a.coin()) + " in place of the " + Money.format(posted) + " posted");
+				bearing(g, rules, Trait.GRASPING);
+			}
+			if (a.coin() > posted && rules.contains(Nature.rule(Trait.PROUD))) {
 				g.limits().add(Nature.rule(Trait.PROUD));
-			} else if (a.coin() > want.gp() + want.gp() / ROOM) {
+			} else if (a.coin() > posted + posted / ROOM) {
 				g.limits().add("more than a quarter over what is offered");
 			}
 			return a.coin();
@@ -249,39 +272,5 @@ final class Promising {
 		NarrativeService.applyOne(c.tx(), c.cid(), "QUEST", open.quest(), Map.of("status", "ABANDONED"),
 				Promises.BY_RULE);
 		return Kernel.carry(c, "the band's word is broken");
-	}
-
-	/**
-	 * The engine changed a bound quest (code design stage 5a, section 2): completed only once its
-	 * pay is in; dropped while open, the band's word is broken, and its holder thinks the less of
-	 * it once they know.
-	 */
-	static void onQuest(Tx tx, long cid, long questId, String status) {
-		Promises.Work x = Promises.of(tx, cid).stream().filter(q -> q.quest().equals(Ref.of("quest", questId)))
-				.findFirst().orElse(null);
-		if (x == null) {
-			return;
-		}
-		if (status.equals("COMPLETED") && (x.doneAt() == World.NONE || x.gp() > x.paid())) {
-			throw RpgException.notAllowed("This quest is the band's promise on " + x.want()
-					+ ": it is completed when its holder has paid for the work done.");
-		}
-		if (x.doneAt() == World.NONE && (status.equals("FAILED") || status.equals("ABANDONED"))) {
-			World w = WorldStore.world(tx, cid);
-			Realm r = x.holder().realm(w);
-			int first = w.log.size();
-			WorldStore.act(tx, cid, Deeds.of(tx, cid, w, Deeds.Kind.PROMISE, null, x.holder().key(w), x.want(), 0, 0,
-					r == null ? World.NONE : r.id, r == null ? 0 : Follow.wronged(x.holder().temper(w)),
-					Promises.Term.BREAK.word(), " broke its word to " + x.holder().words(w) + ".", Deeds.Seen.NAMED));
-			WorldSync.months(tx, cid, w, first);
-			if (x.paid() > 0) {
-				// What was paid ahead is a debt of the band's: a cash flow that ends when it is paid back.
-				CashFlowService.define(tx, tx.get("campaign", cid), cid,
-						Map.of("name", "Advance back to " + x.from() + " (" + x.quest() + ")", "kind", "MONEY", "from",
-								Ref.of(Ref.CHARACTER, Kernel.pc(tx, cid).id()), "to", "WORLD", "amount",
-								(long) x.paid() * Money.GP, "cap", (long) x.paid() * Money.GP, "schedule",
-								Map.of("kind", "DAILY", "minute_of_day", 0)));
-			}
-		}
 	}
 }

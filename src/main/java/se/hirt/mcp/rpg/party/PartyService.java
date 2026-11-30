@@ -211,6 +211,7 @@ public final class PartyService {
 		if (Set.of("LEFT", "DISMISSED", "ENDED").contains(newState)) {
 			tx.update("character", c.id(), Map.of("revision", c.lng("revision") + 1));
 		}
+		lore.bridge.Bridge.onMembership(tx, campaignId, c.id(), newState);
 		// A recruit joins at the party's current experience rather than at zero, under every xp_policy: what the
 		// policy governs is what a companion earns from here on, not what they arrive with (RULES_ENGINE.md §6).
 		Map<String, Object> joined = null;

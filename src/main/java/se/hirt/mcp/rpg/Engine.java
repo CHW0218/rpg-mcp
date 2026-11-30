@@ -114,7 +114,7 @@ public final class Engine implements AutoCloseable {
 		this.checkpoints = new CheckpointService(db);
 		this.checks = new CheckService(db, rules, this.roller);
 		this.content = new ContentService(db, rules);
-		this.inventory = new InventoryService(db, rules);
+		this.inventory = new InventoryService(db, rules, this.roller);
 		this.maps = new se.hirt.mcp.rpg.maps.MapAuthoringService(db, rules);
 		this.scenes = new se.hirt.mcp.rpg.maps.SceneService(db, rules);
 		this.mapAssets = new se.hirt.mcp.rpg.maps.AssetService(databaseFile.toAbsolutePath().getParent());

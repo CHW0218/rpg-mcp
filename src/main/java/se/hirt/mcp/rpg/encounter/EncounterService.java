@@ -3594,6 +3594,14 @@ public final class EncounterService {
 					tx.delete("active_effect", e.id());
 				}
 			}
+			// Who fled is recorded, so that it can be known whom the fight left standing (lore: a den's foes).
+			for (Row p : participants) {
+				if (o.equals("ENEMIES_FLED") && !p.str("side").equals(partySide) && "ACTIVE".equals(p.str("status"))
+						&& !"DEAD".equals(tx.get("character", p.lng("character_id")).str("life_state"))) {
+					tx.update("encounter_participant", p.id(), Map.of("status", "FLED"));
+				}
+			}
+			List<String> world = lore.bridge.Bridge.onFightEnd(tx, campaignId, encounter.id());
 			boolean overcome = Set.of("PARTY_VICTORY", "NEGOTIATED", "ENEMIES_FLED").contains(o);
 			long xpPool = overcome && sides.get("xp_pool") instanceof Number pool ? pool.longValue() : defeatedXp;
 			var awards = new ArrayList<Map<String, Object>>();
@@ -3696,6 +3704,7 @@ public final class EncounterService {
 			var result = new LinkedHashMap<String, Object>();
 			result.put("encounter", Ref.of(Ref.ENCOUNTER, encounter.id()));
 			result.put("outcome", o);
+			se.hirt.mcp.rpg.economy.AccountService.world(result, world);
 			if (!travelRoster.isEmpty())
 				result.put("travel_roster", travelRoster);
 			result.put("current_board", GridCombat.currentBoard(tx, campaignId));

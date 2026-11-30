@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import lore.ground.Place;
-import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import se.hirt.mcp.rpg.content.RulesData;
 import se.hirt.mcp.rpg.dice.RollService;
@@ -29,17 +28,14 @@ public final class Bridge {
 			.of("The world was saved under other rules and no longer matches its log hash.");
 
 	/**
-	 * The params of world:ACT (code design kernel, A2 and B3): one shape for every deed, who does
-	 * what to whom or what, with what, openly or by stealth or by force, with a stated roll, and
-	 * for a deed that needs consent the game master's judgment and the skill urged with;
-	 * {@code role}, {@code place}, {@code of} and {@code written} are read by meet and describe.
+	 * The params of world:ACT (kernel A2, B3): one shape for every deed; {@code coin} in copper.
 	 */
-	public record Act(String deed, String to, String what, Integer coin, Integer amount, String terms, Integer share,
-			Integer weeks, Integer days, String by, String roll, Boolean seen, String knownAs, String how,
-			Boolean truth, String judged, String skill, String role, String place, String of, Written written) {
+	public record Act(String deed, String to, String what, Long coin, Integer amount, String terms, Integer share,
+			Integer weeks, Integer days, String by, Boolean seen, String knownAs, String how, Boolean truth,
+			String judged, String skill, String role, String place, String of, Written written) {
 		static Act of(String deed, String to, String how) {
-			return new Act(deed, to, null, null, null, null, null, null, null, null, null, null, null, how, null, null,
-					null, null, null, null, null);
+			return new Act(deed, to, null, null, null, null, null, null, null, null, null, null, how, null, null, null,
+					null, null, null, null);
 		}
 	}
 
@@ -126,7 +122,46 @@ public final class Bridge {
 
 	/** The engine changed a quest's status (code design stage 5a, section 2). */
 	public static void onQuest(Tx tx, long cid, long questId, String status) {
-		Promising.onQuest(tx, cid, questId, status);
+		Promises.onQuest(tx, cid, questId, status);
+	}
+
+	/** The engine's tools moved coin or a thing (its new entry): recorded as the deed it is. */
+	public static List<String> onPassed(Tx tx, long cid, String from, String to, long cp, String entry, String what) {
+		return Moves.passed(tx, cid, from, to, cp, entry, what);
+	}
+
+	/** The engine's trade with {@code merchant}: its refusal of the price, or null and recorded. */
+	public static Map<String, Object> onTrade(
+		Tx tx, RulesData rules, RollService roller, long cid, String merchant, boolean buying, String what, long listed,
+		long price) {
+		return Moves.traded(tx, rules, roller, cid, merchant, buying, what, listed, price);
+	}
+
+	/** A party membership became {@code state}: refused for one of the world not hired. */
+	public static void onMembership(Tx tx, long cid, long character, String state) {
+		Moves.joined(tx, cid, character, state);
+	}
+
+	/**
+	 * A grant to the party (or an override's, source OVERRIDE): refused unless what holds it pays.
+	 */
+	public static void onGrant(Tx tx, long cid, String source, String name, long cp, String reason) {
+		Moves.granted(tx, cid, source, name, cp, reason);
+	}
+
+	/** A cash flow the game master defines or changes: refused to or from one of the world. */
+	public static void onFlow(Tx tx, long cid, String from, String to, String name) {
+		Moves.flow(tx, cid, from, to, name);
+	}
+
+	/** An encounter ended: a den whose foes are all dead or fled is harmed. */
+	public static List<String> onFightEnd(Tx tx, long cid, long encounter) {
+		return Foes.fought(tx, cid, encounter);
+	}
+
+	/** Before the clock's cash flows run: the keep priced here, rations eaten on the road. */
+	public static List<String> onDays(Tx tx, long cid, long fromMinutes, long toMinutes) {
+		return Market.days(tx, cid, fromMinutes, toMinutes);
 	}
 
 	/** A character's life state became dead in the engine (code design stage 5a, section 3). */
@@ -158,18 +193,12 @@ public final class Bridge {
 		return News.advance(tx, cid, WorldStore.world(tx, cid), fromMinutes, toMinutes, first);
 	}
 
-	/**
-	 * The state every tool result carries; empty if the campaign has no world or the party is
-	 * outside it (code design stage 6, section 1).
-	 */
+	/** The state every tool result carries; empty outside the world (stage 6, section 1). */
 	public static Optional<Map<String, Object>> now(Tx tx, long cid) {
 		return Now.of(tx, cid);
 	}
 
-	/**
-	 * The market's multiplier for an item type where the party is; empty if the campaign has no
-	 * world or the party is outside it (code design stage 7, B2).
-	 */
+	/** The market's multiplier for an item type here; empty outside the world (stage 7, B2). */
 	public static OptionalDouble price(Tx tx, long cid, String itemType) {
 		World w = WorldStore.world(tx, cid);
 		int here = w == null ? World.NONE : WorldSync.here(tx, cid);
@@ -197,10 +226,7 @@ public final class Bridge {
 		});
 	}
 
-	/**
-	 * A deed through the kernel's pipeline, in one transaction; a replayed operation is not applied
-	 * again.
-	 */
+	/** A deed through the kernel's pipeline, in one transaction; a replay is not applied again. */
 	public static Map<String, Object> act(
 		Database db, RulesData rules, RollService roller, String op, String campaignRef, Act act) {
 		long cid = Ref.id(campaignRef, Ref.CAMPAIGN);
@@ -218,8 +244,8 @@ public final class Bridge {
 	}
 
 	/**
-	 * {@code role}, {@code place} and {@code who} are read by WHO, MARKET and PERSON (stage 6),
-	 * {@code about} and {@code since} by PERSON (stage 8).
+	 * {@code role}, {@code place}, {@code who}: WHO, MARKET, PERSON; {@code about}, {@code since}:
+	 * PERSON.
 	 */
 	public static Map<String, Object> view(
 		Database db, String campaignRef, String of, String ref, Integer days, String role, String place, String who,
@@ -228,17 +254,10 @@ public final class Bridge {
 		return db.read(tx -> {
 			Row campaign = Harness.campaign(tx, campaignRef);
 			World w = WorldStore.require(tx, cid);
-			Optional<Realm> realm = People.realm(w, ref);
 			Map<String, Long> bound = WorldSync.bound(tx, cid);
 			int here = WorldSync.here(tx, cid);
 			Map<String, Object> result = switch (of == null ? "HERE" : of.toUpperCase()) {
-			case "HERE" -> {
-				Map<String, Object> view = WorldView.province(w, bound,
-						WorldSync.require(here, "The party's province"));
-				view.put("date", Calendar.forCampaign(tx, cid).dateOf(GameTime.currentSeq(tx, cid)).get("display"));
-				view.put("news", News.news(Knowledge.party(tx, cid), News.NEWS_ITEMS));
-				yield view;
-			}
+			case "HERE" -> WorldView.here(tx, cid, w, bound, here);
 			case "PLACE" -> {
 				Place at = WorldSync.place(tx, cid, w, ref);
 				Map<String, Object> view = Places.place(tx, cid, w, at);
@@ -251,18 +270,9 @@ public final class Bridge {
 			case "LEADS" -> new LinkedHashMap<>(Map.of("leads", Leads.of(Knowledge.party(tx, cid), bound,
 					days == null ? Leads.DEFAULT_DAYS : days, Work.swords(tx, cid))));
 			case "MAP" -> Far.map(Far.known(tx, cid, w.landed().getFirst().capital));
-			case "REALM" -> {
-				Realm r = Deeds.realm(w, ref);
-				yield Far.realm(Far.known(tx, cid, r.capital), r);
-			}
+			case "REALM" -> Far.realm(Far.known(tx, cid, Deeds.realm(w, ref).capital), Deeds.realm(w, ref));
 			case "PROVINCE" -> Far.province(Knowledge.party(tx, cid), bound, WorldSync.province(tx, cid, w, ref));
-			case "HISTORY" -> {
-				if (realm.isPresent() && WorldSync.provinceNamed(w, ref) == World.NONE) {
-					yield Far.history(Far.known(tx, cid, realm.get().capital), Answer.Of.realm(w, realm.get()));
-				}
-				int p = WorldSync.province(tx, cid, w, ref);
-				yield Far.history(Far.known(tx, cid, p), Answer.Of.province(w, p));
-			}
+			case "HISTORY" -> Far.history(tx, cid, w, ref);
 			case "WHO" -> Panel.view(w, Locals.province(tx, cid, w, place), role, Hire.gone(tx, cid).keySet());
 			case "MARKET" -> Market.of(w, Locals.province(tx, cid, w, place));
 			case "PERSON" -> Panel.of(tx, cid, w, who, role, place, about, since);

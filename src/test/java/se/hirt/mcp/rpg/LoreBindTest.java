@@ -59,8 +59,8 @@ class LoreBindTest {
 			int treasury = treasury(engine, campaign, owner);
 			long purse = purse(engine, campaign);
 			go(engine, campaign, outside(engine, campaign, k.w(), k.town()));
-			Map<String, Object> done = act(engine, campaign, Map.of("deed", "harm", "to", id, "how", "fought"));
-			assertTrue(lines(done.get("events")).getFirst().endsWith(" (fought)."), done.toString());
+			String done = rout(engine, campaign, id).getFirst();
+			assertTrue(done.endsWith(" (fought)."), done);
 			assertEquals(List.of(treasury, purse, 0), List.of(treasury(engine, campaign, owner),
 					purse(engine, campaign), standing(engine, campaign, owner)));
 			assertFalse(leads(engine, campaign, RANGE).stream().anyMatch(l -> id.equals(l.get("id"))));
@@ -69,15 +69,13 @@ class LoreBindTest {
 			assertTrue(completed.getMessage().contains("when its holder has paid"), completed.getMessage());
 
 			go(engine, campaign, ref(engine, campaign, "p" + k.town().id + "/town"));
-			Map<String, Object> told = act(engine, campaign,
-					Map.of("deed", "tell", "to", "reeve", "what", lines(done.get("events")).getFirst()));
+			Map<String, Object> told = act(engine, campaign, Map.of("deed", "tell", "to", "reeve", "what", done));
 			assertEquals(List.of("The band was paid " + bounty + " gp by " + owner + " for " + id + "."),
 					told.get("then"));
 			assertEquals(List.of(treasury - bounty, purse + bounty * GP, 5 * t.severity(), "COMPLETED"),
 					List.of(treasury(engine, campaign, owner), purse(engine, campaign),
 							standing(engine, campaign, owner), quest(engine, quest).get("status")));
-			assertNull(act(engine, campaign,
-					Map.of("deed", "tell", "to", "reeve", "what", lines(done.get("events")).getFirst())).get("then"));
+			assertNull(act(engine, campaign, Map.of("deed", "tell", "to", "reeve", "what", done)).get("then"));
 			assertARebuildMatches(engine, campaign);
 			assertEquals(List.of(), audit(engine, campaign));
 		}
@@ -99,18 +97,17 @@ class LoreBindTest {
 			int bounty = (int) leads(engine, campaign, 0).stream().filter(l -> id.equals(l.get("id"))).findFirst()
 					.orElseThrow().get("pay");
 			go(engine, campaign, outside(engine, campaign, k.w(), k.town()));
-			act(engine, campaign, Map.of("deed", "harm", "to", id, "how", "bought off"));
+			String done = rout(engine, campaign, id).getFirst();
 			for (int left = treasury(engine, campaign, owner); left >= bounty; left = treasury(engine, campaign,
 					owner)) {
-				act(engine, campaign,
-						Map.of("deed", "take", "to", owner, "coin", Math.min(500, left - bounty / 2), "by", "force"));
+				act(engine, campaign, Map.of("deed", "take", "to", owner, "coin",
+						Math.min(500, left - bounty / 2) + " gp", "by", "force"));
 			}
 			int held = treasury(engine, campaign, owner);
 			go(engine, campaign, ref(engine, campaign, "p" + k.town().id + "/town"));
-			Map<String, Object> told = act(engine, campaign,
-					Map.of("deed", "tell", "to", "reeve", "what", "bought off"));
+			Map<String, Object> told = act(engine, campaign, Map.of("deed", "tell", "to", "reeve", "what", done));
 			assertEquals(List.of("The band was paid " + held + " gp by " + owner + " for " + id + ", short of "
-					+ (bounty - held) + "."), told.get("then"));
+					+ (bounty - held) + " gp."), told.get("then"));
 		}
 	}
 
@@ -273,6 +270,16 @@ class LoreBindTest {
 				engine.db().read(tx -> tx.queryOne(
 						"SELECT character_id FROM player_control_assignment WHERE campaign_id = ? AND active = 1",
 						Ref.id(campaign, Ref.CAMPAIGN))).orElseThrow().lng("character_id"));
+	}
+
+	/** What the cash flows named so have paid, in copper. */
+	static long paid(Engine engine, String named) {
+		return engine
+				.db().read(
+						tx -> tx.count(
+								"SELECT COALESCE(SUM(r.amount_cp), 0) FROM cash_flow_run r JOIN cash_flow "
+										+ "f ON f.id = r.cash_flow_id WHERE f.name LIKE ? AND r.status = 'PAID'",
+								named + "%"));
 	}
 
 	static long purse(Engine engine, String campaign) {

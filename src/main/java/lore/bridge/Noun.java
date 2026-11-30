@@ -167,9 +167,10 @@ sealed interface Noun {
 		try {
 			return new Someone(People.who(tx, cid, w, "to", ref, null, null));
 		} catch (se.hirt.mcp.rpg.protocol.RpgException none) {
-			// One the world has lost is still answered for; a phrase is what is said, not a name.
+			// One the world has lost is still answered for, when no one living bears the name; a phrase
+			// is what is said, not a name.
 			var dead = w.persons.stream().filter(p -> !p.alive && Refs.match(p.name, ref) == 2).toList();
-			if (dead.size() == 1) {
+			if (dead.size() == 1 && People.named(w, ref, 2).isEmpty()) {
 				return new Someone(new People.Who(null, dead.getFirst()));
 			}
 			if (ref.split(" ").length >= PHRASE) {

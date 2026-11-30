@@ -44,14 +44,14 @@ final class Hire {
 			return Kernel.nothing(hand.name() + " " + gone);
 		}
 		Deeds.check(c.a().days() != null && c.a().days() > 0, "days", "days is the wage paid in hand: 1 or more.");
-		long wage = c.a().coin() == null ? Hands.asks(w, hand) : c.a().coin() * Money.GP;
+		long wage = c.a().coin() == null ? Hands.asks(w, hand) : c.a().coin();
 		int days = c.a().days();
 		Holder holder = Holder.of(hand);
 		Row pc = Kernel.pc(c.tx(), c.cid());
 		Consent.Grounds g = grounds(Promising.grounds(c, holder), w, hand, wage, days,
 				challenge(c, hand.block()) * CR_PER_LEVEL > level(c.tx(), pc), last(c.tx(), c.cid(), w, c.here()),
 				pc.lng("money_cp"));
-		Consent.Answer ans = Promising.urge(c, who, hand.worldRef(), "hire", g);
+		Consent.Answer ans = Promising.urge(c, who, hand.worldRef(), "hire", g, c.a().judged(), c.a().skill());
 		if (!ans.yes()) {
 			return Promising.no(c, ans, hand.worldRef(), "hire", holder);
 		}
@@ -91,7 +91,10 @@ final class Hire {
 		return g;
 	}
 
-	/** The character made, joined, paid the days in hand, and the wage a daily cash flow. */
+	/**
+	 * The character made, the wage a daily cash flow (the hire that stands: Moves.joined), joined,
+	 * and paid the days in hand.
+	 */
 	private static Map<String, Object> join(Kernel.Call c, Locals.Local h, long wage, int days, Row pc) {
 		Tx tx = c.tx();
 		long cid = c.cid();
@@ -100,8 +103,6 @@ final class Hire {
 				h.office(w), h.age(), h.province());
 		String purse = Ref.of(Ref.CHARACTER, pc.id());
 		Row campaign = tx.get("campaign", cid);
-		PartyService.membership(tx, c.rules(), campaign, cid, ref, "JOIN", "hired");
-		AccountService.transfer(tx, cid, purse, ref, wage * days, days + " days' wage in hand");
 		long start = GameTime.currentSeq(tx, cid) + (long) days * GameTime.MINUTES_PER_DAY;
 		Calendar cal = Calendar.forCampaign(tx, cid);
 		Map<String, Object> on = new LinkedHashMap<>(cal.dateOf(start));
@@ -109,6 +110,8 @@ final class Hire {
 		Map<String, Object> flow = CashFlowService.define(tx, campaign, cid,
 				Map.of("name", "Wage of " + h.name() + " (" + ref + ")", "kind", "MONEY", "from", purse, "to", ref,
 						"amount", wage, "schedule", Map.of("kind", "DAILY", "minute_of_day", 0), "start", on));
+		PartyService.membership(tx, c.rules(), campaign, cid, ref, "JOIN", "hired");
+		AccountService.transfer(tx, cid, purse, ref, wage * days, days + " days' wage in hand");
 		var m = new LinkedHashMap<String, Object>();
 		m.put("character", ref);
 		m.put("wage",
@@ -169,7 +172,7 @@ final class Hire {
 					+ "status = 'UNPAID'", flow);
 			long given = WorldStore.ledger(tx, cid).done.stream().map(Ledger.Done::deed).filter(
 					d -> d.kind() == Deeds.Kind.GIVE && d.band() && hand.worldRef().equals(d.to()) && d.what() == null)
-					.mapToLong(d -> d.coin() * Money.GP).sum();
+					.mapToLong(Deeds.Deed::coin).sum();
 			return Math.max(0, runs - given);
 		}
 	}
@@ -190,6 +193,15 @@ final class Hire {
 							.ifPresent(r -> out.add(new Gone(h, id, r.id(), r.str("state"), r.lng("flow")))));
 		}
 		return out.reversed();
+	}
+
+	/**
+	 * Whether the hire of the hand bound to the engine character stands: the wage its hire made
+	 * runs.
+	 */
+	static boolean stands(Tx tx, long cid, World w, long character) {
+		return hands(tx, cid, w).stream()
+				.anyMatch(g -> g.character == character && tx.get(AccountService.CASH_FLOW, g.flow).bool("active"));
 	}
 
 	/**

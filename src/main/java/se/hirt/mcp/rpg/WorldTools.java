@@ -38,6 +38,7 @@ import java.util.Map;
 
 import lore.bridge.Bridge;
 import lore.bridge.Written;
+import se.hirt.mcp.rpg.rules.Money;
 
 /**
  * Lore: the strategic world behind the campaign. Holds no logic; calls {@link Bridge}.
@@ -51,8 +52,9 @@ public class WorldTools {
 			+ "GENERATE (mut, setup only) {seed?}; "
 			+ "VIEW (read) {of?: here|leads|map|realm|province|history|place|road|audit|who|market|person, ref?: name, realm:N or location:N, days?, role?, place?, who?, about?, since?: year}; "
 			+ "ACT (mut, play) {deed: give|take|harm|promise|tell, to (whom or what: a name, role, person:N, location:N, a want's or thing's id), "
-			+ "what? (a thing, a want's id, an event's line), coin?, amount? (how far), terms?: work|advance|rate|retainer|service|leave|hire|silence|break, "
-			+ "share?, weeks?, days?, by?: openly|stealth|force, roll?: won|lost, seen?, known_as?: company|strangers, how? (what was done, in words), "
+			+ "what? (a thing, a want's id, an event's line), coin? (money as the engine takes it: '1 gp 5 sp'), amount? (how far), "
+			+ "terms?: work|advance|rate|retainer|service|leave|hire|silence|peace|break, "
+			+ "share?, weeks?, days?, by?: openly|stealth|force, seen?, known_as?: company|strangers, how? (what was done, in words), "
 			+ "truth? (tell: false plants it), judged?: willing|hesitant|unwilling, skill? (urged with); "
 			+ "meet {to or role, place?} looks; describe {of, looks?, voice?, sample?, past?, tie?, matter?, sounds_and_smells?, known_for?, greeting?, saying?, custom?, speech?} writes}.", annotations = @Tool.Annotations(destructiveHint = false, openWorldHint = false))
 	ToolResponse world(@ToolArg(description = "GENERATE | VIEW | ACT")
@@ -79,19 +81,20 @@ public class WorldTools {
 			case "ACT" -> {
 				String op = ToolArgs.reqOp("world", act, operation_id);
 				ToolArgs a = ToolArgs.of("world", act, "WORLD", params,
-						"deed, to?, what?, coin?, amount?, terms?, share?, weeks?, days?, by?, roll?, seen?, known_as?, "
+						"deed, to?, what?, coin?, amount?, terms?, share?, weeks?, days?, by?, seen?, known_as?, "
 								+ "how?, truth?, judged?, skill?, role?, place?, of?, looks?, voice?, sample?, past?, tie?, "
 								+ "matter?, sounds_and_smells?, known_for?, greeting?, saying?, custom?, speech?",
-						"deed", "to", "what", "coin", "amount", "terms", "share", "weeks", "days", "by", "roll", "seen",
+						"deed", "to", "what", "coin", "amount", "terms", "share", "weeks", "days", "by", "seen",
 						"known_as", "how", "truth", "judged", "skill", "role", "place", "of", "looks", "voice",
 						"sample", "past", "tie", "matter", "sounds_and_smells", "known_for", "greeting", "saying",
 						"custom", "speech");
 				yield Bridge.act(engine.db(), engine.rules(), engine.roller(), op, c,
-						new Bridge.Act(a.reqStr("deed"), a.optStr("to"), a.optStr("what"), a.optInt("coin"),
-								a.optInt("amount"), a.optStr("terms"), a.optInt("share"), a.optInt("weeks"),
-								a.optInt("days"), a.optStr("by"), a.optStr("roll"), a.optBool("seen"),
-								a.optStr("known_as"), a.optStr("how"), a.optBool("truth"), a.optStr("judged"),
-								a.optStr("skill"), a.optStr("role"), a.optStr("place"), a.optStr("of"),
+						new Bridge.Act(a.reqStr("deed"), a.optStr("to"), a.optStr("what"),
+								a.optObj("coin") == null ? null : Money.parseCp(a.optObj("coin")), a.optInt("amount"),
+								a.optStr("terms"), a.optInt("share"), a.optInt("weeks"), a.optInt("days"),
+								a.optStr("by"), a.optBool("seen"), a.optStr("known_as"), a.optStr("how"),
+								a.optBool("truth"), a.optStr("judged"), a.optStr("skill"), a.optStr("role"),
+								a.optStr("place"), a.optStr("of"),
 								new Written(a.optStr("looks"), a.optStr("voice"), a.optStr("sample"), a.optStr("past"),
 										a.optStr("tie"), a.optStr("matter"), a.optStr("sounds_and_smells"),
 										a.optStr("known_for"), a.optStr("greeting"), a.optStr("saying"),

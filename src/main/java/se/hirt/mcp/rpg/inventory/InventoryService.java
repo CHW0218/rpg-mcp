@@ -63,10 +63,12 @@ public final class InventoryService {
 
 	private final Database db;
 	private final RulesData rules;
+	private final se.hirt.mcp.rpg.dice.RollService roller;
 
-	public InventoryService(Database db, RulesData rules) {
+	public InventoryService(Database db, RulesData rules, se.hirt.mcp.rpg.dice.RollService roller) {
 		this.db = db;
 		this.rules = rules;
+		this.roller = roller;
 	}
 
 	// ── read helpers used by sheets and context ────────────────────────
@@ -397,6 +399,8 @@ public final class InventoryService {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "transfer_item");
 			var result = new java.util.LinkedHashMap<String, Object>(
 					give(tx, rules, campaign, campaignId, entryRef, toRef, quantity, reason));
+			se.hirt.mcp.rpg.economy.AccountService.world(result, lore.bridge.Bridge.onPassed(tx, campaignId,
+					(String) result.get("from"), toRef, 0, (String) result.get("entry"), (String) result.get("name")));
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
@@ -631,6 +635,8 @@ public final class InventoryService {
 			result.put("giver_money", Money.render(have - cp));
 			result.put("receiver_money", Money.render(theirs + cp));
 			result.put("event", Ref.of(Ref.EVENT, eventId));
+			se.hirt.mcp.rpg.economy.AccountService.world(result, lore.bridge.Bridge.onPassed(tx, campaignId,
+					Ref.of(Ref.CHARACTER, giver.id()), Ref.of(Ref.CHARACTER, receiver.id()), cp, null, null));
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
 		});
@@ -865,7 +871,7 @@ public final class InventoryService {
 		args.put("negotiated_price", negotiatedPrice);
 		return db.mutate(Database.Mutation.of("trade", campaignId, operationId, "PLAYER", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "trade");
-			var result = new java.util.LinkedHashMap<String, Object>(trade(tx, rules, campaign, campaignId,
+			var result = new java.util.LinkedHashMap<String, Object>(trade(tx, rules, roller, campaign, campaignId,
 					characterRef, kind, itemText, entryRef, quantity, merchantRef, negotiatedPrice, reason));
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
@@ -874,8 +880,9 @@ public final class InventoryService {
 
 	/** trade in the caller's transaction. */
 	public static Map<String, Object> trade(
-		Tx tx, se.hirt.mcp.rpg.content.RulesData rules, Row campaign, long campaignId, String characterRef, String kind,
-		String itemText, String entryRef, Integer quantity, String merchantRef, Object negotiatedPrice, String reason) {
+		Tx tx, se.hirt.mcp.rpg.content.RulesData rules, se.hirt.mcp.rpg.dice.RollService roller, Row campaign,
+		long campaignId, String characterRef, String kind, String itemText, String entryRef, Integer quantity,
+		String merchantRef, Object negotiatedPrice, String reason) {
 		Row character = activeCharacter(tx, campaignId, characterRef);
 		String k = kind == null ? "" : kind.toUpperCase();
 		if (!k.equals("BUY") && !k.equals("SELL")) {
@@ -903,8 +910,13 @@ public final class InventoryService {
 			}
 			long listPrice = item.costCp() * units;
 			OptionalDouble market = lore.bridge.Bridge.price(tx, campaignId, item.type());
-			long price = negotiated != null ? negotiated
-					: market.isEmpty() ? listPrice : Math.round(listPrice * market.getAsDouble());
+			long listed = market.isEmpty() ? listPrice : Math.round(listPrice * market.getAsDouble());
+			long price = negotiated != null ? negotiated : listed;
+			Map<String, Object> refused = lore.bridge.Bridge.onTrade(tx, rules, roller, campaignId, merchantRef, true,
+					item.name(), listed, price);
+			if (refused != null) {
+				return refused;
+			}
 			if (price > money) {
 				throw RpgException.insufficientResource(character.str("name") + " has " + Money.format(money) + " but "
 						+ item.name() + (units > 1 ? " ×" + units : "") + " costs " + Money.format(price) + ".");
@@ -949,8 +961,13 @@ public final class InventoryService {
 			}
 			long listPrice = salePrice(item, pieces);
 			OptionalDouble market = lore.bridge.Bridge.price(tx, campaignId, item.type());
-			long price = negotiated != null ? negotiated
-					: market.isEmpty() ? listPrice : Math.round(listPrice * market.getAsDouble());
+			long listed = market.isEmpty() ? listPrice : Math.round(listPrice * market.getAsDouble());
+			long price = negotiated != null ? negotiated : listed;
+			Map<String, Object> refused = lore.bridge.Bridge.onTrade(tx, rules, roller, campaignId, merchantRef, false,
+					item.name(), listed, price);
+			if (refused != null) {
+				return refused;
+			}
 			removeQuantity(tx, entry, pieces);
 			tx.update("character", character.id(),
 					Map.of("money_cp", money + price, "revision", character.lng("revision") + 1));
@@ -1037,6 +1054,8 @@ public final class InventoryService {
 		return db.mutate(Database.Mutation.of("grant_loot", campaignId, operationId,
 				src.equals("GM_GRANT") ? "ADMINISTRATIVE_OVERRIDE" : "GM", args), tx -> {
 					Row campaign = Harness.requireMutation(tx, campaignRef, "grant_loot");
+					lore.bridge.Bridge.onGrant(tx, campaignId, src, toRef, money == null ? 0 : Money.parseCp(money),
+							reason);
 					var result = new java.util.LinkedHashMap<String, Object>(
 							grant(tx, rules, campaign, campaignId, toRef, items, money, source, reason));
 					result.put("meta", Harness.meta(campaign, null));

@@ -14,6 +14,7 @@ import lore.strategic.model.Season;
 import lore.strategic.model.RealmKind;
 import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
+import se.hirt.mcp.rpg.rules.Money;
 import lore.strategic.shared.CompanyRoster;
 import lore.strategic.shared.Realms;
 import lore.strategic.shared.Relations;
@@ -73,8 +74,7 @@ final class Wants {
 					end == End.BARGAIN ? "promise service or leave to " + holder.words(w) + ", naming this want"
 							: end.name().toLowerCase());
 			m.put("pay", gp == 0 ? null : gp);
-			m.put("paid", gp == 0 ? null : end.daily()
-					? gp + " gp a sword a day: " + gp * swords + " gp a day for the band of " + swords : "on report");
+			m.put("paid", gp == 0 ? null : Promises.terms(end.daily(), gp * Money.GP, from, holder.words(w), swords));
 			m.put("from", gp == 0 ? null : from);
 			m.put("if_unmet", ifUnmet);
 			m.put("others", others.isEmpty() ? null : others);

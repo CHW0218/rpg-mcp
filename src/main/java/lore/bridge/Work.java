@@ -6,8 +6,12 @@ import java.util.Map;
 import lore.strategic.model.Event;
 import lore.strategic.model.Province;
 import lore.strategic.model.Realm;
+import lore.strategic.model.Trait;
+import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
+import lore.strategic.troubles.Trouble;
 import lore.strategic.troubles.Troubles;
+import se.hirt.mcp.rpg.rules.Money;
 
 /**
  * The deeds that do what a want asked (code design kernel, A2, A3): a den ended, a siege moved,
@@ -21,25 +25,19 @@ final class Work {
 	 * matter 40.
 	 */
 	static final int GP_A_DAY = 1, MOST_OPEN = 20, CLOSED_GP = 40;
+	static final String DECEPTION = "Deception";
 
 	private Work() {
 	}
 
-	/** harm a den: its trouble or lair ends, and the want it caused with it. */
-	static Map<String, Object> harm(Kernel.Call c, Noun.Den d) {
+	/**
+	 * A den ended by what happened (its foes dead or fled: Foes; a feud's heads at peace: peace):
+	 * its trouble or lair ends, and the want it caused with it.
+	 */
+	static Map<String, Object> end(Kernel.Call c, Noun.Den d) {
 		World w = c.w();
 		Province p = w.provinces[d.province()];
 		boolean lair = d.trouble() == null;
-		if (lair ? p.lair() == null : Troubles.of(p).stream().noneMatch(t -> t.kind() == d.trouble())) {
-			return Kernel.nothing(d.name(w) + " is no more: there is nothing there to fight");
-		}
-		if (lair && c.ledger().done.stream().anyMatch(x -> x.deed().kind() == Deeds.Kind.HARM
-				&& d.key().equals(x.deed().to()) && x.deed().month() == w.month)) {
-			return Kernel.nothing("the beasts of the lair scattered this month: they have not gathered again");
-		}
-		if ("lost".equalsIgnoreCase(c.a().roll())) {
-			return Kernel.failed(c, Deeds.Kind.HARM, d);
-		}
 		Wants.Want want = met(c, d);
 		String how = c.a().how() == null ? "." : " (" + c.a().how() + ").";
 		String text = lair ? " cleared the lair in " + p.name + how : switch (d.trouble()) {
@@ -49,8 +47,8 @@ final class Work {
 		} + how;
 		int standing = want == null || want.payer() == null ? 0
 				: lair ? LAIR_STANDING : SETTLE_STANDING_PER_SEVERITY * (want.weight() - 1);
-		int gp = done(c, want, w.log.size(), c.here(), standing);
-		return Kernel.carry(c, "ended: " + d.name(w), c.deed(Deeds.Kind.HARM, d, want == null ? null : want.id(), gp, 0,
+		long cp = done(c, want, w.log.size(), c.here(), standing);
+		return Kernel.carry(c, "ended: " + d.name(w), c.deed(Deeds.Kind.HARM, d, want == null ? null : want.id(), cp, 0,
 				want == null || want.payer() == null ? World.NONE : want.payer().id, standing, text));
 	}
 
@@ -58,18 +56,18 @@ final class Work {
 	 * The want's quest, promised or made now for its standing offer, marked done by {@code event}
 	 * (or, with none, at {@code here}); returns what it gives, or 0 for no want.
 	 */
-	private static int done(Kernel.Call c, Wants.Want want, int event, int here, int standing) {
+	private static long done(Kernel.Call c, Wants.Want want, int event, int here, int standing) {
 		if (want == null || want.gp() == 0) {
 			return 0;
 		}
 		Promises.Work open = Promises.open(c.tx(), c.cid(), want.id());
 		if (open == null) {
-			Promises.quest(c.tx(), c.cid(), c.w(), want, want.gp(), "ACCEPTED");
+			Promises.quest(c.tx(), c.cid(), c.w(), want, want.gp() * Money.GP, "ACCEPTED");
 			open = Promises.open(c.tx(), c.cid(), want.id());
 		}
-		Promises.set(c.tx(), c.cid(), new Promises.Work(open.quest(), open.want(), open.status(), open.gp(),
+		Promises.set(c.tx(), c.cid(), new Promises.Work(open.quest(), open.want(), open.status(), open.cp(),
 				open.paid(), open.payer(), open.from(), standing, event, here), "ACCEPTED");
-		return open.gp();
+		return open.cp();
 	}
 
 	/**
@@ -122,10 +120,21 @@ final class Work {
 		party.ledger().done.stream().filter(d -> d.event() != World.NONE && !party.has(d.event()))
 				.forEach(d -> known.add(new Knowledge.Known(d.event(), Knowledge.How.SAW,
 						Dates.line(w, w.log.events().get(d.event())), 0, 0)));
+		// A deed of the band's not seen by its name is told as others know it (Kernel.said).
+		party.ledger().done
+				.stream().filter(
+						d -> d.event() != World.NONE && d.deed().band())
+				.forEach(
+						d -> known
+								.add(new Knowledge.Known(d.event(), Knowledge.How.SAW,
+										Dates.when(w, w.log.events().get(d.event())) + ": "
+												+ Traces.told(w, d.deed(), (Event.Deed) w.log.events().get(d.event())),
+										0, 0)));
 		String a = about.toLowerCase();
 		List<Knowledge.Known> match = known.stream().filter(k -> k.line().toLowerCase().equals(a)).toList();
 		match = match.isEmpty() ? known.stream().filter(k -> k.line().toLowerCase().contains(a)).toList() : match;
-		return match.size() == 1 ? new Noun.Matter(match.getFirst().event(), match.getFirst().line())
+		return match.stream().map(Knowledge.Known::event).distinct().count() == 1
+				? new Noun.Matter(match.getFirst().event(), match.getFirst().line())
 				: new Noun.Matter(World.NONE, about);
 	}
 
@@ -145,7 +154,7 @@ final class Work {
 		Deeds.Deed told = Deeds.of(c.tx(), c.cid(), w, Deeds.Kind.TELL, null, n.key(), Noun.EVENT + m.event(), 0, 0,
 				World.NONE, 0, word == null ? null : word.id(), m.line(), Deeds.Seen.NAMED);
 		return news == null ? Kernel.carry(c, "told: " + m.line(), told) : Kernel.carry(c, "told: " + m.line(), told,
-				Follow.gives(c, news.holder().key(w), news.gp(), news.payer(), news.from(), "news"));
+				Follow.gives(c, news.holder().key(w), news.gp() * Money.GP, news.payer(), news.from(), "news"));
 	}
 
 	/**
@@ -185,6 +194,68 @@ final class Work {
 				: new Wants.Want(new Leads.Id(Wants.Kind.WORD, here, "tell-e" + event).toString(), Wants.Kind.WORD,
 						Wants.End.TELL, holder, 1, e.toString(), "news", here, gp, payer,
 						payer == null ? "the town of " + w.provinces[here].name : payer.name, "", List.of());
+	}
+
+	/**
+	 * A lie (point 3): the one who hears it weighs it by the Influence rule, a Deception check
+	 * against 15 or their Intelligence, with their attitude; believed, it is news of theirs.
+	 */
+	static Map<String, Object> lie(Kernel.Call c, Noun n, String what) {
+		if (!(n instanceof Noun.Someone s)) {
+			return Kernel.nothing("a lie is weighed by one who hears it: tell it to a person");
+		}
+		Holder holder = Dealing.holder(c.w(), s.who());
+		Consent.Grounds g = Promising.grounds(c, holder);
+		g.worsens().add("it is not so, and they have only the band's word for it");
+		Promising.bearing(g, Nature.rules(holder.temper(c.w())), Trait.TRUSTING);
+		String request = "believe " + what;
+		Consent.Answer ans = Promising.urge(c, s.who(), n.key(), request, g, Consent.Lean.HESITANT.name(), DECEPTION);
+		if (!ans.yes()) {
+			return Promising.no(c, ans, n.key(), request, holder);
+		}
+		Map<String, Object> m = Kernel.carry(c, "said, and believed",
+				c.deed(Deeds.Kind.TELL, n, Noun.LIE + what, 0, 0, World.NONE, 0, what));
+		m.put("consent", ans.view(List.of()));
+		return m;
+	}
+
+	/**
+	 * promise peace (point 4): the head of one of a feud's two houses binds their house to peace,
+	 * by the Influence rule; when both heads are bound, the feud has no cause left and ends.
+	 */
+	static Map<String, Object> peace(Kernel.Call c, People.Who who) {
+		World w = c.w();
+		Locals.Local head = who.local();
+		Trouble feud = head == null || head.role() != Locals.Role.HEAD ? null
+				: Troubles.of(w.provinces[head.province()]).stream().filter(t -> t.kind() == TroubleKind.FEUD)
+						.findFirst().orElse(null);
+		if (feud == null) {
+			return Kernel
+					.nothing(new Noun.Someone(who).name(w) + " heads no house in a feud: there is no peace to make");
+		}
+		Noun.Den d = new Noun.Den(head.province(), TroubleKind.FEUD);
+		List<Locals.Local> heads = Locals.set(w, w.provinces[head.province()]).stream()
+				.filter(l -> l.role() == Locals.Role.HEAD).toList();
+		Holder holder = Holder.of(head);
+		Consent.Grounds g = Promising.grounds(c, holder);
+		g.worsens().add("peace with "
+				+ heads.stream().filter(l -> !l.worldRef().equals(head.worldRef())).findFirst().orElseThrow().cause()
+				+ ", which it is feuding with");
+		Promising.bearing(g, Nature.rules(head.temper()), Trait.WRATHFUL);
+		String key = head.worldRef(), request = Promises.Term.PEACE.word() + " " + d.key();
+		Consent.Answer ans = Promising.urge(c, who, key, request, g, c.a().judged(), c.a().skill());
+		if (!ans.yes()) {
+			return Promising.no(c, ans, key, request, holder);
+		}
+		WorldStore.act(c.tx(), c.cid(),
+				Deeds.of(c.tx(), c.cid(), w, Deeds.Kind.PROMISE, key, Things.BAND, d.key(), 0, 0, World.NONE, 0,
+						Promises.Term.PEACE.word(), head.byname(w) + " promised the band peace.", Deeds.Seen.NAMED));
+		boolean both = heads.stream().allMatch(
+				h -> c.ledger().done.stream().map(Ledger.Done::deed).anyMatch(x -> h.worldRef().equals(x.doer())
+						&& d.key().equals(x.what()) && Promises.Term.PEACE.word().equals(x.how())));
+		Map<String, Object> m = both ? end(c, d) : Kernel.carry(c, "promised peace");
+		m.put("consent", ans.view(List.of()));
+		return m;
 	}
 
 	/** The band's swords: the engine party's active members, at least one. */

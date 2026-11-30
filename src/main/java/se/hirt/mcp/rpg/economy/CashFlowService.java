@@ -91,6 +91,8 @@ public final class CashFlowService {
 		args.put("spec", spec);
 		return db.mutate(Database.Mutation.of("define_cash_flow", campaignId, operationId, "GM", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "define_cash_flow");
+			lore.bridge.Bridge.onFlow(tx, campaignId, String.valueOf(spec.get("from")), String.valueOf(spec.get("to")),
+					String.valueOf(spec.get("name")));
 			Map<String, Object> result = define(tx, campaign, campaignId, spec);
 			result.put("meta", Harness.meta(campaign, null));
 			return result;
@@ -194,6 +196,11 @@ public final class CashFlowService {
 		return db.mutate(Database.Mutation.of("update_cash_flow", campaignId, operationId, "GM", args), tx -> {
 			Row campaign = Harness.requireMutation(tx, campaignRef, "update_cash_flow");
 			Row flow = flow(tx, campaignId, flowRef);
+			lore.bridge.Bridge.onFlow(tx, campaignId, flow.str("from_ref"), flow.str("to_ref"), flow.str("name"));
+			if (changes != null) {
+				lore.bridge.Bridge.onFlow(tx, campaignId, String.valueOf(changes.get("from")),
+						String.valueOf(changes.get("to")), String.valueOf(changes.get("name")));
+			}
 			if (changes == null || changes.isEmpty()) {
 				throw RpgException.invalidArgument("changes must name at least one of " + UPDATE_KEYS + ".");
 			}

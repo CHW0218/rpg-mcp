@@ -113,7 +113,7 @@ class Playtest2Test {
 		try (Engine engine = TestCampaigns.engine(TestCampaigns.tempDb("playtest2-trade"))) {
 			String campaign = LoreBridgeTest.campaign(engine, 1, null);
 			String pc = "character:1";
-			engine.inventory().grantLoot(op(), campaign, pc, null, "50 gp", "QUEST", "pay");
+			LoreBargainTest.rich(engine, campaign);
 			Map<String, String> sold = Map.of("arms and armour", "Spear", "mounts", "Mule", "tools and goods", "Tent");
 			Map<?, ?> prices = (Map<?, ?>) LoreBridgeTest.view(engine, campaign, "market").get("prices");
 			String category = sold.keySet().stream().sorted().filter(c -> !prices.get(c).toString().endsWith("(x1.0)"))
@@ -125,9 +125,12 @@ class Playtest2Test {
 			assertEquals(x, bought.get("market_multiplier"));
 			assertEquals(Money.format(Math.round(Money.parseCp(bought.get("list_price")) * x)),
 					bought.get("price_paid"));
+			// A price other than the list's is agreed with one of the world; one that costs them nothing needs no roll.
+			String smith = (String) LoreDeedTest.act(engine, campaign, Map.of("deed", "meet", "to", "smith"))
+					.get("character");
 			Map<String, Object> haggled = engine.inventory().trade(op(), campaign, pc, "BUY", sold.get(category), null,
-					null, null, "1 gp", "an old friend");
-			assertEquals("1 gp", haggled.get("price_paid"));
+					null, smith, "40 gp", "an old friend's price");
+			assertEquals("40 gp", haggled.get("price_paid"));
 		}
 	}
 

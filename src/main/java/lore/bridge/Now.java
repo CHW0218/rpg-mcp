@@ -13,6 +13,7 @@ import lore.strategic.model.Realm;
 import lore.strategic.model.World;
 import se.hirt.mcp.rpg.persistence.Row;
 import se.hirt.mcp.rpg.persistence.Tx;
+import se.hirt.mcp.rpg.rules.Money;
 import se.hirt.mcp.rpg.protocol.Json;
 import se.hirt.mcp.rpg.protocol.Ref;
 import se.hirt.mcp.rpg.session.Calendar;
@@ -230,12 +231,12 @@ final class Now {
 					: x.open()
 							? Wants.find(k, x.want()) == null && !x.id().end().daily()
 									? x.want() + ": done by others; nothing is owed"
-									: holder + " is promised " + x.want() + " (" + x.quest() + "), " + x.gp() + " gp"
-											+ (x.id().end().daily() ? " a sword a day" : "")
-											+ (x.paid() > 0 ? "; " + x.paid() + " gp of it paid ahead" : "")
+									: holder + " is promised " + x.want() + " (" + x.quest() + "): "
+											+ Promises.terms(x.id().end().daily(), x.cp(), x.from(), holder, swords)
+											+ (x.paid() > 0 ? "; " + Money.format(x.paid()) + " of it paid ahead" : "")
 							: payer != null && !payer.alive ? x.want() + ": the crown that posted it is no more"
-									: x.from() + " owes the band " + x.due() + " gp for " + x.want() + ", paid where "
-											+ holder + " knows it done";
+									: x.from() + " owes the band " + Money.format(x.due()) + " for " + x.want()
+											+ ", paid where " + holder + " knows it done";
 			if (line != null) {
 				out.add(line);
 			}

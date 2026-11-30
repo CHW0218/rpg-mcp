@@ -587,6 +587,8 @@ public final class RestService {
 							before.put("money_cp", c.lng("money_cp"));
 							after.put("money_cp", cp);
 							cols.put("money_cp", cp);
+							lore.bridge.Bridge.onGrant(tx, campaignId, "OVERRIDE", c.str("name"),
+									cp - c.lng("money_cp"), reason);
 							label = c.str("name") + " money " + Money.format(c.lng("money_cp")) + " → "
 									+ Money.format(cp);
 						}

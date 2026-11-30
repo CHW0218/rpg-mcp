@@ -64,7 +64,7 @@ class LoreWorkTest {
 			Map<String, Object> paidLead = Map.of("id", id, "where", k.paid().name, "place",
 					ref(engine, campaign, "p" + k.paid().id + "/town"), "from", owner.name, "cause",
 					what(w, k.paid(), paid), "standing", 0, "pay",
-					LoreWantsTest.gives(bounty(paid), Worlds.rules(w, k.paid().id, "reeve"), 0), "paid", "on report");
+					LoreWantsTest.gives(bounty(paid), Worlds.rules(w, k.paid().id, "reeve"), 0));
 			// The twenty nearest are offered: each is listed, or twenty as near or nearer are.
 			for (var lead : List.of(Map.entry(paidLead, k.days()[k.paid().id]),
 					Map.entry(
@@ -90,10 +90,8 @@ class LoreWorkTest {
 							&& Integer.valueOf(0).equals(l.get("days"))));
 			int treasury = treasury(engine, campaign, owner.name);
 			go(engine, campaign, LoreBindTest.outside(engine, campaign, w, k.paid()));
-			Map<String, Object> settled = act(engine, campaign, Map.of("deed", "harm", "to", id, "how", "fought"));
-			assertEquals(owner.name + ": 0", settled.get("standing"));
+			List<String> events = rout(engine, campaign, id);
 			assertEquals(treasury, treasury(engine, campaign, owner.name));
-			List<String> events = lines(settled.get("events"));
 			assertEquals(1, events.size(), events.toString());
 			assertTrue(events.getFirst().contains(": A band led by Solo ") && events.getFirst().endsWith(" (fought)."));
 			assertFalse(leads(engine, campaign, RANGE).stream()
@@ -201,7 +199,9 @@ class LoreWorkTest {
 			Realm owner = w.realm(t.owner);
 			Predicate<Province> pays = p -> w.realm(p.owner).treasury >= 3
 					* Math.max(w.realm(p.owner).income, bounty(Troubles.of(p).getFirst()));
-			Province paid = troubled(w, days, p -> p.owner != t.owner && pays.test(p)),
+			// A den, not a feud: its foes are fought (CODE-DESIGN-POLISH 2).
+			Province paid = troubled(w, days,
+					p -> p.owner != t.owner && pays.test(p) && Troubles.of(p).getFirst().kind() != TroubleKind.FEUD),
 					poor = troubled(w, days, p -> w.realm(p.owner).treasury < 3 * w.realm(p.owner).income);
 			Place ruin = Arrays.stream(w.provinces).filter(p -> days[p.id] <= RANGE && quiet(w, p))
 					.flatMap(p -> Ground.places(w, p.id).stream()).filter(p -> p.kind() == PlaceKind.RUIN).findFirst()

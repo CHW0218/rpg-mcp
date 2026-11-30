@@ -34,18 +34,18 @@ class LoreLongPlayTest {
 			String campaign = campaign(engine, found.seed(), town.name);
 			advanceMonths(engine, campaign, found.months());
 			String wall = "arms:p" + town.id + ":wall";
-			long start = LoreBindTest.purse(engine, campaign);
 			act(engine, campaign, Map.of("deed", "promise", "to", "captain", "what", wall, "judged", "willing"));
 			LoreSecondNowTest.rest(engine, campaign, WEEK);
-			long week = LoreBindTest.purse(engine, campaign) - start;
+			// The wages of work promised: the flows on its quests (the keep is the band's own).
+			long week = LoreBindTest.paid(engine, "%(quest:");
 			assertTrue(week > 0);
 			// The wage stops with the word broken, and a wall promised again is paid its own days.
 			act(engine, campaign, Map.of("deed", "promise", "to", "captain", "what", wall, "terms", "break"));
 			LoreSecondNowTest.rest(engine, campaign, WEEK);
-			assertEquals(start + week, LoreBindTest.purse(engine, campaign));
+			assertEquals(week, LoreBindTest.paid(engine, "%(quest:"));
 			act(engine, campaign, Map.of("deed", "promise", "to", "captain", "what", wall, "judged", "willing"));
 			LoreSecondNowTest.rest(engine, campaign, WEEK);
-			assertEquals(start + 2 * week, LoreBindTest.purse(engine, campaign));
+			assertEquals(2 * week, LoreBindTest.paid(engine, "%(quest:"));
 		}
 	}
 

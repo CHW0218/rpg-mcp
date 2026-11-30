@@ -144,16 +144,17 @@ class LoreWantsTest {
 					lead(engine, campaign, id(town, heavy)).get("pay"));
 			assertFalse(here(engine, campaign).stream().anyMatch(l -> l.contains(" asks for the band: ")));
 			go(engine, campaign, LoreBindTest.outside(engine, campaign, Found.IT.world(), town));
-			act(engine, campaign, Map.of("deed", "harm", "to", id(town, light), "how", "fought"));
+			rout(engine, campaign, id(town, light));
 			assertEquals(gives(Math.min(base, owner.treasury / 3), rules, 1),
 					lead(engine, campaign, id(town, heavy)).get("pay"));
 			for (int left = treasury(engine, campaign, owner.name); left > 3 * owner.income; left = treasury(engine,
 					campaign, owner.name)) {
 				act(engine, campaign, Map.of("seen", false, "deed", "take", "by", "stealth", "to", "reeve", "coin",
-						Math.min(500, left - 3 * owner.income)));
+						Math.min(500, left - 3 * owner.income) + " gp"));
 			}
 			assertEquals(gives(owner.income, rules, 1), lead(engine, campaign, id(town, heavy)).get("pay"));
-			act(engine, campaign, Map.of("seen", false, "deed", "take", "by", "stealth", "to", "reeve", "coin", 1));
+			act(engine, campaign,
+					Map.of("seen", false, "deed", "take", "by", "stealth", "to", "reeve", "coin", "1 gp"));
 			Map<String, Object> thin = lead(engine, campaign, id(town, heavy));
 			assertEquals(List.of(gives(base / 2, rules, 1), "the town of " + town.name),
 					List.of(thin.get("pay"), thin.get("from")));

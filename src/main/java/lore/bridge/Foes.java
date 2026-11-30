@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import lore.strategic.model.Province;
+import lore.strategic.model.TroubleKind;
 import lore.strategic.model.World;
 import lore.strategic.troubles.Trouble;
 import lore.strategic.troubles.Troubles;
@@ -13,8 +15,9 @@ import se.hirt.mcp.rpg.protocol.Ref;
 
 /**
  * A den's foes as engine characters (code design kernel, A3: work is resolved by doing it): met at
- * the den, each bound to it; when the last falls by the band's hand, the death hook carries out the
- * harm, and its trouble ends with no further call.
+ * the den, each bound to it as long as the den is the one they were made for; when a fight with
+ * them ends wherever it was fought and none stands, dead or fled, the den is harmed and its trouble
+ * or lair ends with no further call.
  */
 final class Foes {
 	private Foes() {
@@ -23,21 +26,23 @@ final class Foes {
 	/** meet a den: its foes, made once, with their leader. */
 	static Map<String, Object> meet(Kernel.Call c, Noun.Den d) {
 		World w = c.w();
-		Province p = w.provinces[d.province()];
-		Trouble t = d.trouble() == null ? null
-				: Troubles.of(p).stream().filter(x -> x.kind() == d.trouble()).findFirst().orElse(null);
+		Dens.Den den = den(w, d);
 		String away = Kernel.away(c, d);
-		if (t == null || t.kind() == lore.strategic.model.TroubleKind.FEUD || away != null) {
-			return Kernel
-					.nothing(away != null ? away : d.name(w) + " has no foes the world counts: fight them as told");
+		if (den == null || away != null) {
+			return Kernel.nothing(away != null ? away
+					: d.trouble() == TroubleKind.FEUD ? "a feud is two houses, not foes: their heads make peace"
+							: d.name(w) + " has no foes the world counts: fight them as told");
 		}
-		Dens.Den den = Dens.of(w, p, t);
 		List<String> made = new ArrayList<>();
+		long at = c.tx().get("campaign", c.cid()).lng("current_location_id");
 		for (int i = 1; i <= den.count(); i++) {
 			boolean leads = i == 1 && den.leader() != null;
-			made.add(People.character(c.tx(), c.cid(), c.rules(), Binds.Kind.FOE, d.key() + "#" + i,
+			String foe = People.character(c.tx(), c.cid(), c.rules(), Binds.Kind.FOE, group(w, d) + i,
 					leads ? Dens.BANDIT_CAPTAIN : den.block(), leads ? den.leader() : den.what() + " " + i, den.what(),
-					0, d.province()));
+					0, d.province());
+			// They are met where the band meets them.
+			c.tx().update("character", Ref.id(foe, Ref.CHARACTER), Map.of("location_id", at));
+			made.add(foe);
 		}
 		var m = new LinkedHashMap<String, Object>();
 		m.put("did", "met: " + den.foes() + ", at " + den.where(w, WorldSync.bound(c.tx(), c.cid())));
@@ -45,16 +50,63 @@ final class Foes {
 		return m;
 	}
 
-	/** A foe fell: when none of the den stands and the band fought them, the den is harmed. */
-	static void onDeath(Tx tx, long cid, World w, Binds.Bind b, boolean party) {
-		String den = b.worldRef().substring(0, b.worldRef().indexOf('#'));
-		boolean standing = Binds.all(tx, cid, Binds.Kind.FOE).stream()
-				.filter(f -> f.worldRef().startsWith(den + "#") && f.id() != b.id()).anyMatch(f -> !"DEAD"
-						.equals(tx.get("character", Ref.id(f.engineRef(), Ref.CHARACTER)).str("life_state")));
-		String[] k = den.split(":");
-		Noun.Den d = new Noun.Den(Integer.parseInt(k[1]), lore.strategic.model.TroubleKind.valueOf(k[2].toUpperCase()));
-		if (!standing && party) {
-			Work.harm(new Kernel.Call(tx, cid, w, null, null, Bridge.Act.of("harm", den, "fought")), d);
+	/** The den as it stands now, or null: a feud has no foes, an ended one none. */
+	private static Dens.Den den(World w, Noun.Den d) {
+		Province p = w.provinces[d.province()];
+		if (d.trouble() == null) {
+			return p.lair() == null ? null : Dens.lair(w, p);
 		}
+		Trouble t = trouble(p, d.trouble());
+		return t == null || t.kind() == TroubleKind.FEUD ? null : Dens.of(w, p, t);
+	}
+
+	private static Trouble trouble(Province p, TroubleKind kind) {
+		return Troubles.of(p).stream().filter(x -> x.kind() == kind).findFirst().orElse(null);
+	}
+
+	/**
+	 * The key its foes share: the den's, and what made this den (the month its trouble began, or
+	 * the lair's making and strength), so that a den that rises again has foes of its own.
+	 */
+	private static String group(World w, Noun.Den d) {
+		Province p = w.provinces[d.province()];
+		return d.key() + "#" + (d.trouble() == null ? p.lair().monthCreated() + "t" + p.lair().tier()
+				: String.valueOf(trouble(p, d.trouble()).since())) + "-";
+	}
+
+	/** A fight ended (point 4): each den whose foes were in it is harmed if none of it stands. */
+	static List<String> fought(Tx tx, long cid, long encounter) {
+		World w = WorldStore.world(tx, cid);
+		List<String> out = new ArrayList<>();
+		if (w == null) {
+			return out;
+		}
+		var groups = new TreeSet<String>();
+		tx.query("SELECT character_id FROM encounter_participant WHERE encounter_id = ? ORDER BY id", encounter)
+				.forEach(r -> {
+					Binds.Bind b = Binds.byEngine(tx, cid, Ref.of(Ref.CHARACTER, r.lng("character_id")));
+					if (b != null && b.kind() == Binds.Kind.FOE) {
+						groups.add(b.worldRef().substring(0, b.worldRef().lastIndexOf('-') + 1));
+					}
+				});
+		groups.forEach(g -> out.addAll(check(tx, cid, w, g)));
+		return out;
+	}
+
+	/** The den of foes {@code group} ends when it is still that den and none of its foes stands. */
+	private static List<String> check(Tx tx, long cid, World w, String group) {
+		String key = group.substring(0, group.indexOf('#'));
+		String[] k = key.split(":");
+		Noun.Den d = new Noun.Den(Integer.parseInt(k[1]),
+				k[2].equals(Noun.LAIR) ? null : TroubleKind.valueOf(k[2].toUpperCase()));
+		boolean stands = Binds.all(tx, cid, Binds.Kind.FOE).stream().filter(f -> f.worldRef().startsWith(group))
+				.anyMatch(f -> {
+					long id = Ref.id(f.engineRef(), Ref.CHARACTER);
+					return !"DEAD".equals(tx.get("character", id).str("life_state")) && tx.count(
+							"SELECT COUNT(*) FROM encounter_participant WHERE character_id = ? AND status = 'FLED'",
+							id) == 0;
+				});
+		return stands || den(w, d) == null || !group.equals(group(w, d)) ? List.of() : Moves
+				.lines(Work.end(new Kernel.Call(tx, cid, w, null, null, Bridge.Act.of("harm", key, "fought")), d));
 	}
 }

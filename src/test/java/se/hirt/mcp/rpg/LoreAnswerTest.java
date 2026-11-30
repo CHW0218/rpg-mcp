@@ -66,8 +66,8 @@ class LoreAnswerTest {
 			assertTrue(lines(now(world(engine).world("VIEW", campaign, null, Map.of())).get("open")).stream()
 					.anyMatch(l -> l.contains(" is promised " + id)));
 			go(engine, campaign, LoreBindTest.outside(engine, campaign, Found.IT.world(), town));
-			Map<?, ?> done = now(
-					world(engine).world("ACT", campaign, op(), Map.of("deed", "harm", "to", id, "how", "fought")));
+			rout(engine, campaign, id);
+			Map<?, ?> done = now(world(engine).world("VIEW", campaign, null, Map.of()));
 			assertTrue(lines(done.get("open")).stream()
 					.anyMatch(l -> l.contains(" owes the band ") && l.contains(" for " + id)), done.toString());
 		}

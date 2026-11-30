@@ -86,7 +86,7 @@ class LoreRenownTest {
 			// A hand there may bear his name, made before him: he is named by his id.
 			Map<String, Object> who = Map.of("of", "person", "who", "person:" + c.ruler);
 			assertEquals(List.of(), view(engine, campaign, who).get("between_us"));
-			act(engine, campaign, Map.of("deed", "harm", "to", "safety:p" + t.id + ":clear-p" + t.id, "how", "fought"));
+			rout(engine, campaign, "safety:p" + t.id + ":clear-p" + t.id);
 			List<String> between = lines(view(engine, campaign, who).get("between_us"));
 			assertEquals(1, between.size(), between.toString());
 			assertTrue(

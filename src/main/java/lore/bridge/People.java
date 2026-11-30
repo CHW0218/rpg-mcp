@@ -90,9 +90,6 @@ final class People {
 	static void onDeath(Tx tx, long cid, long characterId, Long by, String cause) {
 		Binds.Bind b = Binds.byEngine(tx, cid, Ref.of(Ref.CHARACTER, characterId));
 		World w = b == null ? null : WorldStore.world(tx, cid);
-		if (b != null && b.kind() == Binds.Kind.FOE) {
-			Foes.onDeath(tx, cid, w, b, party(tx, cid, characterId, by));
-		}
 		Person p = b == null || b.kind() != Binds.Kind.PERSON ? null : w.person(Noun.id(b.worldRef()));
 		if (p != null && p.alive) {
 			boolean party = party(tx, cid, characterId, by);

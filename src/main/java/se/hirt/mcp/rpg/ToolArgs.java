@@ -427,7 +427,8 @@ final class ToolArgs {
 		if (v instanceof Boolean b) {
 			return b;
 		}
-		throw wrong(key, "a boolean", true);
+		// The example keeps what was meant: "false" as a word is false.
+		throw wrong(key, "a boolean", !"false".equalsIgnoreCase(String.valueOf(v).trim()));
 	}
 
 	boolean optBool(String key, boolean fallback) {

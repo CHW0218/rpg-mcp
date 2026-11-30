@@ -56,16 +56,20 @@ Before a person of the world first speaks, describe them once from their nature,
 `written`. A place: `looks, sounds_and_smells, known_for, matter`; a people: `greeting, saying, custom, speech`.
 
 ## Work and deeds
-Five deeds, one shape: `world:ACT {deed, to, what?, coin?, by?, roll?, seen?, known_as?, how?, preview?}`.
+Five deeds, one shape: `world:ACT {deed, to, what?, coin? (money: '1 gp 5 sp'), by?, seen?, known_as?, how?,
+preview?}`. Coin or a thing passed by the engine's own tools to or from someone of the world is the same give or take.
 - `give` passes coin or a thing to someone who takes it: paying, returning an advance or a wage owed, bringing a
   thing home to the one who wants it (they give what their want gives), selling to one who buys such things.
 - `take` passes coin or a thing without its owner's consent, `by` stealth or force; what a site holds is anyone's.
   A thing held by one who does not own it is stolen, and a buyer who knows that gives less.
-- `harm` hurts a person, a den (its trouble ends), a host at a siege, or the peace of a town (`amount`, how far).
-  Met at a den (`meet {to: the den}`), its foes are characters, and when the last falls the den is ended.
+- `harm` hurts a person, a host at a siege, or the peace of a town (`amount`, how far). A den is not ended by
+  saying so: met (`meet {to: the den}`), its foes are characters, and a fight that leaves none standing (dead or
+  fled) ends it; a feud ends when each of its two heads has promised peace (`terms: peace`).
 - `promise` offers terms to someone: work for one of their wants (`what`: its id; `terms` advance, rate or
-  retainer), service or leave, a hand's wage (`days` in hand), silence for coin; `terms: break` breaks it.
-- `tell` says what the band knows to a person or the town; `truth: false` plants it as news. Whoever owes the band
+  retainer), service or leave, a hand's wage (`days` in hand), silence for coin, peace; `terms: break` breaks it.
+  The result's `terms` is the sentence the one who promised says, and what the engine pays by.
+- `tell` says what the band knows to a person or the town; `truth: false` is a lie the hearer weighs (the engine
+  rolls Deception; believed, it is news). Whoever owes the band
 pays once they know the work done (told by the band, or heard by the road as the band's) and the band is there. A deed needing consent returns what it touches of their wants, their nature,
 their attitude, its limits and how they lean; say how they take it with `judged`, and a hesitant one is a check.
 What no rule covers is recorded as done, in your words (`how`), seen by whom you say.
