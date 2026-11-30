@@ -1,5 +1,7 @@
 package lore.bridge;
 
+import se.hirt.mcp.rpg.protocol.RpgException;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -277,17 +279,33 @@ final class Kernel {
 		return out;
 	}
 
+	/** Set by the test suite: a fault in a hook fails the test instead of being survived. */
+	static final boolean STRICT = Boolean.getBoolean("lore.strict");
+
+	private static final org.jboss.logging.Logger LOG = org.jboss.logging.Logger.getLogger(Kernel.class);
+
 	/**
-	 * A hook after the engine's own act: if the world cannot follow it, the act stands, the hook's
-	 * writes are undone, the world is rebuilt from its rows, and the game master is told so.
+	 * A hook after the engine's own act. The world refusing (an {@link RpgException}) is an answer:
+	 * the hook's writes are undone and the game master is told why. Anything else is a fault of
+	 * ours: under test it fails the test; in play the act stands, the hook's writes are undone, the
+	 * fault is logged with its stack, and the result says plainly that it is a fault, so that a
+	 * play-test counts it. A fault is never turned into a quiet line.
 	 */
 	static List<String> after(Tx tx, long cid, java.util.function.Supplier<List<String>> hook) {
 		List<List<String>> out = new ArrayList<>(List.of(List.of()));
 		try {
 			tx.undoneIfRefused(() -> out.set(0, hook.get()));
-		} catch (RuntimeException e) {
+		} catch (RpgException e) {
 			WorldStore.forget(cid);
 			return List.of("The world did not follow this (for you, not the player): " + e.getMessage());
+		} catch (RuntimeException e) {
+			if (STRICT) {
+				throw e;
+			}
+			LOG.error("World hook fault in campaign " + cid, e);
+			WorldStore.forget(cid);
+			return List.of("WORLD FAULT (for you, not the player; a fault of the server, logged): the world"
+					+ " did not record this act. " + e);
 		}
 		return out.getFirst();
 	}
